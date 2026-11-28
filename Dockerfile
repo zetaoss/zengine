@@ -27,7 +27,7 @@ COPY hack/extensions.mjs hack/
 COPY mwz/extensions.yaml mwz/extensions.lock mwz/
 RUN EXTENSIONS_DIR=/extensions node hack/extensions.mjs install
 
-# https://github.com/wikimedia/mediawiki-docker/blob/main/1.43/fpm/Dockerfile
+# https://github.com/wikimedia/mediawiki-docker/blob/main/1.47/fpm/Dockerfile (PR #176)
 FROM php:8.3.37-fpm AS base
 
 # install-php-extensions comes from a pinned image and is mounted only for this step, so builds are
@@ -80,11 +80,11 @@ RUN { \
         echo 'opcache.revalidate_freq=60'; \
     } > /usr/local/etc/php/conf.d/opcache-recommended.ini
 
-ENV MEDIAWIKI_MAJOR_VERSION=1.43
-ENV MEDIAWIKI_VERSION=1.43.12
+ENV MEDIAWIKI_MAJOR_VERSION=1.47
+ENV MEDIAWIKI_VERSION=1.47.0
 RUN set -eux; \
     curl -fsSL "https://releases.wikimedia.org/mediawiki/${MEDIAWIKI_MAJOR_VERSION}/mediawiki-${MEDIAWIKI_VERSION}.tar.gz" -o /tmp/mediawiki.tar.gz; \
-    echo 'ff2b4361425a0634e8be21c6fa6531b96bb96b7b4c291979908d98b1da59dd90  /tmp/mediawiki.tar.gz' | sha256sum -c -; \
+    echo '28b4b22324e3104bf066debcd59ca81c7d486644c9aa88e746936a7509722879  /tmp/mediawiki.tar.gz' | sha256sum -c -; \
     tar -xzf /tmp/mediawiki.tar.gz -C /var/www/html --strip-components=1; \
     rm /tmp/mediawiki.tar.gz; \
     chown -R www-data:www-data /var/www/html/extensions /var/www/html/skins /var/www/html/cache /var/www/html/images

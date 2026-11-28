@@ -43,6 +43,7 @@ $wgSessionCacheType           = 'redis-persist';
 
 $wgParserCacheType       = CACHE_DB;
 $wgParserCacheExpireTime = 86400 * 30;
+$wgUseParsoidParser      = false;
 $wgMemCachedServers      = [];
 
 $wgCacheDirectory                 = "$IP/cache";

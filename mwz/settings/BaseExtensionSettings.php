@@ -11,7 +11,6 @@ wfLoadExtension('Echo');
 wfLoadExtension('Gadgets');
 wfLoadExtension('ImageMap');
 wfLoadExtension('InputBox');
-wfLoadExtension('Interwiki');
 wfLoadExtension('Linter');
 wfLoadExtension('LoginNotify');
 wfLoadExtension('MultimediaViewer');

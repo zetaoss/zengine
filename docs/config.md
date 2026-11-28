@@ -78,6 +78,7 @@ PHP settings files carry no comments; the reasons behind non-obvious values are 
 
 - **Localisation cache**: `$wgLocalisationCacheConf['store'] = 'files'` with `$wgCacheDirectory = "$IP/cache"` keeps the cache in container-local CDB files instead of the `l10n_cache` table. Each container fills it on first use and rebuilds it when message files change. Not `'array'`: OPcache does not revalidate timestamps in production, so rebuilt PHP files would not be picked up.
 - **`$wgAuthenticationTokenVersion`**: mixed into every session and "keep me logged in" token. Bumping it (for example `'1'` → `'2'`) logs every user out, e.g. after a session or `$wgSecretKey` leak. Removing it would also log everyone out once, since the default is `null`.
+- **`$wgUseParsoidParser`**: MediaWiki 1.47 enables Parsoid by default; set to `false` during the 1.43 → 1.47 upgrade to keep the legacy parser until ZetaSkin, ZetaExtension, and extension compatibility with Parsoid rendering is verified in a separate migration.
 
 ### Skin constants
 
@@ -94,7 +95,7 @@ The skin's bundle is built with content-hashed names (`dist/app.<hash>.js`, `dis
 
 ## MediaWiki extensions
 
-- **External extensions** (not bundled with MediaWiki, fetched from Git): `mwz/extensions.yaml` lists what is installed. Listed extensions are installed in the image's `base` stage; comment out an entry to remove it. Each extension specifies a source (`repo`/`tag`). The installed commit is pinned in `mwz/extensions.lock` (`make extensions-lock`), so a moving branch such as `REL1_43` stays on the same commit until the lock is updated. PHP dependencies are pinned in `hack/mediawiki-composer.lock`.
+- **External extensions** (not bundled with MediaWiki, fetched from Git): `mwz/extensions.yaml` lists what is installed. Listed extensions are installed in the image's `base` stage; comment out an entry to remove it. Each extension specifies a source (`repo`/`tag`). The installed commit is pinned in `mwz/extensions.lock` (`make extensions-lock`), so a moving branch such as `REL1_47` stays on the same commit until the lock is updated. PHP dependencies are pinned in `hack/mediawiki-composer.lock`.
 - **ZetaExtension**: Part of this repository (`mwz/extensions/ZetaExtension`), so it is not listed for external installation. **ZetaSkin** is a skin and is loaded by `BaseSettings.php`.
 - **Bundled extensions** (Cite, VisualEditor, etc.): Nothing needs to be installed.
 - **Loading and configuration**: `mwz/settings/BaseExtensionSettings.php` loads the extensions; adding an external extension means an entry in `mwz/extensions.yaml` and a `wfLoadExtension` line there. AbuseFilter, AWS, MailAPI and Score are site-specific, so the externally provided `SiteExtensionSettings.php` loads and configures them instead; without it they are not loaded. An installed extension that is not loaded is simply unused.
