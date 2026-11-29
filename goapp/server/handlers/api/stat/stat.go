@@ -10,6 +10,7 @@ import (
 	"github.com/zetaoss/zengine/goapp/app"
 	statmodels "github.com/zetaoss/zengine/goapp/models/stat"
 	"github.com/zetaoss/zengine/goapp/server/serverctx"
+	"github.com/zetaoss/zengine/goapp/tasks/stat/k8s"
 
 	"gorm.io/gorm"
 )
@@ -236,7 +237,22 @@ func K8sHourly(c *serverctx.Context) {
 			return
 		}
 	}
-	c.JSON(buildK8sHourlyPayload(from, to, rows))
+	c.JSON(buildK8sPayload(from, to, time.Hour, rows))
+}
+
+// K8s10m is the last 48 hours of stat_k8s_10m. The newest slot shows from 2 minutes past it,
+// after stat-k8s-10m has run.
+func K8s10m(c *serverctx.Context) {
+	to := k8s.TenMinEnd(time.Now().Add(-2 * time.Minute))
+	from := to.Add(-(k8s.TenMinSlots - 1) * k8s.TenMinStep)
+	var rows []statmodels.K8sHourly
+	if c.DB.Migrator().HasTable("stat_k8s_10m") {
+		if err := c.DB.Table("stat_k8s_10m").Where("timeslot >= ? AND timeslot <= ?", from.Format("2006-01-02 15:04:05"), to.Format("2006-01-02 15:04:05")).Order("timeslot ASC").Find(&rows).Error; err != nil {
+			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			return
+		}
+	}
+	c.JSON(buildK8sPayload(from, to, k8s.TenMinStep, rows))
 }
 
 func K8sDaily(c *serverctx.Context) {
@@ -257,10 +273,10 @@ func K8sDaily(c *serverctx.Context) {
 	c.JSON(buildK8sDailyPayload(from, to, rows))
 }
 
-func buildK8sHourlyPayload(from time.Time, to time.Time, rows []statmodels.K8sHourly) app.H {
-	timeslots := make([]string, 0, 48)
+func buildK8sPayload(from time.Time, to time.Time, step time.Duration, rows []statmodels.K8sHourly) app.H {
+	timeslots := make([]string, 0, int(to.Sub(from)/step)+1)
 	indexByTimeslot := map[string]int{}
-	for cursor := from; !cursor.After(to); cursor = cursor.Add(time.Hour) {
+	for cursor := from; !cursor.After(to); cursor = cursor.Add(step) {
 		k := cursor.UTC().Format(time.RFC3339)
 		indexByTimeslot[k] = len(timeslots)
 		timeslots = append(timeslots, k)

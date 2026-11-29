@@ -412,8 +412,12 @@
             const len = labels.length
             if (len <= 0) return []
             if (len === 1) return [0]
+            // A grid line per slot, except for 10-minute slots (48h k8s, 288 slots): one per hour.
+            const hourly = selectedLabelMode === 'hour' && len > 48
             const ticks: number[] = []
-            for (let i = 0; i < len; i += 1) ticks.push(i)
+            for (let i = 0; i < len; i += 1) {
+              if (!hourly || new Date(labels[i] ?? '').getUTCMinutes() === 0) ticks.push(i)
+            }
             return ticks
           },
           size: 0,

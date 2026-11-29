@@ -58,6 +58,7 @@ func New() *Registry {
 	register(r, "stat-gsc-hourly", 5*time.Minute, gsc.NewHourlyTask(), cron("5 * * * *"))
 	register(r, "stat-k8s-daily", 5*time.Minute, k8s.NewDailyTask(), cron("5 * * * *"))
 	register(r, "stat-k8s-hourly", 5*time.Minute, k8s.NewHourlyTask(), cron("5 * * * *"))
+	register(r, "stat-k8s-10m", 5*time.Minute, k8s.NewTenMinTask(), cron("1-59/10 * * * *"))
 	register(r, "stat-mw-daily", 5*time.Minute, mw.NewDailyTask(), cron("5 * * * *"))
 	register(r, "stat-mw-hourly", 5*time.Minute, mw.NewHourlyTask(), cron("5 * * * *"))
 	register(r, "common-report", 5*time.Minute, commonreport.NewCommonReportTask())
