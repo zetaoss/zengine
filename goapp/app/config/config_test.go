@@ -2,7 +2,6 @@ package config
 
 import (
 	"os"
-	"strings"
 	"testing"
 )
 
@@ -90,44 +89,23 @@ func TestLoadRedisRoles(t *testing.T) {
 	}
 }
 
-func TestLoadChainsFromFile(t *testing.T) {
+func TestLoadIgnoresChains(t *testing.T) {
 	path := t.TempDir() + "/goapp.yaml"
-	if err := os.WriteFile(path, []byte(`chains:
-  common:
-    model: groq/openai/gpt-oss-120b
-    strategy: random
-  docDefine:
-    interval: 30m
-  docEval:
-    interval: 1h
-`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("chains:\n  common:\n    model: groq/openai/gpt-oss-120b\n  docEval:\n    interval: 1h\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("GOAPP_CONFIG", path)
-
-	cfg, err := Load()
-	if err != nil {
-		t.Fatalf("Load error: %v", err)
-	}
-	def := cfg.Chains.DocDefine.Resolve(cfg.Chains.Common)
-	eval := cfg.Chains.DocEval.Resolve(cfg.Chains.Common)
-	if def != (ChainConfig{Interval: "30m", Model: "groq/openai/gpt-oss-120b", Strategy: "random"}) {
-		t.Fatalf("docDefine = %+v", def)
-	}
-	if eval != (ChainConfig{Interval: "1h", Model: "groq/openai/gpt-oss-120b", Strategy: "random"}) {
-		t.Fatalf("docEval = %+v", eval)
+	if _, err := Load(); err != nil {
+		t.Fatalf("a file with the old chains section must still load: %v", err)
 	}
 }
 
 func TestLoadFileErrors(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(dir+"/typo.yaml", []byte("chains:\n  docEvel:\n    interval: 1h\n"), 0o600); err != nil {
+	if err := os.WriteFile(dir+"/typo.yaml", []byte("chainz:\n  docEval:\n    interval: 1h\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(dir+"/common-interval.yaml", []byte("chains:\n  common:\n    interval: 1h\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for name, path := range map[string]string{"missing file": dir + "/none.yaml", "unknown key": dir + "/typo.yaml", "interval in common": dir + "/common-interval.yaml"} {
+	for name, path := range map[string]string{"missing file": dir + "/none.yaml", "unknown key": dir + "/typo.yaml"} {
 		t.Setenv("GOAPP_CONFIG", path)
 		if _, err := Load(); err == nil {
 			t.Errorf("%s: expected an error", name)
@@ -140,36 +118,5 @@ func TestLoadFileErrors(t *testing.T) {
 	t.Setenv("GOAPP_CONFIG", dir+"/empty.yaml")
 	if _, err := Load(); err != nil {
 		t.Errorf("an empty file must load: %v", err)
-	}
-}
-
-func TestLoadRejectsInvalidChainValues(t *testing.T) {
-	dir := t.TempDir()
-	for name, body := range map[string]string{
-		"model":    "chains:\n  docEval:\n    model: gpt-oss\n",
-		"strategy": "chains:\n  common:\n    strategy: shuffle\n",
-		"interval": "chains:\n  docDefine:\n    interval: 500ms\n",
-	} {
-		path := dir + "/" + strings.ReplaceAll(name, " ", "-") + ".yaml"
-		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		t.Setenv("GOAPP_CONFIG", path)
-		if _, err := Load(); err == nil {
-			t.Errorf("%s: expected an error", name)
-		}
-	}
-}
-
-func TestModelOf(t *testing.T) {
-	c := ChainsConfig{Common: CommonChainConfig{Model: "gemini/a"}, DocEval: ChainConfig{Model: "groq/b"}}
-	if got := c.ModelOf("doc-eval"); got != "groq/b" {
-		t.Errorf("own model: got %q", got)
-	}
-	if got := c.ModelOf("doc-define"); got != "gemini/a" {
-		t.Errorf("common model: got %q", got)
-	}
-	if got := (ChainsConfig{}).ModelOf("doc-eval"); got != "" {
-		t.Errorf("unset: got %q", got)
 	}
 }

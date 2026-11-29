@@ -13,7 +13,6 @@ This guide describes the structure of the `goapp` Go backend, local development,
 | Services | `goapp/services/**` |
 | Background tasks | `goapp/tasks/**` |
 | Models | `goapp/models/**` |
-| LLM chains | `goapp/prompts/**` ([chain.md](chain.md)) |
 | Task registry and worker | `goapp/worker/**` |
 | Database, configuration, and task context | `goapp/app/**` |
 
@@ -110,32 +109,6 @@ Use the `Router` middleware factory to keep `routes.go` declarative.
 - Handlers: `goapp/server/handlers/api/post/post.go`, `goapp/server/handlers/api/reply/reply.go`
 - Models: `goapp/models/forum_post.go`, `goapp/models/forum_reply.go`
 
-### LLM service
-
-- Service: `goapp/services/llmsvc/llmsvc.go`
-- Client: `goapp/services/llmsvc/client/client.go`
-- Configuration: `API.BobEndpoint` in `goapp/app/config/config.go`; the client calls `BOB_ENDPOINT/aigate/v1/chat/completions`
-- Rate limits: a `429` from aigate is retried once after its `Retry-After` (5 seconds when absent); a delay over 30 seconds, such as a daily quota, fails at once. Errors carry aigate's `error` text.
-- Call history: `llmsvc.RunStep` passes each model call to the service's recorder; `llmsvc.DBRecorder` stores it in `llm_calls` (`goapp/app/database/migrations/202610250002_llm_calls.up.sql`: chain and version, step, requested and answering model, ok, error, tokens, elapsed time). A response that does not parse is a failed call. It is zengine's empirical record of which models work, kept across bob restarts; the model tab shows it in the same row as bob's usage, after the chains that run on the model: Daily (bob's count for the quota day: calls, limit, remaining, `≈` when bob estimates it, or the time a cooled-down model is back) and Total (calls with the success rate and per-chain counts on hover, latency, first and last success and last failure as ages with the date and time, and the error, on hover). Models with recorded calls that bob no longer lists come last. Rows are not pruned yet.
-- Models: `GET /api/ai/models` (`r.Sysop()`, `goapp/server/handlers/api/aimodels/aimodels.go`) returns bob's `/aigate/v1/models?all` and `/aigate/v1/usage` (null when bob lacks it); the AI tool menu's model tab (`svelte/src/routes/tool/ai/models/**`) shows them per provider
-
-### Chains
-
-- Definitions: `goapp/prompts/**`; runner: `llmsvc.RunStep`
-- Routes: `GET /api/ai/chains`, `PUT /api/ai/chains/{name}/model` (`r.Sysop()`, [chain.md](chain.md#screen-and-api))
-- Frontend: `svelte/src/routes/tool/ai/prompts/**`
-- Guide: [chain.md](chain.md)
-
-### Document Evaluation
-
-- Routes: `/api/evaluations*` (`r.Sysop()`) in `goapp/server/routes.go`
-- Frontend: `svelte/src/routes/tool/ai/eval/**` (AI menu, sysop-only)
-- Handler: `goapp/server/handlers/api/doceval/doceval.go`
-- Service: `goapp/services/doceval/doceval.go`
-- Model: `goapp/models/doc_evaluation.go`
-- Chain: `doc-eval` (`rubric` → `judge`) in `goapp/prompts/chains/doc-eval.yaml`
-- Guide: [doc-eval.md](doc-eval.md)
-
 ## Asynq task processing
 
 GoApp background tasks use Asynq and Redis. The old custom queue data structures and `Job` interface are not used; there is no Redis migration or compatibility layer.
@@ -224,8 +197,6 @@ On SIGINT or SIGTERM, active handlers are drained for up to 30 seconds.
 | --- | ---: | ---: | --- | --- |
 | `common-report` | 5 min | 3 | - | API and nanny, unique for 30 min |
 | `common-report-nanny` | 1 min | 3 | `0 * * * *` | `default` |
-| `doc-define-loop` | 2 min | 0 | - | `doc-eval`, reschedules itself |
-| `doc-eval-loop` | 5 min | 0 | - | `doc-eval`, reschedules itself |
 | `inspire` | 5 sec | 3 | - | Manual |
 | `ping-db` | 10 sec | 3 | - | Manual |
 | `ping-redis` | 5 sec | 3 | - | Manual |
@@ -233,8 +204,8 @@ On SIGINT or SIGTERM, active handlers are drained for up to 30 seconds.
 | `request-pruner` | 5 min | 3 | `0 0 * * *` | `default` |
 | `runbox` | 2 min | 0 | - | `runbox`, API |
 | `runbox-pruner` | 1 min | 3 | `* * * * *` | `default`, every minute |
-| `stat-{cf,ga,gsc,mw}-{daily,hourly}` | 5 min | 3 | `5 * * * *` | `default` |
-| `system-loop-nanny` | 1 min | 3 | `0 * * * *` | `default`, restores missing loop tasks |
+| `stat-{cf,ga,gsc,k8s,mw}-{daily,hourly}` | 5 min | 3 | `5 * * * *` | `default` |
+| `stat-k8s-10m` | 5 min | 3 | `1-59/10 * * * *` | `default`, fills missing 10-minute slots of the last 48 hours |
 
 The `daily` statistics tasks also run at 5 minutes past every hour; each task determines the collection time range internally.
 

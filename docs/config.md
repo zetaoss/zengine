@@ -30,7 +30,7 @@ The zengine image receives configuration in three forms:
 | `REDIS_VOLATILE_HOST` | goapp defaults to `127.0.0.1`; MediaWiki requires a host to be configured (port `6379` is fixed) | Redis for data that may be evicted: caches. See [redis.md](redis.md). |
 | `AD_CLIENT`, `AD_SLOTS` | | Advertising. `AD_SLOTS` is comma-separated. |
 | `GA_MEASUREMENT_ID` | | Google Analytics measurement ID for the frontend tag. |
-| `BOB_ENDPOINT` | | Base URL of [bob](https://github.com/zetaoss/bob), the in-cluster app server, without a trailing `/`. goapp appends the feature path: `/aigate` (LLM), `/cloudflare/analytics` (`stat-cf-*`), `/ga/report` (`stat-ga-*`), `/gsc/query` (`stat-gsc-*`), `/metrics/` (k8s stats for `stat-k8s-hourly`, `stat-k8s-10m` and `ctl metrics`), `/runbox`, `/search`. |
+| `BOB_ENDPOINT` | | Base URL of [bob](https://github.com/zetaoss/bob), the in-cluster app server, without a trailing `/`. goapp appends the feature path: `/cloudflare/analytics` (`stat-cf-*`), `/ga/report` (`stat-ga-*`), `/gsc/query` (`stat-gsc-*`), `/metrics/` (k8s stats for `stat-k8s-hourly`, `stat-k8s-10m` and `ctl metrics`), `/runbox`, `/search`. |
 | `FACEBOOK_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`, `GOOGLE_CLIENT_ID/SECRET` | | Social login. |
 | `GOAPP_CONFIG` | | Path of the [goapp config file](#goapp-config-file). Unset means no file; a set path that cannot be read or parsed stops goapp at startup. |
 
@@ -38,20 +38,9 @@ At startup, goapp reads these values and injects `window.ZCONF` (`avatarBaseUrl`
 
 ### goapp config file
 
-A YAML file (`goapp/app/config/config.go`, `GOAPP_CONFIG`) for goapp settings that are neither secrets nor endpoints, so they do not each need an environment variable. Unknown keys are errors, so a typo does not silently keep a default. Sections:
+A YAML file (`goapp/app/config/config.go`, `GOAPP_CONFIG`) for goapp settings that are neither secrets nor endpoints, so they do not each need an environment variable. Unknown keys are errors, so a typo does not silently keep a default.
 
-- `chains`: run settings of the chains ([chain.md](chain.md#built-in-chains)). The loops `docDefine` and `docEval` each set `interval`, `model` and `strategy`. `common` holds the `model` and `strategy` they share when unset (no `interval`: each loop runs at its own pace). A model must be `provider/model`, a strategy `random`, `oldest` or `newest`, and an interval a Go duration below 100h (`0s` is off); any other value stops goapp at startup instead of falling back unnoticed. See [doc-eval.md](doc-eval.md#settings).
-
-```yaml
-chains:
-  common:
-    model: groq/openai/gpt-oss-120b
-    strategy: random
-  docDefine:
-    interval: 30m
-  docEval:
-    interval: 1h
-```
+There are no settings now. `chains`, the section of the document definition and evaluation loops removed in 0.10.20, is still accepted so an existing file keeps loading; goapp ignores it and logs a warning. Remove it from deployed files.
 
 ### MediaWiki (PHP)
 
