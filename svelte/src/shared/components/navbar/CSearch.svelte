@@ -4,9 +4,9 @@
   import { mdiFileDocumentOutline, mdiHistory, mdiMagnify, mdiShuffle, mdiSubdirectoryArrowRight, mdiTextSearch } from '@mdi/js'
   import { onDestroy, onMount } from 'svelte'
 
-  import { useDismissable } from '$shared/composables/useDismissable'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import getShortcut from '$shared/utils/shortcut'
+  import { useDismissable } from '#shared/composables/useDismissable.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import getShortcut from '#shared/utils/shortcut.ts'
 
   interface Thumbnail {
     height?: number

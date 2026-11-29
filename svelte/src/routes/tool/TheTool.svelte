@@ -5,7 +5,7 @@
 
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import useAuthStore from '$lib/stores/auth'
+  import useAuthStore from '#lib/stores/auth.ts'
 
   interface NavItem {
     href: string

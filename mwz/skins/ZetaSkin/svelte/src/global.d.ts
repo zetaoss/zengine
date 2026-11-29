@@ -1,4 +1,4 @@
-import type { ZConf } from '$shared/utils/zConf'
+import type { ZConf } from '#shared/utils/zConf.ts'
 
 export {}
 

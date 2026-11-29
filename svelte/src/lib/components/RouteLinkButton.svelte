@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import CButton, { type ButtonSize, type ButtonVariant } from '$shared/ui/CButton.svelte'
+  import CButton, { type ButtonSize, type ButtonVariant } from '#shared/ui/CButton.svelte'
 
   export let to: string
   export let disabled = false

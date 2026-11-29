@@ -1,8 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte'
 
-  import httpy from '$shared/utils/httpy'
-  import linkify from '$lib/utils/linkify'
+  import httpy from '#shared/utils/httpy.ts'
+  import linkify from '#lib/utils/linkify.ts'
 
   import { applyHljs } from './hljs'
   import { renderPlainTextWithFences } from './renderText'
@@ -111,7 +111,7 @@
 <div bind:this={rootEl} class="ProseMirror">{@html html}</div>
 
 <style lang="postcss">
-  @reference '$shared/assets/app.css';
+  @reference '#shared/assets/app.css';
 
   :global(.preview) {
     @apply flex border rounded p-3;

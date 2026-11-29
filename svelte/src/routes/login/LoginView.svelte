@@ -1,13 +1,13 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
   import { mdiAccount, mdiGithub, mdiGoogle, mdiLock } from '@mdi/js'
 
   import { page } from '$app/state'
-  import useAuthStore from '$lib/stores/auth'
-  import CButton from '$shared/ui/CButton.svelte'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
+  import useAuthStore from '#lib/stores/auth.ts'
+  import CButton from '#shared/ui/CButton.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
 
   import doLogin from './login'
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { Section } from '$lib/types/toc'
-  import tocLabel from '$lib/utils/tocLabel'
+  import type { Section } from '#lib/types/toc.ts'
+  import tocLabel from '#lib/utils/tocLabel.ts'
 
   import TocNode from './TocNode.svelte'
 

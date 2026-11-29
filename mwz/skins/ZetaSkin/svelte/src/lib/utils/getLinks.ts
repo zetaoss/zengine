@@ -1,5 +1,5 @@
-import type { Link } from '$shared/types/menu'
-import getShortcut from '$shared/utils/shortcut'
+import type { Link } from '#shared/types/menu.ts'
+import getShortcut from '#shared/utils/shortcut.ts'
 
 import getRLCONF from './rlconf'
 

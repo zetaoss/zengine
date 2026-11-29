@@ -2,8 +2,8 @@
   import { mdiClose } from '@mdi/js'
   import { onMount } from 'svelte'
 
-  import CButton, { type ButtonVariant } from '$shared/ui/CButton.svelte'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
+  import CButton, { type ButtonVariant } from '#shared/ui/CButton.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
 
   type ModalCallback = () => void | Promise<void>
 

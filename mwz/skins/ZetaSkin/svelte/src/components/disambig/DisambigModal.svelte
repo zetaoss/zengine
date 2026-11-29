@@ -2,15 +2,15 @@
   import { mdiChevronDown, mdiChevronUp, mdiClose, mdiDeleteOutline, mdiDotsVertical, mdiInformationOutline, mdiPlus } from '@mdi/js'
   import { onMount, tick } from 'svelte'
 
-  import mwapi from '$lib/utils/mwapi'
-  import CButton from '$shared/ui/CButton.svelte'
-  import CMenu from '$shared/ui/CMenu.svelte'
-  import CMenuItem from '$shared/ui/CMenuItem.svelte'
-  import { showConfirm } from '$shared/ui/confirm/confirm'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import ZModal from '$shared/ui/ZModal.svelte'
-  import { showToast } from '$shared/ui/toast/toast'
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import mwapi from '#lib/utils/mwapi.ts'
+  import CButton from '#shared/ui/CButton.svelte'
+  import CMenu from '#shared/ui/CMenu.svelte'
+  import CMenuItem from '#shared/ui/CMenuItem.svelte'
+  import { showConfirm } from '#shared/ui/confirm/confirm.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import ZModal from '#shared/ui/ZModal.svelte'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
 
   type Row = {
     id: number

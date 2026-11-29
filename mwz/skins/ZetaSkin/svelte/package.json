@@ -2,6 +2,10 @@
   "name": "zengine-skin-svelte",
   "private": true,
   "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*",
+    "#shared/*": "./src/shared/*"
+  },
   "scripts": {
     "dev": "vite",
     "dev:restart": "fuser -k 5174/tcp || true && sleep 1 && vite",

@@ -118,10 +118,6 @@ export default defineConfig(({ command }) => ({
     hashedAssets(),
   ],
   resolve: {
-    alias: {
-      $lib: '/src/lib',
-      $shared: '/src/shared',
-    },
     preserveSymlinks: true,
   },
 }))

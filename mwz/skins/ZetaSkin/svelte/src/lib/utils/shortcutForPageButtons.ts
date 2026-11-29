@@ -1,4 +1,4 @@
-import getShortcut from '$shared/utils/shortcut'
+import getShortcut from '#shared/utils/shortcut.ts'
 
 const ACCESSKEY_TARGETS = {
   'ca-edit': 'e',

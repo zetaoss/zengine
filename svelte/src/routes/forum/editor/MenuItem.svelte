@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ZIcon from '$shared/ui/ZIcon.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
 
   import type { ItemData } from './types'
 
@@ -16,7 +16,7 @@
 </button>
 
 <style lang="postcss">
-  @reference '$shared/assets/app.css';
+  @reference '#shared/assets/app.css';
 
   .menu-item {
     @apply ml-1 rounded cursor-pointer;

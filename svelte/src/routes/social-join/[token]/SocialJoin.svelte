@@ -2,8 +2,8 @@
 
 <script lang="ts">
   import { page } from '$app/state'
-  import CButton from '$shared/ui/CButton.svelte'
-  import httpy, { type HttpyError } from '$shared/utils/httpy'
+  import CButton from '#shared/ui/CButton.svelte'
+  import httpy, { type HttpyError } from '#shared/utils/httpy.ts'
 
   const Status = {
     Unknown: '',

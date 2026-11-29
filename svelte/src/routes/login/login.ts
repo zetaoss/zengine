@@ -1,4 +1,4 @@
-import httpy, { HttpyError } from '$shared/utils/httpy'
+import httpy, { HttpyError } from '#shared/utils/httpy.ts'
 
 interface LoginTokenData {
   query: {

@@ -2,15 +2,15 @@
   import { mdiAlphabeticalVariant, mdiNumeric } from '@mdi/js'
   import { onMount } from 'svelte'
 
-  import useAuthStore from '$lib/stores/auth'
-  import CBadge from '$lib/ui/CBadge.svelte'
-  import CButton from '$shared/ui/CButton.svelte'
-  import { showToast } from '$shared/ui/toast/toast'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import ZToggle from '$shared/ui/ZToggle.svelte'
-  import httpy from '$shared/utils/httpy'
-  import { displayTitle } from '$shared/utils/mediawiki'
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import useAuthStore from '#lib/stores/auth.ts'
+  import CBadge from '#lib/ui/CBadge.svelte'
+  import CButton from '#shared/ui/CButton.svelte'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import ZToggle from '#shared/ui/ZToggle.svelte'
+  import httpy from '#shared/utils/httpy.ts'
+  import { displayTitle } from '#shared/utils/mediawiki.ts'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
 
   interface Binder {
     id: number

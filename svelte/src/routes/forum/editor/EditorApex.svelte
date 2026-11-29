@@ -129,7 +129,7 @@
 </div>
 
 <style lang="postcss">
-  @reference '$shared/assets/app.css';
+  @reference '#shared/assets/app.css';
 
   .editor {
     @apply border rounded bg-background flex flex-col h-[60vh];

@@ -5,8 +5,8 @@
 
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import useAuthStore from '$lib/stores/auth'
-  import ZTabs from '$lib/ui/ZTabs.svelte'
+  import useAuthStore from '#lib/stores/auth.ts'
+  import ZTabs from '#lib/ui/ZTabs.svelte'
 
   let { children }: { children?: Snippet } = $props()
 

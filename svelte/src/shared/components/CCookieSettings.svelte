@@ -1,10 +1,10 @@
 <script lang="ts">
   import { mdiChevronDown } from '@mdi/js'
 
-  import { getTrackingState } from '$shared/stores/trackingStore'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import ZToggle from '$shared/ui/ZToggle.svelte'
-  import { deleteCookie, writeCookie } from '$shared/utils/cookie'
+  import { getTrackingState } from '#shared/stores/trackingStore.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import ZToggle from '#shared/ui/ZToggle.svelte'
+  import { deleteCookie, writeCookie } from '#shared/utils/cookie.ts'
 
   export let open = false
   export let onClose: () => void = () => {}

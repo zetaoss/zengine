@@ -1,4 +1,4 @@
-import httpy from '$shared/utils/httpy'
+import httpy from '#shared/utils/httpy.ts'
 
 interface PageV2 {
   title: string

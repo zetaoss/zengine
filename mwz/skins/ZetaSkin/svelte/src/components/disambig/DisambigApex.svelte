@@ -1,7 +1,7 @@
 <svelte:options customElement={{ tag: 'disambig-apex', shadow: 'none' }} />
 
 <script lang="ts">
-  import getRLCONF from '$lib/utils/rlconf'
+  import getRLCONF from '#lib/utils/rlconf.ts'
 
   import DisambigModal from './DisambigModal.svelte'
 

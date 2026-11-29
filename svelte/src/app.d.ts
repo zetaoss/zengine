@@ -1,5 +1,5 @@
 /// <reference types="@sveltejs/kit" />
-import type { ZConf } from '$shared/utils/zConf'
+import type { ZConf } from '#shared/utils/zConf.ts'
 
 // See https://kit.svelte.dev/docs/types#app
 // for information about these interfaces

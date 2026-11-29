@@ -11,10 +11,6 @@ const config = {
     if (warning.code === 'options_missing_custom_element') return
     defaultHandler(warning)
   },
-  alias: {
-    $lib: 'src/lib',
-    $shared: 'src/shared',
-  },
   adapter: adapter({
     pages: 'dist',
     assets: 'dist',

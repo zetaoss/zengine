@@ -4,9 +4,9 @@
   import { mdiDotsVertical } from '@mdi/js'
   import { onMount } from 'svelte'
 
-  import getLinks from '$lib/utils/getLinks'
-  import getRLCONF from '$lib/utils/rlconf'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
+  import getLinks from '#lib/utils/getLinks.ts'
+  import getRLCONF from '#lib/utils/rlconf.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
 
   import DisambigModal from './disambig/DisambigModal.svelte'
 

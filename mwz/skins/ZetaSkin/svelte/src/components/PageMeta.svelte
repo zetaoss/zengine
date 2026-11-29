@@ -3,9 +3,9 @@
 <script lang="ts">
   import { mdiClockOutline } from '@mdi/js'
 
-  import getRLCONF from '$lib/utils/rlconf'
-  import AvatarIcon from '$shared/components/avatar/AvatarIcon.svelte'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
+  import getRLCONF from '#lib/utils/rlconf.ts'
+  import AvatarIcon from '#shared/components/avatar/AvatarIcon.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
 
   const { contributors, menu, lastModified } = getRLCONF()
   const historyHref = menu?.views?.history?.href ?? null

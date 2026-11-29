@@ -1,9 +1,9 @@
 <script lang="ts">
   import { tick } from 'svelte'
 
-  import { showToast } from '$shared/ui/toast/toast'
-  import ZModal from '$shared/ui/ZModal.svelte'
-  import httpy from '$shared/utils/httpy'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import ZModal from '#shared/ui/ZModal.svelte'
+  import httpy from '#shared/utils/httpy.ts'
 
   export let show = false
   export let onClose: (() => void) | undefined = undefined

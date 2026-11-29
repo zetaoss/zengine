@@ -3,11 +3,11 @@
   import { onDestroy } from 'svelte'
   import { tick } from 'svelte'
 
-  import titleExist from '$lib/utils/mediawiki'
-  import { showToast } from '$shared/ui/toast/toast'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import ZModal from '$shared/ui/ZModal.svelte'
-  import httpy from '$shared/utils/httpy'
+  import titleExist from '#lib/utils/mediawiki.ts'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import ZModal from '#shared/ui/ZModal.svelte'
+  import httpy from '#shared/utils/httpy.ts'
 
   type State = 'idle' | 'checking' | 'available' | 'exists'
   const AUTO_CHECK_DELAY_MS = 700

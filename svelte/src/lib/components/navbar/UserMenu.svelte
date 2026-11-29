@@ -5,12 +5,12 @@
   import { onMount } from 'svelte'
 
   import { page } from '$app/state'
-  import useAuthStore from '$lib/stores/auth'
-  import AvatarIcon from '$shared/components/avatar/AvatarIcon.svelte'
-  import { useDismissable } from '$shared/composables/useDismissable'
-  import type { Link } from '$shared/types/menu'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import getShortcut from '$shared/utils/shortcut'
+  import useAuthStore from '#lib/stores/auth.ts'
+  import AvatarIcon from '#shared/components/avatar/AvatarIcon.svelte'
+  import { useDismissable } from '#shared/composables/useDismissable.ts'
+  import type { Link } from '#shared/types/menu.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import getShortcut from '#shared/utils/shortcut.ts'
 
   const auth = useAuthStore()
   const { userInfo, isLoggedIn } = auth

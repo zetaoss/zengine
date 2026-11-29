@@ -11,7 +11,7 @@
 <script lang="ts" module>
   import type { Snippet } from 'svelte'
 
-  import { cn } from '$shared/ui/utils'
+  import { cn } from '#shared/ui/utils.ts'
 
   export type BadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline' | 'ghost' | 'link'
 

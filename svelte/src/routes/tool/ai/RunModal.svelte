@@ -5,9 +5,9 @@
   // candidateUrl, then onrun with its page ID and title. busy disables running while the parent enqueues.
   import { onDestroy, untrack } from 'svelte'
 
-  import { showToast } from '$shared/ui/toast/toast'
-  import ZModal from '$shared/ui/ZModal.svelte'
-  import httpy from '$shared/utils/httpy'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import ZModal from '#shared/ui/ZModal.svelte'
+  import httpy from '#shared/utils/httpy.ts'
 
   let {
     show = $bindable(false),

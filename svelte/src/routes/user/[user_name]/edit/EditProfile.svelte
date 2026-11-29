@@ -5,13 +5,13 @@
 
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import useAuthStore from '$lib/stores/auth'
-  import AvatarIcon from '$shared/components/avatar/AvatarIcon.svelte'
-  import CButton from '$shared/ui/CButton.svelte'
-  import ZCard from '$lib/ui/ZCard.svelte'
-  import ZSpinner from '$shared/ui/ZSpinner.svelte'
-  import httpy from '$shared/utils/httpy'
-  import { sha256Hex } from '$lib/utils/sha256'
+  import useAuthStore from '#lib/stores/auth.ts'
+  import AvatarIcon from '#shared/components/avatar/AvatarIcon.svelte'
+  import CButton from '#shared/ui/CButton.svelte'
+  import ZCard from '#lib/ui/ZCard.svelte'
+  import ZSpinner from '#shared/ui/ZSpinner.svelte'
+  import httpy from '#shared/utils/httpy.ts'
+  import { sha256Hex } from '#lib/utils/sha256.ts'
 
   import { maskEmail } from './util/mask'
 

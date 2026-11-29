@@ -1,4 +1,4 @@
-// $shared/utils/httpy.ts
+// #shared/utils/httpy.ts
 
 export type HttpyResult<T> = [T, null] | [null, HttpyError]
 

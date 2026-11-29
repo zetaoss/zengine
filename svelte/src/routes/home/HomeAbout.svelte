@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
 
-  import httpy from '$shared/utils/httpy'
+  import httpy from '#shared/utils/httpy.ts'
 
   interface Data {
     query?: {

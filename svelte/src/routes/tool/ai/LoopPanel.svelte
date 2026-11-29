@@ -4,9 +4,9 @@
   // The heading, settings (interval, strategy), Instant button and run status (last, running, next) of one loop,
   // shared by the definition and evaluation tabs. The model is the chain's, shown with a link to the chains tab.
   import { resolve } from '$app/paths'
-  import { displayTitle } from '$shared/utils/mediawiki'
-  import { getAge } from '$shared/utils/time'
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import { displayTitle } from '#shared/utils/mediawiki.ts'
+  import { getAge } from '#shared/utils/time.ts'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
 
   import {
     formatCountdown,

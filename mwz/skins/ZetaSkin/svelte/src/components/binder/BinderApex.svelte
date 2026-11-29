@@ -4,11 +4,11 @@
   import { mdiChevronLeft, mdiChevronRight, mdiMenu } from '@mdi/js'
   import { onMount } from 'svelte'
 
-  import type { Binder } from '$lib/types/binder'
-  import getRLCONF from '$lib/utils/rlconf'
-  import CButton from '$shared/ui/CButton.svelte'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import { isMdOrLargerStore } from '$lib/utils/screen'
+  import type { Binder } from '#lib/types/binder.ts'
+  import getRLCONF from '#lib/utils/rlconf.ts'
+  import CButton from '#shared/ui/CButton.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import { isMdOrLargerStore } from '#lib/utils/screen.ts'
 
   import BinderNode from './BinderNode.svelte'
 

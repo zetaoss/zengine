@@ -5,10 +5,10 @@
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import ZSpinner from '$shared/ui/ZSpinner.svelte'
-  import ZTabs from '$lib/ui/ZTabs.svelte'
-  import ZToggle from '$shared/ui/ZToggle.svelte'
-  import httpy from '$shared/utils/httpy'
+  import ZSpinner from '#shared/ui/ZSpinner.svelte'
+  import ZTabs from '#lib/ui/ZTabs.svelte'
+  import ZToggle from '#shared/ui/ZToggle.svelte'
+  import httpy from '#shared/utils/httpy.ts'
 
   import LineChart from './LineChart.svelte'
 

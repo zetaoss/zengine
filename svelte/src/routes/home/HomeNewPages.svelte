@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
   import { onMount } from 'svelte'
 
-  import httpy from '$shared/utils/httpy'
+  import httpy from '#shared/utils/httpy.ts'
 
   interface Row {
     title: string

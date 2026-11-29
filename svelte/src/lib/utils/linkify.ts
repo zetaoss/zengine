@@ -1,8 +1,8 @@
 import DOMPurify from 'dompurify'
 
-import { linkifyTextOne } from '$shared/utils/linkifyText'
-import { titlesExist } from '$shared/utils/mediawiki'
-import { extractWikiTitles } from '$shared/utils/wikiLink'
+import { linkifyTextOne } from '#shared/utils/linkifyText.ts'
+import { titlesExist } from '#shared/utils/mediawiki.ts'
+import { extractWikiTitles } from '#shared/utils/wikiLink.ts'
 
 // Links URLs and [[wiki links]] in HTML (forum posts). The HTML is sanitized first; then only its text nodes
 // outside links and code are linked, each by linkifyTextOne, which escapes the text and builds the links, so

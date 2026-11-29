@@ -2,8 +2,8 @@
 import { mount } from 'svelte'
 import { get, type Writable, writable } from 'svelte/store'
 
-import getRLCONF from '$lib/utils/rlconf'
-import httpy from '$shared/utils/httpy'
+import getRLCONF from '#lib/utils/rlconf.ts'
+import httpy from '#shared/utils/httpy.ts'
 
 import BoxApex from './BoxApex.svelte'
 import { buildLangPayload, buildNotebookPayload, enqueue, sha256 } from './runbox.helpers'

@@ -4,15 +4,15 @@
   import { mdiTrashCanOutline } from '@mdi/js'
 
   import { page } from '$app/state'
-  import ThePagination from '$lib/components/pagination/ThePagination.svelte'
-  import type { PaginateData } from '$lib/components/pagination/types'
-  import { useOnelineDelete } from '$lib/composables/useOnelineDelete'
-  import AvatarUser from '$lib/components/avatar/AvatarUser.svelte'
-  import CButton from '$shared/ui/CButton.svelte'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import ZSpinner from '$shared/ui/ZSpinner.svelte'
-  import httpy from '$shared/utils/httpy'
-  import linkifyText from '$shared/utils/linkifyText'
+  import ThePagination from '#lib/components/pagination/ThePagination.svelte'
+  import type { PaginateData } from '#lib/components/pagination/types.ts'
+  import { useOnelineDelete } from '#lib/composables/useOnelineDelete.ts'
+  import AvatarUser from '#lib/components/avatar/AvatarUser.svelte'
+  import CButton from '#shared/ui/CButton.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import ZSpinner from '#shared/ui/ZSpinner.svelte'
+  import httpy from '#shared/utils/httpy.ts'
+  import linkifyText from '#shared/utils/linkifyText.ts'
 
   interface Row {
     id: number

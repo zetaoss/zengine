@@ -1,6 +1,6 @@
 /* ProseMirror.css */
 /* Tailwind @apply + CSS Nesting 버전 */
-@reference '$shared/assets/app.css';
+@reference '#shared/assets/app.css';
 
 .ProseMirror {
   @apply outline-0;

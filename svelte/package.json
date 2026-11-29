@@ -2,6 +2,10 @@
   "name": "zengine-main-svelte",
   "private": true,
   "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*",
+    "#shared/*": "./src/shared/*"
+  },
   "scripts": {
     "dev": "vite",
     "dev:restart": "fuser -k 5173/tcp || true && vite",

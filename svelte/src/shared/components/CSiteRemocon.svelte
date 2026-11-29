@@ -4,9 +4,9 @@
   import { mdiChevronDown, mdiChevronUp, mdiWeatherNight } from '@mdi/js'
   import { onMount } from 'svelte'
 
-  import CButton from '$shared/ui/CButton.svelte'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import { scrollToBottom, scrollToTop } from '$shared/utils/scroll'
+  import CButton from '#shared/ui/CButton.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import { scrollToBottom, scrollToTop } from '#shared/utils/scroll.ts'
 
   let isDark = false
 

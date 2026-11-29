@@ -3,12 +3,12 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import ThePagination from '$lib/components/pagination/ThePagination.svelte'
-  import type { PaginateData } from '$lib/components/pagination/types'
-  import AvatarIcon from '$shared/components/avatar/AvatarIcon.svelte'
-  import CBadge from '$lib/ui/CBadge.svelte'
-  import ZSpinner from '$shared/ui/ZSpinner.svelte'
-  import httpy from '$shared/utils/httpy'
+  import ThePagination from '#lib/components/pagination/ThePagination.svelte'
+  import type { PaginateData } from '#lib/components/pagination/types.ts'
+  import AvatarIcon from '#shared/components/avatar/AvatarIcon.svelte'
+  import CBadge from '#lib/ui/CBadge.svelte'
+  import ZSpinner from '#shared/ui/ZSpinner.svelte'
+  import httpy from '#shared/utils/httpy.ts'
 
   import type { Post } from '../types'
 

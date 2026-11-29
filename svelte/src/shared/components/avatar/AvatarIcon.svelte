@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { User } from '$shared/types/user'
-  import { getZConf } from '$shared/utils/zConf'
+  import type { User } from '#shared/types/user.ts'
+  import { getZConf } from '#shared/utils/zConf.ts'
 
   type AvatarType = 0 | 1 | 2 | 3
 

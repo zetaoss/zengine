@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type ConsoleLogLevel, getConsoleEmoji } from '$shared/utils/console'
+  import { type ConsoleLogLevel, getConsoleEmoji } from '#shared/utils/console.ts'
 
   import ConsoleArg from './ConsoleArg.svelte'
 

@@ -3,8 +3,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
 
-  import type { DataToc, Section } from '$lib/types/toc'
-  import getRLCONF from '$lib/utils/rlconf'
+  import type { DataToc, Section } from '#lib/types/toc.ts'
+  import getRLCONF from '#lib/utils/rlconf.ts'
 
   import TocTree from './TocTree.svelte'
 

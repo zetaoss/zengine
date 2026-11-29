@@ -2,8 +2,8 @@
   import { mdiMinus, mdiPlus } from '@mdi/js'
   import { onMount, tick } from 'svelte'
 
-  import type { BinderNode } from '$lib/types/binder'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
+  import type { BinderNode } from '#lib/types/binder.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
 
   export let node: BinderNode
   export let depth = 0

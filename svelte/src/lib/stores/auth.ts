@@ -1,8 +1,8 @@
 // src/lib/stores/auth.ts
 import { derived, writable } from 'svelte/store'
 
-import type { UserInfo } from '$shared/types/user'
-import httpy from '$shared/utils/httpy'
+import type { UserInfo } from '#shared/types/user.ts'
+import httpy from '#shared/utils/httpy.ts'
 
 type MeResponse = { me: UserInfo | null }
 

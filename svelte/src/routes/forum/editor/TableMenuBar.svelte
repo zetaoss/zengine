@@ -114,7 +114,7 @@
 {/if}
 
 <style lang="postcss">
-  @reference '$shared/assets/app.css';
+  @reference '#shared/assets/app.css';
 
   .table-menu-bar {
     @apply border-b text-right items-center flex flex-wrap p-1 bg-muted;

@@ -3,7 +3,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import CSearch from '$shared/components/navbar/CSearch.svelte'
+  import CSearch from '#shared/components/navbar/CSearch.svelte'
 
   import UserMenu from './UserMenu.svelte'
 

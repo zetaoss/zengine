@@ -3,12 +3,12 @@
   import { mdiCheck, mdiContentCopy, mdiDotsVertical, mdiReplay, mdiWrap, mdiWrapDisabled } from '@mdi/js'
   import type { Writable } from 'svelte/store'
 
-  import getRLCONF from '$lib/utils/rlconf'
-  import CButton from '$shared/ui/CButton.svelte'
-  import CMenu from '$shared/ui/CMenu.svelte'
-  import CMenuItem from '$shared/ui/CMenuItem.svelte'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import { colorizeCss, colorizeHtml } from '$lib/utils/colorize'
+  import getRLCONF from '#lib/utils/rlconf.ts'
+  import CButton from '#shared/ui/CButton.svelte'
+  import CMenu from '#shared/ui/CMenu.svelte'
+  import CMenuItem from '#shared/ui/CMenuItem.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import { colorizeCss, colorizeHtml } from '#lib/utils/colorize.ts'
 
   import BoxFront from './BoxFront.svelte'
   import BoxLang from './BoxLang.svelte'

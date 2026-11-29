@@ -36,8 +36,8 @@ function walk(dir, files = []) {
 function resolveSpecifier(specifier, from, app) {
   const spec = specifier.split("?")[0];
   let base;
-  if (spec === "$shared" || spec.startsWith("$shared/")) base = join(SHARED, spec.slice("$shared".length));
-  else if (spec === "$lib" || spec.startsWith("$lib/")) base = join(app.lib, spec.slice("$lib".length));
+  if (spec.startsWith("#shared/")) base = join(SHARED, spec.slice("#shared".length));
+  else if (spec.startsWith("#lib/")) base = join(app.lib, spec.slice("#lib".length));
   else if (spec.startsWith(".")) base = resolve(dirname(from), spec);
   else return null;
   for (const ext of EXTENSIONS) {
