@@ -57,7 +57,8 @@
     "ParserFirstCallInit": "ZetaExtension\\Tag\\Tag::onParserFirstCallInit",
     "PostLoginRedirect": "ZetaExtension\\Auth\\Hooks::onPostLoginRedirect",
     "SpecialPageBeforeExecute": "ZetaExtension\\Auth\\Hooks::onSpecialPageBeforeExecute",
-    "UserLogoutComplete": "ZetaExtension\\Auth\\Hooks::onUserLogoutComplete"
+    "UserLogoutComplete": "ZetaExtension\\Auth\\Hooks::onUserLogoutComplete",
+    "VisualEditorBeforeEditor": "ZetaExtension\\VisualEditor\\VisualEditorHooks::onVisualEditorBeforeEditor"
   },
   "JobClasses": {
     "zetaCleanupLegacyDisambig": {
