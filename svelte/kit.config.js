@@ -1,7 +1,7 @@
 import adapter from '@sveltejs/adapter-static'
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 
-/** @type {import('@sveltejs/kit').Config} */
+/** @type {import('@sveltejs/kit/vite').Config} */
 const config = {
   preprocess: vitePreprocess(),
   onwarn: (warning, defaultHandler) => {
@@ -11,17 +11,16 @@ const config = {
     if (warning.code === 'options_missing_custom_element') return
     defaultHandler(warning)
   },
-  kit: {
-    alias: {
-      $shared: 'src/shared',
-    },
-    adapter: adapter({
-      pages: 'dist',
-      assets: 'dist',
-      fallback: 'index.html',
-      strict: false,
-    }),
+  alias: {
+    $lib: 'src/lib',
+    $shared: 'src/shared',
   },
+  adapter: adapter({
+    pages: 'dist',
+    assets: 'dist',
+    fallback: 'index.html',
+    strict: false,
+  }),
 }
 
 export default config

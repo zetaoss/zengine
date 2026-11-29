@@ -111,7 +111,7 @@
     {:else}
       {#each posts as p (p.id)}
         <a
-          href={resolve(`/forum/${p.id}${pageNumber === 1 ? '' : `?page=${pageNumber}`}`)}
+          href={`${resolve('/forum/[id]', { id: String(p.id) })}${pageNumber === 1 ? '' : `?page=${pageNumber}`}`}
           class={`text-foreground block border-b px-3 py-2 hover:bg-a-gray-50 hover:no-underline md:flex md:px-2 ${
             currentPostId === p.id ? 'bg-a-slate-100' : ''
           }`}

@@ -6,6 +6,8 @@ import { sveltekit } from '@sveltejs/kit/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, type Plugin, type ResolvedConfig, transformWithEsbuild } from 'vite'
 
+import kitConfig from './kit.config.js'
+
 function minifyJsPlugin(): Plugin {
   let resolvedConfig: ResolvedConfig
 
@@ -63,7 +65,7 @@ function minifyJsPlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [sveltekit(), tailwindcss(), minifyJsPlugin()],
+  plugins: [sveltekit(kitConfig), tailwindcss(), minifyJsPlugin()],
   server: {
     allowedHosts: true,
     host: true,
