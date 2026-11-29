@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -19,7 +20,6 @@ type Config struct {
 	Analytics AnalyticsConfig
 	API       APIConfig
 	OAuth     OAuthConfig
-	Chains    ChainsConfig
 }
 
 type AppConfig struct {
@@ -60,13 +60,15 @@ type AnalyticsConfig struct {
 
 type APIConfig struct {
 	// BobEndpoint is the base URL of bob, the in-cluster app server. Callers append the
-	// feature path: /aigate (LLM), /cloudflare, /ga, /gsc (analytics), /metrics (k8s stats), /runbox, /search.
+	// feature path: /cloudflare, /ga, /gsc (analytics), /metrics (k8s stats), /runbox, /search.
 	BobEndpoint string
 }
 
-// fileConfig is the GOAPP_CONFIG file: settings that are not secrets or per-environment endpoints.
+// fileConfig is the GOAPP_CONFIG file: settings that are not secrets or per-environment endpoints. It has no
+// settings now. Chains is the section of the removed document definition and evaluation loops; it is still
+// accepted so a deployed file that has it keeps loading, and ignored with a warning.
 type fileConfig struct {
-	Chains ChainsConfig `yaml:"chains"`
+	Chains yaml.Node `yaml:"chains"`
 }
 
 type OAuthConfig struct {
@@ -127,10 +129,9 @@ func Load() (*Config, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := file.Chains.validate(); err != nil {
-			return nil, fmt.Errorf("GOAPP_CONFIG %s: %w", path, err)
+		if !file.Chains.IsZero() {
+			slog.Warn("GOAPP_CONFIG: chains is no longer used and is ignored; remove it", "path", path)
 		}
-		cfg.Chains = file.Chains
 	}
 
 	return cfg, nil

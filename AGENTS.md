@@ -40,7 +40,6 @@ This guide helps coding agents quickly understand the monorepo and choose where 
 
 - **Common-Report**: Aggregated search results and statistics reporting.
 - **Forum**: Community discussion board for posts and replies.
-- **LLM Service**: Unified interface for LLM integrations.
 - **Write-Request**: User-driven requests for wiki content creation.
 
 ## First Checks By Task
