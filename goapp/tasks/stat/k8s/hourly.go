@@ -205,7 +205,24 @@ func (j *HourlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input
 		return nil, fmt.Errorf("failed to fetch k8s metrics: %w", err)
 	}
 
-	row := statmodels.K8sHourly{
+	row := rowFromMetrics(ts, m)
+
+	if err := db.Table("stat_k8s_hourly").AutoMigrate(&statmodels.K8sHourly{}); err != nil {
+		return nil, err
+	}
+
+	if err := db.Table("stat_k8s_hourly").Clauses(clause.OnConflict{
+		UpdateAll: true,
+	}).Create(&row).Error; err != nil {
+		return nil, err
+	}
+
+	return app.H{"row": row}, nil
+}
+
+// rowFromMetrics is the stat_k8s_hourly and stat_k8s_10m row for metrics fetched at timeslot ts.
+func rowFromMetrics(ts string, m Metrics) statmodels.K8sHourly {
+	return statmodels.K8sHourly{
 		Timeslot:              ts,
 		NodeCPUUsage:          m.Total("node_cpu_usage"),
 		NodeCPUAllocatable:    m.Total("node_cpu_allocatable"),
@@ -219,18 +236,6 @@ func (j *HourlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input
 		DefenderFightingRatio: m.Total("defender_fighting_ratio"),
 		DefenderMaxLevel:      m.Total("defender_max_level"),
 	}
-
-	if err := db.Table("stat_k8s_hourly").AutoMigrate(&statmodels.K8sHourly{}); err != nil {
-		return nil, err
-	}
-
-	if err := db.Table("stat_k8s_hourly").Clauses(clause.OnConflict{
-		UpdateAll: true,
-	}).Create(&row).Error; err != nil {
-		return nil, err
-	}
-
-	return app.H{"row": row}, nil
 }
 
 func parseHourlyTimeslot(value string) (time.Time, error) {

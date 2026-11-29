@@ -153,7 +153,8 @@
 
   let valueMode = $state<'compact' | 'exact'>('compact')
   let diffModeByKey = $state<Record<string, boolean>>({})
-  let syncedHoverIndex = $state<number | null>(null)
+  // The hovered slot, shared by the charts as its label: k8s has 10-minute slots on the 48h tab, the others hourly.
+  let syncedHoverLabel = $state<string | null>(null)
   let gscHoverIndex = $state<number | null>(null)
   let data = $state<AnalyticsResp>(EMPTY)
   let gaData = $state<GaResp>(EMPTY_GA)
@@ -197,7 +198,7 @@
         httpy.get<GaResp>('/api/stat/ga/hourly'),
         httpy.get<GscResp>('/api/stat/gsc/hourly'),
         httpy.get<MwStatisticsResp>('/api/stat/mw-statistics/hourly'),
-        httpy.get<K8sResp>('/api/stat/k8s/hourly'),
+        httpy.get<K8sResp>('/api/stat/k8s/10m'),
       ])
       if (version !== fetchVersion) return
       if (cfErr) {
@@ -805,6 +806,19 @@
     return value.trim().slice(0, 10)
   }
 
+  // Labels are sorted RFC3339 times (48h) or YYYY-MM-DD dates (240d), so a chart shows its last slot
+  // at or before the hovered label: an hourly chart shows 13:00 while a k8s chart is at 13:20.
+  function hoverIndexIn(chartLabels: string[]): number | null {
+    if (syncedHoverLabel == null) return null
+    let found = -1
+    for (let i = 0; i < chartLabels.length && chartLabels[i] <= syncedHoverLabel; i += 1) found = i
+    return found >= 0 ? found : null
+  }
+
+  function setHover(chartLabels: string[], index: number | null) {
+    syncedHoverLabel = index == null ? null : (chartLabels[index] ?? null)
+  }
+
   function sameLabels(a: string[], b: string[]) {
     if (a.length === 0 || b.length === 0 || a.length !== b.length) return false
     for (let i = 0; i < a.length; i += 1) {
@@ -817,7 +831,7 @@
     if (range !== observedRouteRange) {
       const nextRange = range
       observedRouteRange = range
-      syncedHoverIndex = null
+      syncedHoverLabel = null
       gscHoverIndex = null
       void fetchData(nextRange)
     }
@@ -858,9 +872,9 @@
             color={DEFAULT_LINE_COLOR}
             {valueMode}
             selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={syncedHoverIndex}
+            hoveredIndex={hoverIndexIn(labels)}
             onHoverIndex={(index) => {
-              syncedHoverIndex = index
+              setHover(labels, index)
             }}
             series={row.series}
           />
@@ -887,9 +901,9 @@
             color={DEFAULT_LINE_COLOR}
             {valueMode}
             selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={syncedHoverIndex}
+            hoveredIndex={hoverIndexIn(labelsGa)}
             onHoverIndex={(index) => {
-              syncedHoverIndex = index
+              setHover(labelsGa, index)
             }}
             series={row.series}
           />
@@ -916,9 +930,9 @@
             color={DEFAULT_LINE_COLOR}
             {valueMode}
             selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={gscSharesTimeAxis ? syncedHoverIndex : gscHoverIndex}
+            hoveredIndex={gscSharesTimeAxis ? hoverIndexIn(labelsGsc) : gscHoverIndex}
             onHoverIndex={(index) => {
-              if (gscSharesTimeAxis) syncedHoverIndex = index
+              if (gscSharesTimeAxis) setHover(labelsGsc, index)
               else gscHoverIndex = index
             }}
             series={row.series}
@@ -947,9 +961,9 @@
             {valueMode}
             fillArea={!(supportsDiff(row) && diffModeByKey[row.key] === true)}
             selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={syncedHoverIndex}
+            hoveredIndex={hoverIndexIn(labelsMw)}
             onHoverIndex={(index) => {
-              syncedHoverIndex = index
+              setHover(labelsMw, index)
             }}
             series={supportsDiff(row) && diffModeByKey[row.key] === true
               ? [{ label: `${row.label} diff`, values: row.diffValues ?? [] }]
@@ -989,9 +1003,9 @@
             fillArea={row.series.length === 1}
             showRatioPercent={row.secondaryValue !== undefined}
             selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={syncedHoverIndex}
+            hoveredIndex={hoverIndexIn(labelsK8s)}
             onHoverIndex={(index) => {
-              syncedHoverIndex = index
+              setHover(labelsK8s, index)
             }}
             series={row.series}
           />

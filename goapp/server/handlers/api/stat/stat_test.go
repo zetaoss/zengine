@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/zetaoss/zengine/goapp/models/stat"
+	"github.com/zetaoss/zengine/goapp/tasks/stat/k8s"
 )
 
 func TestHourlyEndUTC(t *testing.T) {
@@ -50,7 +51,7 @@ func TestBuildHourlyPayload(t *testing.T) {
 	}
 }
 
-func TestBuildK8sHourlyPayloadIncludesPVCStorage(t *testing.T) {
+func TestBuildK8sPayloadIncludesPVCStorage(t *testing.T) {
 	t.Parallel()
 
 	from := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
@@ -60,7 +61,7 @@ func TestBuildK8sHourlyPayloadIncludesPVCStorage(t *testing.T) {
 		{Timeslot: to.Format("2006-01-02 15:04:05"), PVCStorageUsage: 1},
 	}
 
-	payload := buildK8sHourlyPayload(from, to, rows)
+	payload := buildK8sPayload(from, to, time.Hour, rows)
 	storage, ok := payload["pvc_storage_usage"].([]any)
 	if !ok {
 		t.Fatalf("pvc_storage_usage type mismatch: %T", payload["pvc_storage_usage"])
@@ -135,5 +136,26 @@ func TestParseDays(t *testing.T) {
 		if got, gotOK := parseDays(r); gotOK != ok || (ok && got != 240) {
 			t.Errorf("parseDays(%q) = %d, %v; want ok=%v", days, got, gotOK, ok)
 		}
+	}
+}
+
+func TestBuildK8sPayloadTenMinutes(t *testing.T) {
+	t.Parallel()
+
+	to := time.Date(2026, 11, 30, 1, 0, 0, 0, time.UTC)
+	from := to.Add(-(k8s.TenMinSlots - 1) * k8s.TenMinStep)
+	rows := []statmodels.K8sHourly{{Timeslot: "2026-11-30 00:50:00", PodCount: 4}}
+
+	payload := buildK8sPayload(from, to, k8s.TenMinStep, rows)
+	timeslots, ok := payload["timeslots"].([]string)
+	if !ok || len(timeslots) != k8s.TenMinSlots {
+		t.Fatalf("timeslots=%v", payload["timeslots"])
+	}
+	if timeslots[0] != "2026-11-28T01:10:00Z" || timeslots[len(timeslots)-2] != "2026-11-30T00:50:00Z" {
+		t.Fatalf("timeslots[0]=%s, [-2]=%s", timeslots[0], timeslots[len(timeslots)-2])
+	}
+	pods, ok := payload["pod_count"].([]any)
+	if !ok || pods[len(pods)-2] != float64(4) || pods[len(pods)-1] != nil {
+		t.Fatalf("pod_count tail=%v", pods[len(pods)-2:])
 	}
 }
