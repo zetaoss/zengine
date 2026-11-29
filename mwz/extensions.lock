@@ -7,7 +7,7 @@
 - name: CharInsert
   repo: https://github.com/wikimedia/mediawiki-extensions-CharInsert.git
   tag: REL1_43
-  commit: 373d1250f3c01cc6a79357cf8bd7a492881a553c
+  commit: faf520b1e394c319c776450aad2bc859e3de3d5a
 - name: CrawlerProtection
   repo: https://github.com/mywikis/CrawlerProtection.git
   tag: d033cdbac069db70f825be2f6f731930b7f18de7
@@ -23,15 +23,15 @@
 - name: MsUpload
   repo: https://github.com/wikimedia/mediawiki-extensions-MsUpload.git
   tag: REL1_43
-  commit: 0bd00a3c4ec29ccf3d72d80ac02cf0ac41694d76
+  commit: acf4d0b3b77ae1eb2d29d8149d9e2733459d96c7
 - name: OAuth
   repo: https://github.com/wikimedia/mediawiki-extensions-OAuth.git
   tag: REL1_43
-  commit: 8e68d2340e464d3b1a6f54107468bef988bd29ad
+  commit: 47c0a6d205b2b7c259efbcb55db059d0f5d033ce
 - name: Score
   repo: https://github.com/wikimedia/mediawiki-extensions-Score.git
   tag: REL1_43
-  commit: 743f68ef100772f73550f5c4f39d296c90c96635
+  commit: 71fe8ef6b35c436ec577edc11289f72548e57915
 - name: SimpleMaps
   repo: https://github.com/jmnote/SimpleMaps.git
   tag: v0.2.3
@@ -51,4 +51,4 @@
 - name: TemplateStyles
   repo: https://github.com/wikimedia/mediawiki-extensions-TemplateStyles.git
   tag: REL1_43
-  commit: a0105a631bbbf8b32e05cf8f6d69500d4185bccb
+  commit: 0ad216262c6c15299e1b01c88b465a9dbd23eb66
