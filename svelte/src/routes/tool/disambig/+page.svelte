@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { page } from '$app/stores'
+  import { page } from '$app/state'
 
   import ThePagination from '$lib/components/pagination/ThePagination.svelte'
   import type { PaginateData } from '$lib/components/pagination/types'
@@ -36,18 +36,18 @@
   type SortField = 'id' | 'title' | 'entries' | 'created' | 'updated'
   type SortOrder = 'asc' | 'desc'
 
-  let items: DisambigItem[] = []
-  let totalItems = 0
-  let totalPages = 1
-  let currentPage = 1
-  let loading = true
-  let error: string | null = null
-  let sortField: SortField = 'title'
-  let sortOrder: SortOrder = 'asc'
+  let items = $state<DisambigItem[]>([])
+  let totalItems = $state(0)
+  let totalPages = $state(1)
+  let currentPage = $state(1)
+  let loading = $state(true)
+  let error = $state<string | null>(null)
+  let sortField = $state<SortField>('title')
+  let sortOrder = $state<SortOrder>('asc')
   let loadRequestId = 0
   const pageSize = 25
 
-  $: fetchPage = Math.max(1, Number($page.url.searchParams.get('page')) || 1)
+  const fetchPage = $derived(Math.max(1, Number(page.url.searchParams.get('page')) || 1))
 
   function toggleSort(field: SortField): void {
     if (sortField === field) {
@@ -102,18 +102,18 @@
     }
   }
 
-  $: {
+  $effect(() => {
     loadDisambigs(fetchPage, sortField, sortOrder)
-  }
+  })
 
-  $: startIdx = (currentPage - 1) * pageSize
-  $: endIdx = Math.min(totalItems, currentPage * pageSize)
+  const startIdx = $derived((currentPage - 1) * pageSize)
+  const endIdx = $derived(Math.min(totalItems, currentPage * pageSize))
 
-  $: paginateData = {
+  const paginateData = $derived({
     current_page: currentPage,
     last_page: totalPages,
     path: '/tool/disambig' as const,
-  } satisfies PaginateData
+  } satisfies PaginateData)
 </script>
 
 <div class="p-4 md:p-6">

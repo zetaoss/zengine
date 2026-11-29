@@ -27,7 +27,7 @@
 
 {#each rows as r (r.id)}
   <div class="p-1">
-    <a href={resolve(`/forum/${r.id}`)}>
+    <a href={resolve('/forum/[id]', { id: String(r.id) })}>
       {r.title}
       {#if r.replies_count > 0}
         <small>[{r.replies_count}]</small>

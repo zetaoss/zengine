@@ -1,7 +1,6 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-  import { SvelteURL } from 'svelte/reactivity'
 
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
@@ -164,8 +163,8 @@
   let fetchVersion = 0
 
   const rangeTabs = $derived.by(() => [
-    { value: '48h', label: '48 Hours', href: resolve('/tool/stat/48h') },
-    { value: '240d', label: '240 Days', href: resolve('/tool/stat/240d') },
+    { value: '48h', label: '48 Hours', href: resolve('/tool/stat/[range]', { range: '48h' }) },
+    { value: '240d', label: '240 Days', href: resolve('/tool/stat/[range]', { range: '240d' }) },
   ])
 
   const labels = $derived.by(() => (range === '48h' ? data.timeslots : data.timeslots.map((v) => normalizeDateKey(v))))
@@ -280,10 +279,7 @@
   }
 
   function setRange(nextRange: string) {
-    const p = `/tool/stat/${nextRange}`
-    const url = new SvelteURL(page.url)
-    url.pathname = p
-    void goto(resolve((url.pathname + url.search) as '/tool/stat'), { replaceState: true, noScroll: true })
+    void goto(`${resolve('/tool/stat/[range]', { range: nextRange })}${page.url.search}`, { replace: true, reset: false })
   }
 
   function normalizeResp(input: AnalyticsResp | null): AnalyticsResp {

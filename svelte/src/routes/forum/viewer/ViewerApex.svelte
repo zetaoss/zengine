@@ -39,7 +39,7 @@
   }
 
   function edit() {
-    goto(resolve(`/forum/${postId}/edit`))
+    goto(resolve('/forum/[id]/edit', { id: String(postId) }))
   }
 
   function del() {

@@ -8,7 +8,7 @@ import svelte from 'eslint-plugin-svelte'
 import globals from 'globals'
 import ts from 'typescript-eslint'
 
-import svelteConfig from './svelte.config.js'
+import svelteConfig from './kit.config.js'
 
 const tailwindSelectors = [
   ...getDefaultSelectors(),

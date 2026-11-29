@@ -3,12 +3,12 @@
 <script lang="ts">
   import { getWikiViewHref } from '$shared/utils/wikiLink'
   import { mdiTrashCanOutline } from '@mdi/js'
-  import { SvelteURL } from 'svelte/reactivity'
   import { get } from 'svelte/store'
 
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
+  import { SvelteURLSearchParams } from 'svelte/reactivity'
   import ThePagination from '$lib/components/pagination/ThePagination.svelte'
   import type { PaginateData } from '$lib/components/pagination/types'
   import useAuthStore from '$lib/stores/auth'
@@ -76,9 +76,9 @@
   })
 
   let modeTabs = $derived([
-    { value: 'todo', label: '요청', badge: count.todo, href: resolve('/tool/write-request/todo') },
-    { value: 'todo-top', label: '추천', href: resolve('/tool/write-request/todo-top') },
-    { value: 'done', label: '완료', badge: count.done, href: resolve('/tool/write-request/done') },
+    { value: 'todo', label: '요청', badge: count.todo, href: resolve('/tool/write-request/[mode]', { mode: 'todo' }) },
+    { value: 'todo-top', label: '추천', href: resolve('/tool/write-request/[mode]', { mode: 'todo-top' }) },
+    { value: 'done', label: '완료', badge: count.done, href: resolve('/tool/write-request/[mode]', { mode: 'done' }) },
   ])
 
   $effect(() => {
@@ -162,11 +162,10 @@
   }
 
   function setMode(nextMode: Mode) {
-    const p = `/tool/write-request/${nextMode}`
-    const url = new SvelteURL(page.url)
-    url.pathname = p
-    url.searchParams.delete('page')
-    void goto(resolve((url.pathname + url.search) as '/tool/write-request'), { replaceState: true, noScroll: true })
+    const searchParams = new SvelteURLSearchParams(page.url.search)
+    searchParams.delete('page')
+    const search = searchParams.size ? `?${searchParams}` : ''
+    void goto(`${resolve('/tool/write-request/[mode]', { mode: nextMode })}${search}`, { replace: true, reset: false })
   }
 
   async function del(row: Row) {

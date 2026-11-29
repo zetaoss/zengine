@@ -68,7 +68,7 @@
   }
 
   function gotoAfterSubmit(newId?: number) {
-    goto(resolve(`/forum/${newId ?? id}`))
+    goto(resolve('/forum/[id]', { id: String(newId ?? id) }))
   }
 
   async function submit() {
@@ -103,7 +103,7 @@
 
   function cancelOk() {
     showCancelModal = false
-    goto(resolve(isEdit ? `/forum/${id}` : '/forum'))
+    goto(isEdit ? resolve('/forum/[id]', { id: String(id) }) : resolve('/forum'))
   }
 </script>
 
