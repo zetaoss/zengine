@@ -1,6 +1,16 @@
 import adapter from '@sveltejs/adapter-static'
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 
+import { finalizeTrackScript } from './track-script.js'
+
+const outDir = 'dist'
+const staticAdapter = adapter({
+  pages: outDir,
+  assets: outDir,
+  fallback: 'index.html',
+  strict: false,
+})
+
 /** @type {import('@sveltejs/kit/vite').Config} */
 const config = {
   preprocess: vitePreprocess(),
@@ -11,12 +21,13 @@ const config = {
     if (warning.code === 'options_missing_custom_element') return
     defaultHandler(warning)
   },
-  adapter: adapter({
-    pages: 'dist',
-    assets: 'dist',
-    fallback: 'index.html',
-    strict: false,
-  }),
+  adapter: {
+    ...staticAdapter,
+    async adapt(builder) {
+      await staticAdapter.adapt(builder)
+      await finalizeTrackScript(outDir)
+    },
+  },
 }
 
 export default config
