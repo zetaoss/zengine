@@ -3,7 +3,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
-  import { useDismissable } from '$shared/composables/useDismissable'
+  import { useDismissable } from '#shared/composables/useDismissable.ts'
 
   interface SelectItem {
     group?: string

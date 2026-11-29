@@ -25,7 +25,7 @@
   } from '@mdi/js'
   import type { Editor } from '@tiptap/core'
 
-  import ZSelect from '$lib/ui/ZSelect.svelte'
+  import ZSelect from '#lib/ui/ZSelect.svelte'
 
   import MenuItem from './MenuItem.svelte'
   import type { ItemData } from './types'
@@ -226,7 +226,7 @@
 </div>
 
 <style lang="postcss">
-  @reference '$shared/assets/app.css';
+  @reference '#shared/assets/app.css';
 
   .menu-bar {
     @apply flex flex-wrap items-center border-b bg-muted p-1 text-right;

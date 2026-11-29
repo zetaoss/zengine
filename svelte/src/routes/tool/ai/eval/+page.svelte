@@ -7,13 +7,13 @@
 
   import { mdiChevronDown, mdiInformationOutline } from '@mdi/js'
 
-  import CButton from '$shared/ui/CButton.svelte'
-  import { showToast } from '$shared/ui/toast/toast'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import httpy from '$shared/utils/httpy'
-  import { displayTitle } from '$shared/utils/mediawiki'
-  import { getAge } from '$shared/utils/time'
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import CButton from '#shared/ui/CButton.svelte'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import httpy from '#shared/utils/httpy.ts'
+  import { displayTitle } from '#shared/utils/mediawiki.ts'
+  import { getAge } from '#shared/utils/time.ts'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
 
   import LoopPanel from '../LoopPanel.svelte'
   import { fetchRevisionSource, formatDateTime, type LastRun, type LoopSettings, type QueuedTask, splitAtBytes } from '../loop'

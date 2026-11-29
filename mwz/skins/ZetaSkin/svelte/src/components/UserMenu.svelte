@@ -4,10 +4,10 @@
   import { mdiAccount } from '@mdi/js'
   import { onMount } from 'svelte'
 
-  import getLinks from '$lib/utils/getLinks'
-  import getRLCONF from '$lib/utils/rlconf'
-  import AvatarIcon from '$shared/components/avatar/AvatarIcon.svelte'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
+  import getLinks from '#lib/utils/getLinks.ts'
+  import getRLCONF from '#lib/utils/rlconf.ts'
+  import AvatarIcon from '#shared/components/avatar/AvatarIcon.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
 
   let links = getLinks(
     ['usermenu.login', { accesskey: 'o' }],

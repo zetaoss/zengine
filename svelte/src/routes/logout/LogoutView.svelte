@@ -1,12 +1,12 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
   import { onMount } from 'svelte'
 
   import { page } from '$app/state'
-  import ZSpinner from '$shared/ui/ZSpinner.svelte'
-  import httpy, { HttpyError } from '$shared/utils/httpy'
+  import ZSpinner from '#shared/ui/ZSpinner.svelte'
+  import httpy, { HttpyError } from '#shared/utils/httpy.ts'
 
   function getReturnto() {
     const returnto = (page.url.searchParams.get('returnto') ?? '').trim()

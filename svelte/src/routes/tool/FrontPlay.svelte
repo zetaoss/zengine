@@ -9,9 +9,9 @@
   import { color } from '@uiw/codemirror-extensions-color'
   import { onDestroy, onMount } from 'svelte'
 
-  import buildHtml from '$shared/components/sandbox/buildHtml'
-  import CButton from '$shared/ui/CButton.svelte'
-  import { type ConsoleLogLevel } from '$shared/utils/console'
+  import buildHtml from '#shared/components/sandbox/buildHtml.ts'
+  import CButton from '#shared/ui/CButton.svelte'
+  import { type ConsoleLogLevel } from '#shared/utils/console.ts'
 
   import ConsoleLog from './frontplay/ConsoleLog.svelte'
   import type { SandboxLog } from './frontplay/types'

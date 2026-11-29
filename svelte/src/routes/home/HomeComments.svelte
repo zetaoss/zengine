@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
   import { onMount } from 'svelte'
 
-  import AvatarUser from '$lib/components/avatar/AvatarUser.svelte'
-  import ZSkeleton from '$lib/ui/ZSkeleton.svelte'
-  import httpy from '$shared/utils/httpy'
-  import linkifyText from '$shared/utils/linkifyText'
+  import AvatarUser from '#lib/components/avatar/AvatarUser.svelte'
+  import ZSkeleton from '#lib/ui/ZSkeleton.svelte'
+  import httpy from '#shared/utils/httpy.ts'
+  import linkifyText from '#shared/utils/linkifyText.ts'
 
   interface Row {
     id: number

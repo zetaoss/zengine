@@ -4,7 +4,7 @@
   import './assets/forum-apex.css'
 
   import { page } from '$app/state'
-  import RouteLinkButton from '$lib/components/RouteLinkButton.svelte'
+  import RouteLinkButton from '#lib/components/RouteLinkButton.svelte'
 
   import ForumPostList from './components/ForumPostList.svelte'
   import ViewerApex from './viewer/ViewerApex.svelte'

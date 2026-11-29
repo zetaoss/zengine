@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { DataToc } from '$lib/types/toc'
-  import { scrollToTop } from '$shared/utils/scroll'
+  import type { DataToc } from '#lib/types/toc.ts'
+  import { scrollToTop } from '#shared/utils/scroll.ts'
 
   import TocNode from './TocNode.svelte'
 

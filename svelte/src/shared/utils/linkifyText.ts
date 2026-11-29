@@ -1,5 +1,5 @@
-import { titlesExist } from '$shared/utils/mediawiki'
-import { extractWikiTitles, wikiLinkHtml, wikiLinkRegex } from '$shared/utils/wikiLink'
+import { titlesExist } from '#shared/utils/mediawiki.ts'
+import { extractWikiTitles, wikiLinkHtml, wikiLinkRegex } from '#shared/utils/wikiLink.ts'
 
 // Plain-text counterpart of linkify: escapes the text and links only URLs and
 // [[wiki links]], so it needs no HTML sanitizer.

@@ -3,11 +3,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
 
-  import CCookieSettings from '$shared/components/CCookieSettings.svelte'
-  import CcBySaIcon from '$shared/components/footer/CcBySaIcon.svelte'
-  import PoweredByMediaWikiIcon from '$shared/components/footer/PoweredByMediaWikiIcon.svelte'
-  import { getTrackingState } from '$shared/stores/trackingStore'
-  import versionData from '$shared/version.json'
+  import CCookieSettings from '#shared/components/CCookieSettings.svelte'
+  import CcBySaIcon from '#shared/components/footer/CcBySaIcon.svelte'
+  import PoweredByMediaWikiIcon from '#shared/components/footer/PoweredByMediaWikiIcon.svelte'
+  import { getTrackingState } from '#shared/stores/trackingStore.ts'
+  import versionData from '#shared/version.json'
 
   let consentOpen = false
   let showCookieSettings = false

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { mdiChevronLeft, mdiChevronRight, mdiChevronDoubleLeft, mdiChevronDoubleRight } from '@mdi/js'
 
-  import ZIcon from '$shared/ui/ZIcon.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
 
   import type { PaginateData } from './types'
 

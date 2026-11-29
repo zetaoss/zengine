@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
 
-  import getRLCONF from '$lib/utils/rlconf'
-  import { showToast } from '$shared/ui/toast/toast'
-  import httpy from '$shared/utils/httpy'
+  import getRLCONF from '#lib/utils/rlconf.ts'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import httpy from '#shared/utils/httpy.ts'
 
   interface Props {
     pageId?: number

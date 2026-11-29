@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
 
-  import getCurrentTitle from '$lib/utils/getCurrentTitle'
-  import mwapi from '$lib/utils/mwapi'
-  import CButton from '$shared/ui/CButton.svelte'
-  import ZNativeSelect from '$lib/ui/ZNativeSelect.svelte'
-  import { getAge } from '$shared/utils/time'
+  import getCurrentTitle from '#lib/utils/getCurrentTitle.ts'
+  import mwapi from '#lib/utils/mwapi.ts'
+  import CButton from '#shared/ui/CButton.svelte'
+  import ZNativeSelect from '#lib/ui/ZNativeSelect.svelte'
+  import { getAge } from '#shared/utils/time.ts'
 
   import { getWikiEditorContent, replaceWikiEditorContent } from './wikiEditor'
 

@@ -1,5 +1,5 @@
 // mwapi.ts
-import httpy, { HttpyError, type HttpyParams, type HttpyResult } from '$shared/utils/httpy'
+import httpy, { HttpyError, type HttpyParams, type HttpyResult } from '#shared/utils/httpy.ts'
 
 type MwApiParams = HttpyParams
 

@@ -1,7 +1,7 @@
 <svelte:options customElement={{ tag: 'confirm-host', shadow: 'none' }} />
 
 <script lang="ts">
-  import CButton from '$shared/ui/CButton.svelte'
+  import CButton from '#shared/ui/CButton.svelte'
 
   import { confirmState, handleConfirmCancel, handleConfirmOk } from './confirm'
 </script>

@@ -1,11 +1,11 @@
 <script lang="ts">
   import '../app.css'
 
-  import TheNavbar from '$lib/components/navbar/TheNavbar.svelte'
-  import CSiteFooter from '$shared/components/CSiteFooter.svelte'
-  import CSiteRemocon from '$shared/components/CSiteRemocon.svelte'
-  import ConfirmHost from '$shared/ui/confirm/ConfirmHost.svelte'
-  import ToastHost from '$shared/ui/toast/ToastHost.svelte'
+  import TheNavbar from '#lib/components/navbar/TheNavbar.svelte'
+  import CSiteFooter from '#shared/components/CSiteFooter.svelte'
+  import CSiteRemocon from '#shared/components/CSiteRemocon.svelte'
+  import ConfirmHost from '#shared/ui/confirm/ConfirmHost.svelte'
+  import ToastHost from '#shared/ui/toast/ToastHost.svelte'
 </script>
 
 <ConfirmHost />

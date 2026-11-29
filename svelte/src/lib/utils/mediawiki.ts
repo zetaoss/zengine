@@ -1,5 +1,5 @@
 // mediawiki.ts
-import mwapi from '$lib/utils/mwapi'
+import mwapi from '#lib/utils/mwapi.ts'
 
 export default async function titleExist(title: string): Promise<boolean> {
   const results = await titlesExist([title])

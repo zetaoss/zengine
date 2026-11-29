@@ -5,10 +5,10 @@
 
   import { mdiChevronDown } from '@mdi/js'
 
-  import { showToast } from '$shared/ui/toast/toast'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import httpy from '$shared/utils/httpy'
-  import { getAge } from '$shared/utils/time'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import httpy from '#shared/utils/httpy.ts'
+  import { getAge } from '#shared/utils/time.ts'
 
   import { fetchModelIds, formatModelLabel } from '../loop'
 

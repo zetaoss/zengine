@@ -1,4 +1,4 @@
-@reference '$shared/assets/app.css';
+@reference '#shared/assets/app.css';
 
 pre code.hljs {
   display: block;

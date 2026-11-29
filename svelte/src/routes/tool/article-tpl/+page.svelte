@@ -1,16 +1,16 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
   import { mdiArrowDown, mdiArrowUp } from '@mdi/js'
   import { onMount } from 'svelte'
 
-  import useAuthStore from '$lib/stores/auth'
-  import CButton from '$shared/ui/CButton.svelte'
-  import { showToast } from '$shared/ui/toast/toast'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import ZToggle from '$shared/ui/ZToggle.svelte'
-  import httpy, { HttpyError } from '$shared/utils/httpy'
+  import useAuthStore from '#lib/stores/auth.ts'
+  import CButton from '#shared/ui/CButton.svelte'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import ZToggle from '#shared/ui/ZToggle.svelte'
+  import httpy, { HttpyError } from '#shared/utils/httpy.ts'
 
   interface MwAllPage {
     pageid: number

@@ -1,7 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
   import { mdiTrashCanOutline } from '@mdi/js'
   import { get } from 'svelte/store'
 
@@ -9,17 +9,17 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import { SvelteURLSearchParams } from 'svelte/reactivity'
-  import ThePagination from '$lib/components/pagination/ThePagination.svelte'
-  import type { PaginateData } from '$lib/components/pagination/types'
-  import useAuthStore from '$lib/stores/auth'
-  import AvatarUser from '$lib/components/avatar/AvatarUser.svelte'
-  import CButton from '$shared/ui/CButton.svelte'
-  import { showConfirm } from '$shared/ui/confirm/confirm'
-  import { showToast } from '$shared/ui/toast/toast'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import ZSpinner from '$shared/ui/ZSpinner.svelte'
-  import ZTabs from '$lib/ui/ZTabs.svelte'
-  import httpy from '$shared/utils/httpy'
+  import ThePagination from '#lib/components/pagination/ThePagination.svelte'
+  import type { PaginateData } from '#lib/components/pagination/types.ts'
+  import useAuthStore from '#lib/stores/auth.ts'
+  import AvatarUser from '#lib/components/avatar/AvatarUser.svelte'
+  import CButton from '#shared/ui/CButton.svelte'
+  import { showConfirm } from '#shared/ui/confirm/confirm.ts'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import ZSpinner from '#shared/ui/ZSpinner.svelte'
+  import ZTabs from '#lib/ui/ZTabs.svelte'
+  import httpy from '#shared/utils/httpy.ts'
 
   import WriteRequestNew from './WriteRequestNew.svelte'
 

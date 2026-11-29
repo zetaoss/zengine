@@ -2,14 +2,14 @@
   import { mdiTrashCanOutline } from '@mdi/js'
   import { onMount } from 'svelte'
 
-  import { useOnelineDelete } from '$lib/composables/useOnelineDelete'
-  import useAuthStore from '$lib/stores/auth'
-  import AvatarUser from '$lib/components/avatar/AvatarUser.svelte'
-  import CButton from '$shared/ui/CButton.svelte'
-  import { showToast } from '$shared/ui/toast/toast'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import httpy from '$shared/utils/httpy'
-  import linkifyText from '$shared/utils/linkifyText'
+  import { useOnelineDelete } from '#lib/composables/useOnelineDelete.ts'
+  import useAuthStore from '#lib/stores/auth.ts'
+  import AvatarUser from '#lib/components/avatar/AvatarUser.svelte'
+  import CButton from '#shared/ui/CButton.svelte'
+  import { showToast } from '#shared/ui/toast/toast.ts'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import httpy from '#shared/utils/httpy.ts'
+  import linkifyText from '#shared/utils/linkifyText.ts'
 
   interface Row {
     id: number

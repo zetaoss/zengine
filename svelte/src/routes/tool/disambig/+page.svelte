@@ -1,11 +1,11 @@
 <script lang="ts">
   import { page } from '$app/state'
 
-  import ThePagination from '$lib/components/pagination/ThePagination.svelte'
-  import type { PaginateData } from '$lib/components/pagination/types'
-  import httpy from '$shared/utils/httpy'
-  import { displayTitle } from '$shared/utils/mediawiki'
-  import { getWikiViewHref } from '$shared/utils/wikiLink'
+  import ThePagination from '#lib/components/pagination/ThePagination.svelte'
+  import type { PaginateData } from '#lib/components/pagination/types.ts'
+  import httpy from '#shared/utils/httpy.ts'
+  import { displayTitle } from '#shared/utils/mediawiki.ts'
+  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
 
   interface DisambigNode {
     title: string

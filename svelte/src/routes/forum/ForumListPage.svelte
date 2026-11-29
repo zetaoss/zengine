@@ -1,8 +1,8 @@
 <script lang="ts">
   import './assets/forum-apex.css'
 
-  import RouteLinkButton from '$lib/components/RouteLinkButton.svelte'
-  import useAuthStore from '$lib/stores/auth'
+  import RouteLinkButton from '#lib/components/RouteLinkButton.svelte'
+  import useAuthStore from '#lib/stores/auth.ts'
 
   import ForumPostList from './components/ForumPostList.svelte'
 

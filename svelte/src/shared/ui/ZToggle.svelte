@@ -1,7 +1,7 @@
 <script lang="ts">
   import { mdiCheck, mdiClose } from '@mdi/js'
 
-  import ZIcon from '$shared/ui/ZIcon.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
 
   export let checked = false
   export let label = ''

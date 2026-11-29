@@ -1,8 +1,8 @@
-import type { Binder } from '$lib/types/binder'
-import type { Contributor } from '$lib/types/contributor'
-import type { Disambig } from '$lib/types/disambig'
-import type { DataToc } from '$lib/types/toc'
-import type { Menu } from '$shared/types/menu'
+import type { Binder } from '#lib/types/binder.ts'
+import type { Contributor } from '#lib/types/contributor.ts'
+import type { Disambig } from '#lib/types/disambig.ts'
+import type { DataToc } from '#lib/types/toc.ts'
+import type { Menu } from '#shared/types/menu.ts'
 
 type DisambigRegistration = {
   baseTitle: string

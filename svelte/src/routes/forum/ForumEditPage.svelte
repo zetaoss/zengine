@@ -6,8 +6,8 @@
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import ZModal from '$shared/ui/ZModal.svelte'
-  import httpy from '$shared/utils/httpy'
+  import ZModal from '#shared/ui/ZModal.svelte'
+  import httpy from '#shared/utils/httpy.ts'
 
   import ForumPostForm from './components/ForumPostForm.svelte'
   import type { ForumPostFormValue } from './components/types'

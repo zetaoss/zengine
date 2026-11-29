@@ -1,5 +1,5 @@
-import { readCookie } from '$shared/utils/cookie'
-import { getZConf } from '$shared/utils/zConf'
+import { readCookie } from '#shared/utils/cookie.ts'
+import { getZConf } from '#shared/utils/zConf.ts'
 
 type Policy = 'strict' | 'standard'
 type ConsentValue = 'granted' | 'denied'

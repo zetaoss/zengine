@@ -1,9 +1,9 @@
 import { get } from 'svelte/store'
 
-import useAuthStore from '$lib/stores/auth'
-import { showConfirm } from '$shared/ui/confirm/confirm'
-import { showToast } from '$shared/ui/toast/toast'
-import httpy from '$shared/utils/httpy'
+import useAuthStore from '#lib/stores/auth.ts'
+import { showConfirm } from '#shared/ui/confirm/confirm.ts'
+import { showToast } from '#shared/ui/toast/toast.ts'
+import httpy from '#shared/utils/httpy.ts'
 
 export interface OnelineRow {
   id: number

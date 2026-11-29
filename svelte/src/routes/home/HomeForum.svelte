@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
 
   import { resolve } from '$app/paths'
-  import httpy from '$shared/utils/httpy'
+  import httpy from '#shared/utils/httpy.ts'
 
   interface Row {
     id: number

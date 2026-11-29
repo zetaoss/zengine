@@ -1,10 +1,10 @@
 import { mount, unmount } from 'svelte'
 
-import getCurrentTitle from '$lib/utils/getCurrentTitle'
-import mwapi from '$lib/utils/mwapi'
-import getRLCONF from '$lib/utils/rlconf'
-import { useRetrier } from '$shared/utils/retrier'
-import httpy from '$shared/utils/httpy'
+import getCurrentTitle from '#lib/utils/getCurrentTitle.ts'
+import mwapi from '#lib/utils/mwapi.ts'
+import getRLCONF from '#lib/utils/rlconf.ts'
+import { useRetrier } from '#shared/utils/retrier.ts'
+import httpy from '#shared/utils/httpy.ts'
 
 import EditHeader from './EditHeader.svelte'
 import { replaceWikiEditorContent } from './wikiEditor'

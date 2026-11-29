@@ -4,14 +4,14 @@
   import { mdiDotsHorizontal } from '@mdi/js'
   import { onMount } from 'svelte'
 
-  import getRLCONF from '$lib/utils/rlconf'
-  import AvatarIcon from '$shared/components/avatar/AvatarIcon.svelte'
-  import CButton from '$shared/ui/CButton.svelte'
-  import CMenu from '$shared/ui/CMenu.svelte'
-  import CMenuItem from '$shared/ui/CMenuItem.svelte'
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import httpy from '$shared/utils/httpy'
-  import linkifyText from '$shared/utils/linkifyText'
+  import getRLCONF from '#lib/utils/rlconf.ts'
+  import AvatarIcon from '#shared/components/avatar/AvatarIcon.svelte'
+  import CButton from '#shared/ui/CButton.svelte'
+  import CMenu from '#shared/ui/CMenu.svelte'
+  import CMenuItem from '#shared/ui/CMenuItem.svelte'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import httpy from '#shared/utils/httpy.ts'
+  import linkifyText from '#shared/utils/linkifyText.ts'
   import PageReactions from './PageReactions.svelte'
 
   interface Row {

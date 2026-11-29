@@ -2,9 +2,9 @@
   import { onMount } from 'svelte'
 
   import { resolve } from '$app/paths'
-  import useAuthStore from '$lib/stores/auth'
-  import CAdsenseSlot from '$shared/components/CAdsenseSlot.svelte'
-  import ZCard from '$lib/ui/ZCard.svelte'
+  import useAuthStore from '#lib/stores/auth.ts'
+  import CAdsenseSlot from '#shared/components/CAdsenseSlot.svelte'
+  import ZCard from '#lib/ui/ZCard.svelte'
 
   import HomeAbout from './HomeAbout.svelte'
   import HomeComments from './HomeComments.svelte'

@@ -3,8 +3,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
 
-  import { getTrackingState, pushAds } from '$shared/stores/trackingStore'
-  import { getZConf } from '$shared/utils/zConf'
+  import { getTrackingState, pushAds } from '#shared/stores/trackingStore.ts'
+  import { getZConf } from '#shared/utils/zConf.ts'
 
   export let index: 0 | 1
 

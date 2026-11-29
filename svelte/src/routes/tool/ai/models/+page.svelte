@@ -5,9 +5,9 @@
 
   import { mdiFlash } from '@mdi/js'
 
-  import ZIcon from '$shared/ui/ZIcon.svelte'
-  import httpy from '$shared/utils/httpy'
-  import { getAge } from '$shared/utils/time'
+  import ZIcon from '#shared/ui/ZIcon.svelte'
+  import httpy from '#shared/utils/httpy.ts'
+  import { getAge } from '#shared/utils/time.ts'
 
   import { formatDateTime } from '../loop'
 

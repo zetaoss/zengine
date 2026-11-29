@@ -1,6 +1,6 @@
 // Shared by the definition and evaluation tabs, whose loops (doc-define-loop, doc-eval-loop) have the same
 // settings and run status.
-import httpy from '$shared/utils/httpy'
+import httpy from '#shared/utils/httpy.ts'
 
 export interface LastRun {
   at: string
