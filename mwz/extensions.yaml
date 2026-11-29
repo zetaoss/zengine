@@ -32,16 +32,16 @@
   tag: REL1_43
 - name: SimpleMaps
   repo: https://github.com/jmnote/SimpleMaps.git
-  tag: v0.2.2
+  tag: v0.2.3
 - name: SimpleMarkdown
   repo: https://github.com/jmnote/SimpleMarkdown.git
-  tag: v0.1.1
+  tag: v0.1.2
 - name: SimpleMathJax
   repo: https://github.com/jmnote/SimpleMathJax.git
-  tag: v1.2.1
+  tag: v1.2.2
 - name: SimpleMermaid
   repo: https://github.com/jmnote/SimpleMermaid.git
-  tag: v0.1.4
+  tag: v0.1.5
 - name: TemplateStyles
   repo: https://github.com/wikimedia/mediawiki-extensions-TemplateStyles.git
   tag: REL1_43

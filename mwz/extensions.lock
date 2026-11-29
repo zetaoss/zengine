@@ -34,20 +34,20 @@
   commit: 743f68ef100772f73550f5c4f39d296c90c96635
 - name: SimpleMaps
   repo: https://github.com/jmnote/SimpleMaps.git
-  tag: v0.2.2
-  commit: e555092b325745e3c7ca09d37f158a6154af005e
+  tag: v0.2.3
+  commit: 27cd8d55baac76cd5557bac59ab9ccc227752c09
 - name: SimpleMarkdown
   repo: https://github.com/jmnote/SimpleMarkdown.git
-  tag: v0.1.1
-  commit: 1d2cb5805a24072eed74d6d7fe896dea7b0ee6aa
+  tag: v0.1.2
+  commit: 72a156199a5c91a7f834e7f9515bb406335debab
 - name: SimpleMathJax
   repo: https://github.com/jmnote/SimpleMathJax.git
-  tag: v1.2.1
-  commit: 4e44b1082effc9ecfceaf156b003a34064ed475f
+  tag: v1.2.2
+  commit: 6368a5a00604605567b530933d9ae2a3658f734b
 - name: SimpleMermaid
   repo: https://github.com/jmnote/SimpleMermaid.git
-  tag: v0.1.4
-  commit: 90609875f9bf5e50cf6e53fb81a058084b7c2c55
+  tag: v0.1.5
+  commit: d85bd3ced8e930ae03f1a6528179f4d50701e6e4
 - name: TemplateStyles
   repo: https://github.com/wikimedia/mediawiki-extensions-TemplateStyles.git
   tag: REL1_43
