@@ -13,7 +13,7 @@
   import LineChart from './LineChart.svelte'
 
   type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_pageViews' | 'sum_bytes' | 'sum_cachedBytes'
-  type MapMetricKey = 'sum_responseStatusMap' | 'sum_ipClassMap'
+  type MapMetricKey = 'sum_ipClassMap'
   type GaMetricKey = 'active_users' | 'screen_page_views' | 'sessions'
   type ChartUnit = 'count' | 'bytes' | 'cores' | 'percent' | 'rank'
 
@@ -24,7 +24,6 @@
     sum_pageViews: Array<unknown>
     sum_bytes: Array<unknown>
     sum_cachedBytes: Array<unknown>
-    sum_responseStatusMap: Array<unknown>
     sum_ipClassMap: Array<unknown>
   }
 
@@ -102,7 +101,6 @@
     sum_pageViews: [],
     sum_bytes: [],
     sum_cachedBytes: [],
-    sum_responseStatusMap: [],
     sum_ipClassMap: [],
   }
   const EMPTY_GA: GaResp = {
@@ -177,8 +175,8 @@
 
   const labels = $derived.by(() => (range === '48h' ? data.timeslots : data.timeslots.map((v) => normalizeDateKey(v))))
   const labelsGa = $derived.by(() => (range === '48h' ? gaData.timeslots : gaData.timeslots.map((v) => normalizeDateKey(v))))
-  const rows = $derived.by<RowDef[]>(() => buildRows(data, gaData))
-  const gaRows = $derived.by<RowDef[]>(() => buildGaRows(gaData))
+  const rows = $derived.by<RowDef[]>(() => buildRows(data))
+  const gaRows = $derived.by<RowDef[]>(() => buildGaRows(gaData, data))
   const labelsGsc = $derived.by(() => (range === '48h' ? gscData.timeslots : gscData.timeslots.map((v) => normalizeDateKey(v))))
   const gscRows = $derived.by<RowDef[]>(() => buildGscRows(gscData))
   const gscSharesTimeAxis = $derived.by(() => sameLabels(labelsGsc, labels))
@@ -299,7 +297,6 @@
       sum_pageViews: Array.isArray(input.sum_pageViews) ? input.sum_pageViews : [],
       sum_bytes: Array.isArray(input.sum_bytes) ? input.sum_bytes : [],
       sum_cachedBytes: Array.isArray(input.sum_cachedBytes) ? input.sum_cachedBytes : [],
-      sum_responseStatusMap: Array.isArray(input.sum_responseStatusMap) ? input.sum_responseStatusMap : [],
       sum_ipClassMap: Array.isArray(input.sum_ipClassMap) ? input.sum_ipClassMap : [],
     }
   }
@@ -358,8 +355,7 @@
     }
   }
 
-  function buildRows(resp: AnalyticsResp, ga: GaResp): RowDef[] {
-    const gaViews = gaViewsOnCfSlots(resp, ga)
+  function buildRows(resp: AnalyticsResp): RowDef[] {
     return [
       {
         key: 'unique-visitors',
@@ -397,34 +393,6 @@
         series: [{ label: 'Data Cached', values: seriesOf(resp, 'sum_cachedBytes') }],
       },
       {
-        key: 'ga-coverage',
-        label: 'GA / CF Page Views',
-        value: ratioTotal(gaViews, seriesOf(resp, 'sum_pageViews')),
-        unit: 'percent',
-        series: [{ label: 'GA / CF Page Views', values: ratioSeries(gaViews, seriesOf(resp, 'sum_pageViews')) }],
-      },
-      {
-        key: 'blocked-requests',
-        label: 'Blocked (403/429)',
-        value: shareTotal(resp, 'sum_responseStatusMap', isBlockedStatus),
-        unit: 'percent',
-        series: [{ label: 'Blocked', values: shareSeries(resp, 'sum_responseStatusMap', isBlockedStatus) }],
-      },
-      {
-        key: 'not-found',
-        label: 'Not Found (404)',
-        value: shareTotal(resp, 'sum_responseStatusMap', isNotFoundStatus),
-        unit: 'percent',
-        series: [{ label: 'Not Found', values: shareSeries(resp, 'sum_responseStatusMap', isNotFoundStatus) }],
-      },
-      {
-        key: 'origin-errors',
-        label: '5xx (excl. 503)',
-        value: shareTotal(resp, 'sum_responseStatusMap', isServerErrorStatus),
-        unit: 'percent',
-        series: [{ label: 'Server Errors', values: shareSeries(resp, 'sum_responseStatusMap', isServerErrorStatus) }],
-      },
-      {
         key: 'search-engines',
         label: 'Search Engines',
         value: shareTotal(resp, 'sum_ipClassMap', isSearchEngine),
@@ -434,8 +402,7 @@
     ]
   }
 
-  // A Cloudflare map metric is a list of {key, requests}: status codes in sum_responseStatusMap,
-  // IP classes in sum_ipClassMap.
+  // A Cloudflare map metric is a list of {key, requests}, such as the IP classes in sum_ipClassMap.
   function mapEntries(value: unknown): Array<{ key: string; requests: number }> | null {
     if (!Array.isArray(value)) return null
     const out: Array<{ key: string; requests: number }> = []
@@ -480,33 +447,19 @@
     return total > 0 ? (picked / total) * 100 : null
   }
 
-  function isBlockedStatus(key: string) {
-    return key === '403' || key === '429'
-  }
-
-  function isNotFoundStatus(key: string) {
-    return key === '404'
-  }
-
-  // 503 is left out: Cloudflare challenge pages can answer with it, so it would mix blocks into origin errors.
-  function isServerErrorStatus(key: string) {
-    const code = Number(key)
-    return code >= 500 && code <= 599 && code !== 503
-  }
-
   function isSearchEngine(key: string) {
     return key === 'searchEngine'
   }
 
-  // GA views placed on the Cloudflare time slots, so both lines share one axis. On the 240d tab GA
-  // dates are in the GA property's time zone and Cloudflare dates in UTC.
-  function gaViewsOnCfSlots(resp: AnalyticsResp, ga: GaResp): Array<number | null> {
+  // Cloudflare page views placed on the GA time slots. On the 240d tab GA dates are in the GA
+  // property's time zone and Cloudflare dates in UTC.
+  function cfPageViewsOnGaSlots(ga: GaResp, cf: AnalyticsResp): Array<number | null> {
     const byLabel: Record<string, number | null> = {}
-    const gaViews = seriesOfGa(ga, 'screen_page_views')
-    ga.timeslots.forEach((slot, idx) => {
-      byLabel[range === '48h' ? slot : normalizeDateKey(slot)] = gaViews[idx] ?? null
+    const cfViews = seriesOf(cf, 'sum_pageViews')
+    cf.timeslots.forEach((slot, idx) => {
+      byLabel[range === '48h' ? slot : normalizeDateKey(slot)] = cfViews[idx] ?? null
     })
-    return resp.timeslots.map((slot) => byLabel[range === '48h' ? slot : normalizeDateKey(slot)] ?? null)
+    return ga.timeslots.map((slot) => byLabel[range === '48h' ? slot : normalizeDateKey(slot)] ?? null)
   }
 
   // GA views as a percent of Cloudflare page views. Cloudflare also counts bots and visitors that block
@@ -596,7 +549,9 @@
     ]
   }
 
-  function buildGaRows(resp: GaResp): RowDef[] {
+  function buildGaRows(resp: GaResp, cf: AnalyticsResp): RowDef[] {
+    const views = seriesOfGa(resp, 'screen_page_views')
+    const cfViews = cfPageViewsOnGaSlots(resp, cf)
     return [
       {
         key: 'ga-active-users',
@@ -618,6 +573,13 @@
         value: sumGaMetric(resp, 'sessions'),
         unit: 'count',
         series: [{ label: 'Sessions', values: seriesOfGa(resp, 'sessions') }],
+      },
+      {
+        key: 'ga-coverage',
+        label: 'Views / CF Page Views',
+        value: ratioTotal(views, cfViews),
+        unit: 'percent',
+        series: [{ label: 'Views / CF Page Views', values: ratioSeries(views, cfViews) }],
       },
     ]
   }
