@@ -12,7 +12,8 @@
 
   import LineChart from './LineChart.svelte'
 
-  type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_bytes' | 'sum_cachedBytes'
+  type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_pageViews' | 'sum_bytes' | 'sum_cachedBytes'
+  type MapMetricKey = 'sum_ipClassMap'
   type GaMetricKey = 'active_users' | 'screen_page_views' | 'sessions'
   type ChartUnit = 'count' | 'bytes' | 'cores' | 'percent' | 'rank'
 
@@ -20,8 +21,10 @@
     timeslots: string[]
     uniq_uniques: Array<unknown>
     sum_requests: Array<unknown>
+    sum_pageViews: Array<unknown>
     sum_bytes: Array<unknown>
     sum_cachedBytes: Array<unknown>
+    sum_ipClassMap: Array<unknown>
   }
 
   interface GaResp {
@@ -95,8 +98,10 @@
     timeslots: [],
     uniq_uniques: [],
     sum_requests: [],
+    sum_pageViews: [],
     sum_bytes: [],
     sum_cachedBytes: [],
+    sum_ipClassMap: [],
   }
   const EMPTY_GA: GaResp = {
     timeslots: [],
@@ -171,7 +176,7 @@
   const labels = $derived.by(() => (range === '48h' ? data.timeslots : data.timeslots.map((v) => normalizeDateKey(v))))
   const labelsGa = $derived.by(() => (range === '48h' ? gaData.timeslots : gaData.timeslots.map((v) => normalizeDateKey(v))))
   const rows = $derived.by<RowDef[]>(() => buildRows(data))
-  const gaRows = $derived.by<RowDef[]>(() => buildGaRows(gaData))
+  const gaRows = $derived.by<RowDef[]>(() => buildGaRows(gaData, data))
   const labelsGsc = $derived.by(() => (range === '48h' ? gscData.timeslots : gscData.timeslots.map((v) => normalizeDateKey(v))))
   const gscRows = $derived.by<RowDef[]>(() => buildGscRows(gscData))
   const gscSharesTimeAxis = $derived.by(() => sameLabels(labelsGsc, labels))
@@ -289,8 +294,10 @@
       timeslots: Array.isArray(input.timeslots) ? input.timeslots.map((v) => String(v)) : [],
       uniq_uniques: Array.isArray(input.uniq_uniques) ? input.uniq_uniques : [],
       sum_requests: Array.isArray(input.sum_requests) ? input.sum_requests : [],
+      sum_pageViews: Array.isArray(input.sum_pageViews) ? input.sum_pageViews : [],
       sum_bytes: Array.isArray(input.sum_bytes) ? input.sum_bytes : [],
       sum_cachedBytes: Array.isArray(input.sum_cachedBytes) ? input.sum_cachedBytes : [],
+      sum_ipClassMap: Array.isArray(input.sum_ipClassMap) ? input.sum_ipClassMap : [],
     }
   }
 
@@ -385,7 +392,96 @@
         unit: 'bytes',
         series: [{ label: 'Data Cached', values: seriesOf(resp, 'sum_cachedBytes') }],
       },
+      {
+        key: 'search-engines',
+        label: 'Search Engines',
+        value: shareTotal(resp, 'sum_ipClassMap', isSearchEngine),
+        unit: 'percent',
+        series: [{ label: 'Search Engines', values: shareSeries(resp, 'sum_ipClassMap', isSearchEngine) }],
+      },
     ]
+  }
+
+  // A Cloudflare map metric is a list of {key, requests}, such as the IP classes in sum_ipClassMap.
+  function mapEntries(value: unknown): Array<{ key: string; requests: number }> | null {
+    if (!Array.isArray(value)) return null
+    const out: Array<{ key: string; requests: number }> = []
+    for (const item of value) {
+      if (typeof item !== 'object' || item === null) continue
+      const { key, requests } = item as { key?: unknown; requests?: unknown }
+      if ((typeof key !== 'string' && typeof key !== 'number') || typeof requests !== 'number' || !Number.isFinite(requests)) continue
+      out.push({ key: String(key), requests })
+    }
+    return out
+  }
+
+  function shareParts(value: unknown, pick: (key: string) => boolean): [number, number] | null {
+    const entries = mapEntries(value)
+    if (entries == null) return null
+    let picked = 0
+    let total = 0
+    for (const entry of entries) {
+      total += entry.requests
+      if (pick(entry.key)) picked += entry.requests
+    }
+    return [picked, total]
+  }
+
+  function shareSeries(resp: AnalyticsResp, key: MapMetricKey, pick: (key: string) => boolean): Array<number | null> {
+    return resp.timeslots.map((_, idx) => {
+      const parts = shareParts(resp[key][idx] ?? null, pick)
+      if (parts == null || parts[1] <= 0) return null
+      return (parts[0] / parts[1]) * 100
+    })
+  }
+
+  function shareTotal(resp: AnalyticsResp, key: MapMetricKey, pick: (key: string) => boolean): number | null {
+    let picked = 0
+    let total = 0
+    for (const value of resp[key]) {
+      const parts = shareParts(value, pick)
+      if (parts == null) continue
+      picked += parts[0]
+      total += parts[1]
+    }
+    return total > 0 ? (picked / total) * 100 : null
+  }
+
+  function isSearchEngine(key: string) {
+    return key === 'searchEngine'
+  }
+
+  // Cloudflare page views placed on the GA time slots. On the 240d tab GA dates are in the GA
+  // property's time zone and Cloudflare dates in UTC.
+  function cfPageViewsOnGaSlots(ga: GaResp, cf: AnalyticsResp): Array<number | null> {
+    const byLabel: Record<string, number | null> = {}
+    const cfViews = seriesOf(cf, 'sum_pageViews')
+    cf.timeslots.forEach((slot, idx) => {
+      byLabel[range === '48h' ? slot : normalizeDateKey(slot)] = cfViews[idx] ?? null
+    })
+    return ga.timeslots.map((slot) => byLabel[range === '48h' ? slot : normalizeDateKey(slot)] ?? null)
+  }
+
+  // GA views as a percent of Cloudflare page views. Cloudflare also counts bots and visitors that block
+  // GA, so the usual level is low; a jump means GA got hits that never reached the site.
+  function ratioSeries(part: Array<number | null>, whole: Array<number | null>): Array<number | null> {
+    return whole.map((w, idx) => {
+      const p = part[idx] ?? null
+      if (p == null || w == null || w <= 0) return null
+      return (p / w) * 100
+    })
+  }
+
+  function ratioTotal(part: Array<number | null>, whole: Array<number | null>): number | null {
+    let p = 0
+    let w = 0
+    whole.forEach((value, idx) => {
+      const partValue = part[idx] ?? null
+      if (value == null || partValue == null) return
+      p += partValue
+      w += value
+    })
+    return w > 0 ? (p / w) * 100 : null
   }
 
   function buildMwRows(resp: MwStatisticsResp): RowDef[] {
@@ -453,7 +549,9 @@
     ]
   }
 
-  function buildGaRows(resp: GaResp): RowDef[] {
+  function buildGaRows(resp: GaResp, cf: AnalyticsResp): RowDef[] {
+    const views = seriesOfGa(resp, 'screen_page_views')
+    const cfViews = cfPageViewsOnGaSlots(resp, cf)
     return [
       {
         key: 'ga-active-users',
@@ -475,6 +573,13 @@
         value: sumGaMetric(resp, 'sessions'),
         unit: 'count',
         series: [{ label: 'Sessions', values: seriesOfGa(resp, 'sessions') }],
+      },
+      {
+        key: 'ga-coverage',
+        label: 'Views / CF Page Views',
+        value: ratioTotal(views, cfViews),
+        unit: 'percent',
+        series: [{ label: 'Views / CF Page Views', values: ratioSeries(views, cfViews) }],
       },
     ]
   }
@@ -857,163 +962,163 @@
     <div class="rounded border border-a-red-300 bg-a-red-50 p-4 text-sm text-a-red-700">조회 실패: {failed}</div>
   {:else}
     <section>
-      <p class="mb-2 text-a-gray-500">Cloudflare Analytics</p>
-      {#each rows as row, idx (row.key)}
-        <div class="grid items-center md:grid-cols-[180px_minmax(0,1fr)]">
-          <aside class="rounded">
-            <div class="text-a-gray-500">{row.label}</div>
-            <div class="text-[1.2rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-          </aside>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Cloudflare Analytics</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each rows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
+            </aside>
 
-          <LineChart
-            title={row.label}
-            {labels}
-            unit={row.unit}
-            color={DEFAULT_LINE_COLOR}
-            {valueMode}
-            selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={hoverIndexIn(labels)}
-            onHoverIndex={(index) => {
-              setHover(labels, index)
-            }}
-            series={row.series}
-          />
-        </div>
-        {#if idx < rows.length - 1}
-          <hr class="border-0 border-t border-a-gray-200" />
-        {/if}
-      {/each}
+            <LineChart
+              height={64}
+              title={row.label}
+              {labels}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={hoverIndexIn(labels)}
+              onHoverIndex={(index) => {
+                setHover(labels, index)
+              }}
+              series={row.series}
+            />
+          </div>
+        {/each}
+      </div>
     </section>
 
     <section class="mt-8">
-      <p class="mb-2 text-a-gray-500">Google Analytics</p>
-      {#each gaRows as row, idx (row.key)}
-        <div class="grid items-center md:grid-cols-[180px_minmax(0,1fr)]">
-          <aside class="rounded">
-            <div class="text-a-gray-500">{row.label}</div>
-            <div class="text-[1.2rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-          </aside>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Google Analytics</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each gaRows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
+            </aside>
 
-          <LineChart
-            title={row.label}
-            labels={labelsGa}
-            unit={row.unit}
-            color={DEFAULT_LINE_COLOR}
-            {valueMode}
-            selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={hoverIndexIn(labelsGa)}
-            onHoverIndex={(index) => {
-              setHover(labelsGa, index)
-            }}
-            series={row.series}
-          />
-        </div>
-        {#if idx < gaRows.length - 1}
-          <hr class="border-0 border-t border-a-gray-200" />
-        {/if}
-      {/each}
+            <LineChart
+              height={64}
+              title={row.label}
+              labels={labelsGa}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={hoverIndexIn(labelsGa)}
+              onHoverIndex={(index) => {
+                setHover(labelsGa, index)
+              }}
+              series={row.series}
+            />
+          </div>
+        {/each}
+      </div>
     </section>
 
     <section class="mt-8">
-      <p class="mb-2 text-a-gray-500">Google Search Console</p>
-      {#each gscRows as row, idx (row.key)}
-        <div class="grid items-center md:grid-cols-[180px_minmax(0,1fr)]">
-          <aside class="rounded">
-            <div class="text-a-gray-500">{row.label}</div>
-            <div class="text-[1.2rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-          </aside>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Google Search Console</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each gscRows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
+            </aside>
 
-          <LineChart
-            title={row.label}
-            labels={labelsGsc}
-            unit={row.unit}
-            color={DEFAULT_LINE_COLOR}
-            {valueMode}
-            selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={gscSharesTimeAxis ? hoverIndexIn(labelsGsc) : gscHoverIndex}
-            onHoverIndex={(index) => {
-              if (gscSharesTimeAxis) setHover(labelsGsc, index)
-              else gscHoverIndex = index
-            }}
-            series={row.series}
-          />
-        </div>
-        {#if idx < gscRows.length - 1}
-          <hr class="border-0 border-t border-a-gray-200" />
-        {/if}
-      {/each}
+            <LineChart
+              height={64}
+              title={row.label}
+              labels={labelsGsc}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={gscSharesTimeAxis ? hoverIndexIn(labelsGsc) : gscHoverIndex}
+              onHoverIndex={(index) => {
+                if (gscSharesTimeAxis) setHover(labelsGsc, index)
+                else gscHoverIndex = index
+              }}
+              series={row.series}
+            />
+          </div>
+        {/each}
+      </div>
     </section>
 
     <section class="mt-8">
-      <p class="mb-2 text-a-gray-500">MediaWiki Statistics</p>
-      {#each mwRows as row, idx (row.key)}
-        <div class="grid items-center md:grid-cols-[180px_minmax(0,1fr)]">
-          <aside class="rounded">
-            <div class="text-a-gray-500">{row.label}</div>
-            <div class="text-[1.2rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-          </aside>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">MediaWiki Statistics</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each mwRows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
+            </aside>
 
-          <LineChart
-            title={supportsDiff(row) && diffModeByKey[row.key] === true ? `${row.label} diff` : row.label}
-            labels={labelsMw}
-            unit={row.unit}
-            color={DEFAULT_LINE_COLOR}
-            {valueMode}
-            fillArea={!(supportsDiff(row) && diffModeByKey[row.key] === true)}
-            selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={hoverIndexIn(labelsMw)}
-            onHoverIndex={(index) => {
-              setHover(labelsMw, index)
-            }}
-            series={supportsDiff(row) && diffModeByKey[row.key] === true
-              ? [{ label: `${row.label} diff`, values: row.diffValues ?? [] }]
-              : row.series}
-            barValues={supportsDiff(row) && diffModeByKey[row.key] === true ? (row.diffValues ?? []) : null}
-            barColor={DEFAULT_LINE_COLOR}
-          />
-        </div>
-        {#if idx < mwRows.length - 1}
-          <hr class="border-0 border-t border-a-gray-200" />
-        {/if}
-      {/each}
+            <LineChart
+              height={64}
+              title={supportsDiff(row) && diffModeByKey[row.key] === true ? `${row.label} diff` : row.label}
+              labels={labelsMw}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              fillArea={!(supportsDiff(row) && diffModeByKey[row.key] === true)}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={hoverIndexIn(labelsMw)}
+              onHoverIndex={(index) => {
+                setHover(labelsMw, index)
+              }}
+              series={supportsDiff(row) && diffModeByKey[row.key] === true
+                ? [{ label: `${row.label} diff`, values: row.diffValues ?? [] }]
+                : row.series}
+              barValues={supportsDiff(row) && diffModeByKey[row.key] === true ? (row.diffValues ?? []) : null}
+              barColor={DEFAULT_LINE_COLOR}
+            />
+          </div>
+        {/each}
+      </div>
     </section>
 
     <section class="mt-8">
-      <p class="mb-2 text-a-gray-500">Prom Metrics</p>
-      {#each k8sRows as row, idx (row.key)}
-        <div class="grid items-center md:grid-cols-[180px_minmax(0,1fr)]">
-          <aside class="rounded">
-            <div class="text-a-gray-500">{row.label}</div>
-            <div class="text-[1.2rem] font-bold">
-              {formatStatValue(row.value, row.unit)}
-              {#if row.secondaryValue !== undefined}
-                <span class="text-[0.9rem] font-medium text-a-gray-500">
-                  / {formatStatValue(row.secondaryValue, row.unit)} ({formatUsagePercent(row.value, row.secondaryValue)})
-                </span>
-              {/if}
-            </div>
-          </aside>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Prom Metrics</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each k8sRows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">
+                {formatStatValue(row.value, row.unit)}
+                {#if row.secondaryValue !== undefined}
+                  <span class="text-[0.9rem] font-medium text-a-gray-500">
+                    / {formatStatValue(row.secondaryValue, row.unit)} ({formatUsagePercent(row.value, row.secondaryValue)})
+                  </span>
+                {/if}
+              </div>
+            </aside>
 
-          <LineChart
-            title={row.label}
-            labels={labelsK8s}
-            unit={row.unit}
-            color={DEFAULT_LINE_COLOR}
-            {valueMode}
-            fillArea={row.series.length === 1}
-            showRatioPercent={row.secondaryValue !== undefined}
-            selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={hoverIndexIn(labelsK8s)}
-            onHoverIndex={(index) => {
-              setHover(labelsK8s, index)
-            }}
-            series={row.series}
-          />
-        </div>
-        {#if idx < k8sRows.length - 1}
-          <hr class="border-0 border-t border-a-gray-200" />
-        {/if}
-      {/each}
+            <LineChart
+              height={64}
+              title={row.label}
+              labels={labelsK8s}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              fillArea={row.series.length === 1}
+              showRatioPercent={row.secondaryValue !== undefined}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={hoverIndexIn(labelsK8s)}
+              onHoverIndex={(index) => {
+                setHover(labelsK8s, index)
+              }}
+              series={row.series}
+            />
+          </div>
+        {/each}
+      </div>
     </section>
 
     <div class="mt-8 flex justify-center">
