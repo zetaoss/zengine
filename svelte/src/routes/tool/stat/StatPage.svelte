@@ -1000,163 +1000,163 @@
     <div class="rounded border border-a-red-300 bg-a-red-50 p-4 text-sm text-a-red-700">조회 실패: {failed}</div>
   {:else}
     <section>
-      <p class="mb-2 text-a-gray-500">Cloudflare Analytics</p>
-      {#each rows as row, idx (row.key)}
-        <div class="grid items-center md:grid-cols-[180px_minmax(0,1fr)]">
-          <aside class="rounded">
-            <div class="text-a-gray-500">{row.label}</div>
-            <div class="text-[1.2rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-          </aside>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Cloudflare Analytics</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each rows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
+            </aside>
 
-          <LineChart
-            title={row.label}
-            {labels}
-            unit={row.unit}
-            color={DEFAULT_LINE_COLOR}
-            {valueMode}
-            selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={hoverIndexIn(labels)}
-            onHoverIndex={(index) => {
-              setHover(labels, index)
-            }}
-            series={row.series}
-          />
-        </div>
-        {#if idx < rows.length - 1}
-          <hr class="border-0 border-t border-a-gray-200" />
-        {/if}
-      {/each}
+            <LineChart
+              height={64}
+              title={row.label}
+              {labels}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={hoverIndexIn(labels)}
+              onHoverIndex={(index) => {
+                setHover(labels, index)
+              }}
+              series={row.series}
+            />
+          </div>
+        {/each}
+      </div>
     </section>
 
     <section class="mt-8">
-      <p class="mb-2 text-a-gray-500">Google Analytics</p>
-      {#each gaRows as row, idx (row.key)}
-        <div class="grid items-center md:grid-cols-[180px_minmax(0,1fr)]">
-          <aside class="rounded">
-            <div class="text-a-gray-500">{row.label}</div>
-            <div class="text-[1.2rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-          </aside>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Google Analytics</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each gaRows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
+            </aside>
 
-          <LineChart
-            title={row.label}
-            labels={labelsGa}
-            unit={row.unit}
-            color={DEFAULT_LINE_COLOR}
-            {valueMode}
-            selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={hoverIndexIn(labelsGa)}
-            onHoverIndex={(index) => {
-              setHover(labelsGa, index)
-            }}
-            series={row.series}
-          />
-        </div>
-        {#if idx < gaRows.length - 1}
-          <hr class="border-0 border-t border-a-gray-200" />
-        {/if}
-      {/each}
+            <LineChart
+              height={64}
+              title={row.label}
+              labels={labelsGa}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={hoverIndexIn(labelsGa)}
+              onHoverIndex={(index) => {
+                setHover(labelsGa, index)
+              }}
+              series={row.series}
+            />
+          </div>
+        {/each}
+      </div>
     </section>
 
     <section class="mt-8">
-      <p class="mb-2 text-a-gray-500">Google Search Console</p>
-      {#each gscRows as row, idx (row.key)}
-        <div class="grid items-center md:grid-cols-[180px_minmax(0,1fr)]">
-          <aside class="rounded">
-            <div class="text-a-gray-500">{row.label}</div>
-            <div class="text-[1.2rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-          </aside>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Google Search Console</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each gscRows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
+            </aside>
 
-          <LineChart
-            title={row.label}
-            labels={labelsGsc}
-            unit={row.unit}
-            color={DEFAULT_LINE_COLOR}
-            {valueMode}
-            selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={gscSharesTimeAxis ? hoverIndexIn(labelsGsc) : gscHoverIndex}
-            onHoverIndex={(index) => {
-              if (gscSharesTimeAxis) setHover(labelsGsc, index)
-              else gscHoverIndex = index
-            }}
-            series={row.series}
-          />
-        </div>
-        {#if idx < gscRows.length - 1}
-          <hr class="border-0 border-t border-a-gray-200" />
-        {/if}
-      {/each}
+            <LineChart
+              height={64}
+              title={row.label}
+              labels={labelsGsc}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={gscSharesTimeAxis ? hoverIndexIn(labelsGsc) : gscHoverIndex}
+              onHoverIndex={(index) => {
+                if (gscSharesTimeAxis) setHover(labelsGsc, index)
+                else gscHoverIndex = index
+              }}
+              series={row.series}
+            />
+          </div>
+        {/each}
+      </div>
     </section>
 
     <section class="mt-8">
-      <p class="mb-2 text-a-gray-500">MediaWiki Statistics</p>
-      {#each mwRows as row, idx (row.key)}
-        <div class="grid items-center md:grid-cols-[180px_minmax(0,1fr)]">
-          <aside class="rounded">
-            <div class="text-a-gray-500">{row.label}</div>
-            <div class="text-[1.2rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-          </aside>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">MediaWiki Statistics</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each mwRows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
+            </aside>
 
-          <LineChart
-            title={supportsDiff(row) && diffModeByKey[row.key] === true ? `${row.label} diff` : row.label}
-            labels={labelsMw}
-            unit={row.unit}
-            color={DEFAULT_LINE_COLOR}
-            {valueMode}
-            fillArea={!(supportsDiff(row) && diffModeByKey[row.key] === true)}
-            selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={hoverIndexIn(labelsMw)}
-            onHoverIndex={(index) => {
-              setHover(labelsMw, index)
-            }}
-            series={supportsDiff(row) && diffModeByKey[row.key] === true
-              ? [{ label: `${row.label} diff`, values: row.diffValues ?? [] }]
-              : row.series}
-            barValues={supportsDiff(row) && diffModeByKey[row.key] === true ? (row.diffValues ?? []) : null}
-            barColor={DEFAULT_LINE_COLOR}
-          />
-        </div>
-        {#if idx < mwRows.length - 1}
-          <hr class="border-0 border-t border-a-gray-200" />
-        {/if}
-      {/each}
+            <LineChart
+              height={64}
+              title={supportsDiff(row) && diffModeByKey[row.key] === true ? `${row.label} diff` : row.label}
+              labels={labelsMw}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              fillArea={!(supportsDiff(row) && diffModeByKey[row.key] === true)}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={hoverIndexIn(labelsMw)}
+              onHoverIndex={(index) => {
+                setHover(labelsMw, index)
+              }}
+              series={supportsDiff(row) && diffModeByKey[row.key] === true
+                ? [{ label: `${row.label} diff`, values: row.diffValues ?? [] }]
+                : row.series}
+              barValues={supportsDiff(row) && diffModeByKey[row.key] === true ? (row.diffValues ?? []) : null}
+              barColor={DEFAULT_LINE_COLOR}
+            />
+          </div>
+        {/each}
+      </div>
     </section>
 
     <section class="mt-8">
-      <p class="mb-2 text-a-gray-500">Prom Metrics</p>
-      {#each k8sRows as row, idx (row.key)}
-        <div class="grid items-center md:grid-cols-[180px_minmax(0,1fr)]">
-          <aside class="rounded">
-            <div class="text-a-gray-500">{row.label}</div>
-            <div class="text-[1.2rem] font-bold">
-              {formatStatValue(row.value, row.unit)}
-              {#if row.secondaryValue !== undefined}
-                <span class="text-[0.9rem] font-medium text-a-gray-500">
-                  / {formatStatValue(row.secondaryValue, row.unit)} ({formatUsagePercent(row.value, row.secondaryValue)})
-                </span>
-              {/if}
-            </div>
-          </aside>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Prom Metrics</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each k8sRows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">
+                {formatStatValue(row.value, row.unit)}
+                {#if row.secondaryValue !== undefined}
+                  <span class="text-[0.9rem] font-medium text-a-gray-500">
+                    / {formatStatValue(row.secondaryValue, row.unit)} ({formatUsagePercent(row.value, row.secondaryValue)})
+                  </span>
+                {/if}
+              </div>
+            </aside>
 
-          <LineChart
-            title={row.label}
-            labels={labelsK8s}
-            unit={row.unit}
-            color={DEFAULT_LINE_COLOR}
-            {valueMode}
-            fillArea={row.series.length === 1}
-            showRatioPercent={row.secondaryValue !== undefined}
-            selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-            hoveredIndex={hoverIndexIn(labelsK8s)}
-            onHoverIndex={(index) => {
-              setHover(labelsK8s, index)
-            }}
-            series={row.series}
-          />
-        </div>
-        {#if idx < k8sRows.length - 1}
-          <hr class="border-0 border-t border-a-gray-200" />
-        {/if}
-      {/each}
+            <LineChart
+              height={64}
+              title={row.label}
+              labels={labelsK8s}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              fillArea={row.series.length === 1}
+              showRatioPercent={row.secondaryValue !== undefined}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={hoverIndexIn(labelsK8s)}
+              onHoverIndex={(index) => {
+                setHover(labelsK8s, index)
+              }}
+              series={row.series}
+            />
+          </div>
+        {/each}
+      </div>
     </section>
 
     <div class="mt-8 flex justify-center">
