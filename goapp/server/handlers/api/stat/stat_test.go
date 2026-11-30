@@ -31,6 +31,7 @@ func TestBuildHourlyPayload(t *testing.T) {
 	rows := []statmodels.StatCF{
 		{Timeslot: from.Add(2 * time.Hour), Name: "sum_requests", Value: "123"},
 		{Timeslot: from.Add(2 * time.Hour), Name: "sum_browserMap", Value: "{\"Chrome\":10}"},
+		{Timeslot: from.Add(2 * time.Hour), Name: "sum_responseStatusMap", Value: `[{"key":200,"requests":90},{"key":503,"requests":10}]`},
 	}
 
 	payload := buildCFHourlyPayload(from, to, rows)
@@ -48,6 +49,18 @@ func TestBuildHourlyPayload(t *testing.T) {
 	}
 	if requests[2] != float64(123) {
 		t.Fatalf("sum_requests[2]=%v", requests[2])
+	}
+
+	statuses, ok := payload["sum_responseStatusMap"].([]any)
+	if !ok {
+		t.Fatalf("sum_responseStatusMap type mismatch: %T", payload["sum_responseStatusMap"])
+	}
+	entries, ok := statuses[2].([]any)
+	if !ok || len(entries) != 2 {
+		t.Fatalf("sum_responseStatusMap[2]=%v", statuses[2])
+	}
+	if statuses[0] != nil {
+		t.Fatalf("sum_responseStatusMap[0]=%v, expected nil", statuses[0])
 	}
 }
 

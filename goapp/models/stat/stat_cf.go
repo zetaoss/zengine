@@ -5,9 +5,12 @@ import "time"
 var StatCFMetricNames = []string{
 	"uniq_uniques",
 	"sum_requests",
+	"sum_pageViews",
 	"sum_bytes",
 	"sum_cachedBytes",
 	"sum_browserMap",
+	"sum_ipClassMap",
+	"sum_responseStatusMap",
 }
 
 var WorkerCFMetricNames = []string{

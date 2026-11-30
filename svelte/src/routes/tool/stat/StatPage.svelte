@@ -12,7 +12,8 @@
 
   import LineChart from './LineChart.svelte'
 
-  type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_bytes' | 'sum_cachedBytes'
+  type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_pageViews' | 'sum_bytes' | 'sum_cachedBytes'
+  type MapMetricKey = 'sum_responseStatusMap' | 'sum_ipClassMap'
   type GaMetricKey = 'active_users' | 'screen_page_views' | 'sessions'
   type ChartUnit = 'count' | 'bytes' | 'cores' | 'percent' | 'rank'
 
@@ -20,8 +21,11 @@
     timeslots: string[]
     uniq_uniques: Array<unknown>
     sum_requests: Array<unknown>
+    sum_pageViews: Array<unknown>
     sum_bytes: Array<unknown>
     sum_cachedBytes: Array<unknown>
+    sum_responseStatusMap: Array<unknown>
+    sum_ipClassMap: Array<unknown>
   }
 
   interface GaResp {
@@ -95,8 +99,11 @@
     timeslots: [],
     uniq_uniques: [],
     sum_requests: [],
+    sum_pageViews: [],
     sum_bytes: [],
     sum_cachedBytes: [],
+    sum_responseStatusMap: [],
+    sum_ipClassMap: [],
   }
   const EMPTY_GA: GaResp = {
     timeslots: [],
@@ -170,7 +177,7 @@
 
   const labels = $derived.by(() => (range === '48h' ? data.timeslots : data.timeslots.map((v) => normalizeDateKey(v))))
   const labelsGa = $derived.by(() => (range === '48h' ? gaData.timeslots : gaData.timeslots.map((v) => normalizeDateKey(v))))
-  const rows = $derived.by<RowDef[]>(() => buildRows(data))
+  const rows = $derived.by<RowDef[]>(() => buildRows(data, gaData))
   const gaRows = $derived.by<RowDef[]>(() => buildGaRows(gaData))
   const labelsGsc = $derived.by(() => (range === '48h' ? gscData.timeslots : gscData.timeslots.map((v) => normalizeDateKey(v))))
   const gscRows = $derived.by<RowDef[]>(() => buildGscRows(gscData))
@@ -289,8 +296,11 @@
       timeslots: Array.isArray(input.timeslots) ? input.timeslots.map((v) => String(v)) : [],
       uniq_uniques: Array.isArray(input.uniq_uniques) ? input.uniq_uniques : [],
       sum_requests: Array.isArray(input.sum_requests) ? input.sum_requests : [],
+      sum_pageViews: Array.isArray(input.sum_pageViews) ? input.sum_pageViews : [],
       sum_bytes: Array.isArray(input.sum_bytes) ? input.sum_bytes : [],
       sum_cachedBytes: Array.isArray(input.sum_cachedBytes) ? input.sum_cachedBytes : [],
+      sum_responseStatusMap: Array.isArray(input.sum_responseStatusMap) ? input.sum_responseStatusMap : [],
+      sum_ipClassMap: Array.isArray(input.sum_ipClassMap) ? input.sum_ipClassMap : [],
     }
   }
 
@@ -348,7 +358,8 @@
     }
   }
 
-  function buildRows(resp: AnalyticsResp): RowDef[] {
+  function buildRows(resp: AnalyticsResp, ga: GaResp): RowDef[] {
+    const gaViews = gaViewsOnCfSlots(resp, ga)
     return [
       {
         key: 'unique-visitors',
@@ -385,7 +396,139 @@
         unit: 'bytes',
         series: [{ label: 'Data Cached', values: seriesOf(resp, 'sum_cachedBytes') }],
       },
+      {
+        key: 'ga-coverage',
+        label: 'GA / CF Page Views',
+        value: ratioTotal(gaViews, seriesOf(resp, 'sum_pageViews')),
+        unit: 'percent',
+        series: [{ label: 'GA / CF Page Views', values: ratioSeries(gaViews, seriesOf(resp, 'sum_pageViews')) }],
+      },
+      {
+        key: 'blocked-requests',
+        label: 'Blocked (403/429)',
+        value: shareTotal(resp, 'sum_responseStatusMap', isBlockedStatus),
+        unit: 'percent',
+        series: [{ label: 'Blocked', values: shareSeries(resp, 'sum_responseStatusMap', isBlockedStatus) }],
+      },
+      {
+        key: 'not-found',
+        label: 'Not Found (404)',
+        value: shareTotal(resp, 'sum_responseStatusMap', isNotFoundStatus),
+        unit: 'percent',
+        series: [{ label: 'Not Found', values: shareSeries(resp, 'sum_responseStatusMap', isNotFoundStatus) }],
+      },
+      {
+        key: 'origin-errors',
+        label: '5xx (excl. 503)',
+        value: shareTotal(resp, 'sum_responseStatusMap', isServerErrorStatus),
+        unit: 'percent',
+        series: [{ label: 'Server Errors', values: shareSeries(resp, 'sum_responseStatusMap', isServerErrorStatus) }],
+      },
+      {
+        key: 'search-engines',
+        label: 'Search Engines',
+        value: shareTotal(resp, 'sum_ipClassMap', isSearchEngine),
+        unit: 'percent',
+        series: [{ label: 'Search Engines', values: shareSeries(resp, 'sum_ipClassMap', isSearchEngine) }],
+      },
     ]
+  }
+
+  // A Cloudflare map metric is a list of {key, requests}: status codes in sum_responseStatusMap,
+  // IP classes in sum_ipClassMap.
+  function mapEntries(value: unknown): Array<{ key: string; requests: number }> | null {
+    if (!Array.isArray(value)) return null
+    const out: Array<{ key: string; requests: number }> = []
+    for (const item of value) {
+      if (typeof item !== 'object' || item === null) continue
+      const { key, requests } = item as { key?: unknown; requests?: unknown }
+      if ((typeof key !== 'string' && typeof key !== 'number') || typeof requests !== 'number' || !Number.isFinite(requests)) continue
+      out.push({ key: String(key), requests })
+    }
+    return out
+  }
+
+  function shareParts(value: unknown, pick: (key: string) => boolean): [number, number] | null {
+    const entries = mapEntries(value)
+    if (entries == null) return null
+    let picked = 0
+    let total = 0
+    for (const entry of entries) {
+      total += entry.requests
+      if (pick(entry.key)) picked += entry.requests
+    }
+    return [picked, total]
+  }
+
+  function shareSeries(resp: AnalyticsResp, key: MapMetricKey, pick: (key: string) => boolean): Array<number | null> {
+    return resp.timeslots.map((_, idx) => {
+      const parts = shareParts(resp[key][idx] ?? null, pick)
+      if (parts == null || parts[1] <= 0) return null
+      return (parts[0] / parts[1]) * 100
+    })
+  }
+
+  function shareTotal(resp: AnalyticsResp, key: MapMetricKey, pick: (key: string) => boolean): number | null {
+    let picked = 0
+    let total = 0
+    for (const value of resp[key]) {
+      const parts = shareParts(value, pick)
+      if (parts == null) continue
+      picked += parts[0]
+      total += parts[1]
+    }
+    return total > 0 ? (picked / total) * 100 : null
+  }
+
+  function isBlockedStatus(key: string) {
+    return key === '403' || key === '429'
+  }
+
+  function isNotFoundStatus(key: string) {
+    return key === '404'
+  }
+
+  // 503 is left out: Cloudflare challenge pages can answer with it, so it would mix blocks into origin errors.
+  function isServerErrorStatus(key: string) {
+    const code = Number(key)
+    return code >= 500 && code <= 599 && code !== 503
+  }
+
+  function isSearchEngine(key: string) {
+    return key === 'searchEngine'
+  }
+
+  // GA views placed on the Cloudflare time slots, so both lines share one axis. On the 240d tab GA
+  // dates are in the GA property's time zone and Cloudflare dates in UTC.
+  function gaViewsOnCfSlots(resp: AnalyticsResp, ga: GaResp): Array<number | null> {
+    const byLabel: Record<string, number | null> = {}
+    const gaViews = seriesOfGa(ga, 'screen_page_views')
+    ga.timeslots.forEach((slot, idx) => {
+      byLabel[range === '48h' ? slot : normalizeDateKey(slot)] = gaViews[idx] ?? null
+    })
+    return resp.timeslots.map((slot) => byLabel[range === '48h' ? slot : normalizeDateKey(slot)] ?? null)
+  }
+
+  // GA views as a percent of Cloudflare page views. Cloudflare also counts bots and visitors that block
+  // GA, so the usual level is low; a jump means GA got hits that never reached the site.
+  function ratioSeries(part: Array<number | null>, whole: Array<number | null>): Array<number | null> {
+    return whole.map((w, idx) => {
+      const p = part[idx] ?? null
+      if (p == null || w == null || w <= 0) return null
+      return (p / w) * 100
+    })
+  }
+
+  function ratioTotal(part: Array<number | null>, whole: Array<number | null>): number | null {
+    let p = 0
+    let w = 0
+    whole.forEach((value, idx) => {
+      const partValue = part[idx] ?? null
+      if (value == null || partValue == null) return
+      p += partValue
+      w += value
+    })
+    return w > 0 ? (p / w) * 100 : null
   }
 
   function buildMwRows(resp: MwStatisticsResp): RowDef[] {
