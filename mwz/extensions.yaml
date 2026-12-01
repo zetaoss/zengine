@@ -11,7 +11,7 @@
   tag: v0.14.0
 - name: CharInsert
   repo: https://github.com/wikimedia/mediawiki-extensions-CharInsert.git
-  tag: REL1_43
+  tag: REL1_47
 - name: CrawlerProtection
   repo: https://github.com/mywikis/CrawlerProtection.git
   tag: d033cdbac069db70f825be2f6f731930b7f18de7
@@ -23,13 +23,13 @@
   tag: v0.3.0
 - name: MsUpload
   repo: https://github.com/wikimedia/mediawiki-extensions-MsUpload.git
-  tag: REL1_43
+  tag: REL1_47
 - name: OAuth
   repo: https://github.com/wikimedia/mediawiki-extensions-OAuth.git
-  tag: REL1_43
+  tag: REL1_47
 - name: Score
   repo: https://github.com/wikimedia/mediawiki-extensions-Score.git
-  tag: REL1_43
+  tag: REL1_47
 - name: SimpleMaps
   repo: https://github.com/jmnote/SimpleMaps.git
   tag: v0.2.3
@@ -44,4 +44,4 @@
   tag: v0.1.5
 - name: TemplateStyles
   repo: https://github.com/wikimedia/mediawiki-extensions-TemplateStyles.git
-  tag: REL1_43
+  tag: REL1_47

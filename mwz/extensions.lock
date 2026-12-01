@@ -6,8 +6,8 @@
   commit: 87134a4d19d87c1bc3329efde7f0bde642668015
 - name: CharInsert
   repo: https://github.com/wikimedia/mediawiki-extensions-CharInsert.git
-  tag: REL1_43
-  commit: faf520b1e394c319c776450aad2bc859e3de3d5a
+  tag: REL1_47
+  commit: 7f419f87b8a45ded504b4a27b8e62594ce28ecbd
 - name: CrawlerProtection
   repo: https://github.com/mywikis/CrawlerProtection.git
   tag: d033cdbac069db70f825be2f6f731930b7f18de7
@@ -22,16 +22,16 @@
   commit: 5a5de60a9d8d72e53edecc5e5a543a7cce13315e
 - name: MsUpload
   repo: https://github.com/wikimedia/mediawiki-extensions-MsUpload.git
-  tag: REL1_43
-  commit: acf4d0b3b77ae1eb2d29d8149d9e2733459d96c7
+  tag: REL1_47
+  commit: 6e504d06403094e4ca31b9c4fbcf1ed81a23693a
 - name: OAuth
   repo: https://github.com/wikimedia/mediawiki-extensions-OAuth.git
-  tag: REL1_43
-  commit: 47c0a6d205b2b7c259efbcb55db059d0f5d033ce
+  tag: REL1_47
+  commit: a85c30e97a6dc98fee166461a584bfc97c05698d
 - name: Score
   repo: https://github.com/wikimedia/mediawiki-extensions-Score.git
-  tag: REL1_43
-  commit: 71fe8ef6b35c436ec577edc11289f72548e57915
+  tag: REL1_47
+  commit: 3ec232b6dc6167dfe15c6f9f9284de7d9956ff3e
 - name: SimpleMaps
   repo: https://github.com/jmnote/SimpleMaps.git
   tag: v0.2.3
@@ -50,5 +50,5 @@
   commit: d85bd3ced8e930ae03f1a6528179f4d50701e6e4
 - name: TemplateStyles
   repo: https://github.com/wikimedia/mediawiki-extensions-TemplateStyles.git
-  tag: REL1_43
-  commit: 0ad216262c6c15299e1b01c88b465a9dbd23eb66
+  tag: REL1_47
+  commit: 1a010f8c812d446572994a850e4f3843d26b4ef9
