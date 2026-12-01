@@ -30,6 +30,9 @@ type dailyGroup struct {
 	podCounts      []int
 	fightingRatios []float64
 	maxLevels      []float64
+	originReqs     float64
+	origin5xx      float64
+	originP95s     []float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -77,6 +80,12 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.podCounts = append(g.podCounts, h.PodCount)
 		g.fightingRatios = append(g.fightingRatios, h.DefenderFightingRatio)
 		g.maxLevels = append(g.maxLevels, h.DefenderMaxLevel)
+		g.originReqs += h.OriginRequests
+		g.origin5xx += h.Origin5xx
+		// Hours without origin traffic or collected before origin tracking have no p95.
+		if h.OriginRequests > 0 {
+			g.originP95s = append(g.originP95s, h.OriginP95Ms)
+		}
 	}
 
 	rows := make([]statmodels.K8sDaily, 0, len(grouped))
@@ -94,6 +103,9 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			PodCount:              medianInt(g.podCounts),
 			DefenderFightingRatio: meanFloat64(g.fightingRatios),
 			DefenderMaxLevel:      maxFloat64(g.maxLevels),
+			OriginRequests:        g.originReqs,
+			Origin5xx:             g.origin5xx,
+			OriginP95Ms:           medianFloat64(g.originP95s),
 		}
 		rows = append(rows, d)
 	}

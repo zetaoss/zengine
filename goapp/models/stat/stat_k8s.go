@@ -12,6 +12,9 @@ var StatK8sMetricNames = []string{
 	"pod_count",
 	"defender_fighting_ratio",
 	"defender_max_level",
+	"origin_requests",
+	"origin_5xx",
+	"origin_p95_ms",
 }
 
 type K8sHourly struct {
@@ -27,6 +30,9 @@ type K8sHourly struct {
 	PodCount              int     `gorm:"column:pod_count"`
 	DefenderFightingRatio float64 `gorm:"column:defender_fighting_ratio"`
 	DefenderMaxLevel      float64 `gorm:"column:defender_max_level"`
+	OriginRequests        float64 `gorm:"column:origin_requests"`
+	Origin5xx             float64 `gorm:"column:origin_5xx"`
+	OriginP95Ms           float64 `gorm:"column:origin_p95_ms"`
 }
 
 type K8sDaily struct {
@@ -42,4 +48,7 @@ type K8sDaily struct {
 	PodCount              int     `gorm:"column:pod_count"`
 	DefenderFightingRatio float64 `gorm:"column:defender_fighting_ratio"`
 	DefenderMaxLevel      float64 `gorm:"column:defender_max_level"`
+	OriginRequests        float64 `gorm:"column:origin_requests"`
+	Origin5xx             float64 `gorm:"column:origin_5xx"`
+	OriginP95Ms           float64 `gorm:"column:origin_p95_ms"`
 }

@@ -312,6 +312,11 @@ func buildK8sPayload(from time.Time, to time.Time, step time.Duration, rows []st
 			series["pod_count"][idx] = float64(r.PodCount)
 			series["defender_fighting_ratio"][idx] = r.DefenderFightingRatio
 			series["defender_max_level"][idx] = r.DefenderMaxLevel
+			if r.OriginRequests > 0 {
+				series["origin_requests"][idx] = r.OriginRequests
+				series["origin_5xx"][idx] = r.Origin5xx
+				series["origin_p95_ms"][idx] = r.OriginP95Ms
+			}
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)
@@ -346,6 +351,11 @@ func buildK8sDailyPayload(from time.Time, to time.Time, rows []statmodels.K8sDai
 			series["pod_count"][idx] = float64(r.PodCount)
 			series["defender_fighting_ratio"][idx] = r.DefenderFightingRatio
 			series["defender_max_level"][idx] = r.DefenderMaxLevel
+			if r.OriginRequests > 0 {
+				series["origin_requests"][idx] = r.OriginRequests
+				series["origin_5xx"][idx] = r.Origin5xx
+				series["origin_p95_ms"][idx] = r.OriginP95Ms
+			}
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)
