@@ -80,6 +80,15 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.podCounts = append(g.podCounts, h.PodCount)
 		g.fightingRatios = append(g.fightingRatios, h.DefenderFightingRatio)
 		g.maxLevels = append(g.maxLevels, h.DefenderMaxLevel)
+	}
+
+	// Origin values cover the hour before their timeslot, so they belong to that hour's day.
+	// Only days with snapshot rows get them: a day of origin values alone would be written with zeros.
+	for _, h := range hourlyRows {
+		g, ok := grouped[intervalDate(h.Timeslot)]
+		if !ok {
+			continue
+		}
 		g.originReqs += h.OriginRequests
 		g.origin5xx += h.Origin5xx
 		// Hours without origin traffic or collected before origin tracking have no p95.
@@ -123,6 +132,15 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 	}
 
 	return app.H{"rows": len(rows)}, nil
+}
+
+// intervalDate is the date of the hour that ends at timeslot.
+func intervalDate(timeslot string) string {
+	t, err := parseHourlyTimeslot(timeslot)
+	if err != nil {
+		return ""
+	}
+	return t.Add(-time.Hour).Format("2006-01-02")
 }
 
 func medianFloat64(vals []float64) float64 {
