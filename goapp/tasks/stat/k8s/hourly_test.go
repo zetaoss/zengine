@@ -22,7 +22,10 @@ const bobBody = `{"status":"ok","time":"2026-08-15T12:00:00Z","result":{
 "pvc_storage_usage":[{"labels":{"namespace":"ns1","persistentvolumeclaim":"db"},"value":11811160064}],
 "pvc_storage_capacity":[{"labels":{"namespace":"ns1","persistentvolumeclaim":"db"},"value":106300440576}],
 "defender_fighting_ratio":[{"labels":{},"value":0.25}],
-"defender_max_level":[{"labels":{},"value":7}]}}`
+"defender_max_level":[{"labels":{},"value":7}],
+"origin_requests":[{"labels":{},"value":22035}],
+"origin_5xx":[{"labels":{},"value":110}],
+"origin_p95_ms":[{"labels":{},"value":1107.7}]}}`
 
 func fakeBob(t *testing.T, status int, body string, gotURL *string) string {
 	t.Helper()
@@ -58,6 +61,10 @@ func TestFetchMetrics(t *testing.T) {
 	pods := m.Pods()
 	if len(pods) != 2 || pods[0] != (PodMetric{Name: "web-1", Namespace: "ns1", CPUUsage: 0.45, MemoryUsage: 524288000}) || pods[1].MemoryUsage != 0 {
 		t.Errorf("pods=%+v", pods)
+	}
+	row := rowFromMetrics("2026-08-15 12:00:00", m)
+	if row.OriginRequests != 22035 || row.Origin5xx != 110 || row.OriginP95Ms != 1107.7 {
+		t.Errorf("origin: requests=%v 5xx=%v p95=%v", row.OriginRequests, row.Origin5xx, row.OriginP95Ms)
 	}
 	pvcs := m.PVCs()
 	if len(pvcs) != 1 || pvcs[0].Name != "db" || pvcs[0].Namespace != "ns1" || math.Abs(pvcs[0].UsagePercent-11.11111111111111) > 1e-12 {

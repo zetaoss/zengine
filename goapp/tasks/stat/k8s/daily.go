@@ -30,6 +30,9 @@ type dailyGroup struct {
 	podCounts      []int
 	fightingRatios []float64
 	maxLevels      []float64
+	originReqs     float64
+	origin5xx      float64
+	originP95s     []float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -79,6 +82,21 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.maxLevels = append(g.maxLevels, h.DefenderMaxLevel)
 	}
 
+	// Origin values cover the hour before their timeslot, so they belong to that hour's day.
+	// Only days with snapshot rows get them: a day of origin values alone would be written with zeros.
+	for _, h := range hourlyRows {
+		g, ok := grouped[intervalDate(h.Timeslot)]
+		if !ok {
+			continue
+		}
+		g.originReqs += h.OriginRequests
+		g.origin5xx += h.Origin5xx
+		// Hours without origin traffic or collected before origin tracking have no p95.
+		if h.OriginRequests > 0 {
+			g.originP95s = append(g.originP95s, h.OriginP95Ms)
+		}
+	}
+
 	rows := make([]statmodels.K8sDaily, 0, len(grouped))
 	for date, g := range grouped {
 		d := statmodels.K8sDaily{
@@ -94,6 +112,9 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			PodCount:              medianInt(g.podCounts),
 			DefenderFightingRatio: meanFloat64(g.fightingRatios),
 			DefenderMaxLevel:      maxFloat64(g.maxLevels),
+			OriginRequests:        g.originReqs,
+			Origin5xx:             g.origin5xx,
+			OriginP95Ms:           medianFloat64(g.originP95s),
 		}
 		rows = append(rows, d)
 	}
@@ -111,6 +132,15 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 	}
 
 	return app.H{"rows": len(rows)}, nil
+}
+
+// intervalDate is the date of the hour that ends at timeslot.
+func intervalDate(timeslot string) string {
+	t, err := parseHourlyTimeslot(timeslot)
+	if err != nil {
+		return ""
+	}
+	return t.Add(-time.Hour).Format("2006-01-02")
 }
 
 func medianFloat64(vals []float64) float64 {

@@ -68,6 +68,9 @@
     | 'pod_count'
     | 'defender_fighting_ratio'
     | 'defender_max_level'
+    | 'origin_requests'
+    | 'origin_5xx'
+    | 'origin_p95_ms'
 
   interface K8sResp {
     timeslots: string[]
@@ -82,6 +85,9 @@
     pod_count: Array<unknown>
     defender_fighting_ratio: Array<unknown>
     defender_max_level: Array<unknown>
+    origin_requests: Array<unknown>
+    origin_5xx: Array<unknown>
+    origin_p95_ms: Array<unknown>
   }
 
   interface RowDef {
@@ -140,6 +146,9 @@
     pod_count: [],
     defender_fighting_ratio: [],
     defender_max_level: [],
+    origin_requests: [],
+    origin_5xx: [],
+    origin_p95_ms: [],
   }
   const DEFAULT_LINE_COLOR = '#0891b2'
   const SUB_LINE_COLOR = 'var(--color-a-gray-300)'
@@ -184,6 +193,7 @@
   const mwRows = $derived.by<RowDef[]>(() => buildMwRows(mwData))
   const labelsK8s = $derived.by(() => (range === '48h' ? k8sData.timeslots : k8sData.timeslots.map((v) => normalizeDateKey(v))))
   const k8sRows = $derived.by<RowDef[]>(() => buildK8sRows(k8sData))
+  const originRows = $derived.by<RowDef[]>(() => buildOriginRows(k8sData, range === '48h'))
   const visibleTimeslots = $derived.by(() => {
     if (data.timeslots.length > 0) return data.timeslots
     if (gaData.timeslots.length > 0) return gaData.timeslots
@@ -352,6 +362,9 @@
       pod_count: Array.isArray(input.pod_count) ? input.pod_count : [],
       defender_fighting_ratio: Array.isArray(input.defender_fighting_ratio) ? input.defender_fighting_ratio : [],
       defender_max_level: Array.isArray(input.defender_max_level) ? input.defender_max_level : [],
+      origin_requests: Array.isArray(input.origin_requests) ? input.origin_requests : [],
+      origin_5xx: Array.isArray(input.origin_5xx) ? input.origin_5xx : [],
+      origin_p95_ms: Array.isArray(input.origin_p95_ms) ? input.origin_p95_ms : [],
     }
   }
 
@@ -681,6 +694,53 @@
         series: [{ label: 'Highest Defender Level', values: seriesOfK8s(resp, 'defender_max_level') }],
       },
     ]
+  }
+
+  // 48h points are counts over the trailing hour of each 10-minute slot; 240d points are daily totals.
+  function buildOriginRows(resp: K8sResp, hourly: boolean): RowDef[] {
+    const requests = seriesOfK8s(resp, 'origin_requests').map((v) => (v == null ? null : Math.round(v)))
+    const errorPercent = originErrorPercentSeries(resp)
+    const p95 = seriesOfK8s(resp, 'origin_p95_ms').map((v) => (v == null ? null : Math.round(v)))
+    const per = hourly ? '/ h' : '/ day'
+    return [
+      {
+        key: 'origin-requests',
+        label: `Origin Requests ${per}`,
+        value: lastOf(requests),
+        unit: 'count',
+        series: [{ label: `Origin Requests ${per}`, values: requests }],
+      },
+      {
+        key: 'origin-5xx',
+        label: 'Origin 5xx Ratio',
+        value: lastOf(errorPercent),
+        unit: 'percent',
+        series: [{ label: 'Origin 5xx Ratio', values: errorPercent }],
+      },
+      {
+        key: 'origin-p95',
+        label: 'Origin p95 Latency (ms)',
+        value: lastOf(p95),
+        unit: 'count',
+        series: [{ label: 'Origin p95 Latency (ms)', values: p95 }],
+      },
+    ]
+  }
+
+  function originErrorPercentSeries(resp: K8sResp): Array<number | null> {
+    const errors = seriesOfK8s(resp, 'origin_5xx')
+    return seriesOfK8s(resp, 'origin_requests').map((requests, idx) => {
+      const count = errors[idx]
+      if (requests == null || requests <= 0 || count == null) return null
+      return (count / requests) * 100
+    })
+  }
+
+  function lastOf(values: Array<number | null>): number | null {
+    for (let i = values.length - 1; i >= 0; i -= 1) {
+      if (values[i] != null) return values[i]
+    }
+    return null
   }
 
   function seriesOf(resp: AnalyticsResp, key: MetricKey): Array<number | null> {
@@ -1109,6 +1169,36 @@
               {valueMode}
               fillArea={row.series.length === 1}
               showRatioPercent={row.secondaryValue !== undefined}
+              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+              hoveredIndex={hoverIndexIn(labelsK8s)}
+              onHoverIndex={(index) => {
+                setHover(labelsK8s, index)
+              }}
+              series={row.series}
+            />
+          </div>
+        {/each}
+      </div>
+    </section>
+
+    <section class="mt-8">
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Origin (Ingress)</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each originRows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
+            </aside>
+
+            <LineChart
+              height={64}
+              title={row.label}
+              labels={labelsK8s}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              fillArea={true}
               selectedLabelMode={range === '48h' ? 'hour' : 'date'}
               hoveredIndex={hoverIndexIn(labelsK8s)}
               onHoverIndex={(index) => {

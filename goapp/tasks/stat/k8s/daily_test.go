@@ -47,3 +47,16 @@ func TestMedianInt(t *testing.T) {
 		t.Errorf("medianInt(even) = %d, expected 8", got)
 	}
 }
+
+func TestIntervalDate(t *testing.T) {
+	for ts, want := range map[string]string{
+		"2026-12-02 00:00:00": "2026-12-01",
+		"2026-12-02 01:00:00": "2026-12-02",
+		"2026-12-02 23:00:00": "2026-12-02",
+		"bad":                 "",
+	} {
+		if got := intervalDate(ts); got != want {
+			t.Errorf("intervalDate(%q) = %q, want %q", ts, got, want)
+		}
+	}
+}

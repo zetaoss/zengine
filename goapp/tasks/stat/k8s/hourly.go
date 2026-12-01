@@ -158,6 +158,7 @@ var hourlyMetrics = []string{
 	"pod_cpu_usage", "pod_memory_usage", "pod_count",
 	"pvc_storage_usage", "pvc_storage_capacity",
 	"defender_fighting_ratio", "defender_max_level",
+	"origin_requests", "origin_5xx", "origin_p95_ms",
 }
 
 type HourlyTask struct{}
@@ -235,6 +236,9 @@ func rowFromMetrics(ts string, m Metrics) statmodels.K8sHourly {
 		PodCount:              int(m.Total("pod_count")),
 		DefenderFightingRatio: m.Total("defender_fighting_ratio"),
 		DefenderMaxLevel:      m.Total("defender_max_level"),
+		OriginRequests:        m.Total("origin_requests"),
+		Origin5xx:             m.Total("origin_5xx"),
+		OriginP95Ms:           m.Total("origin_p95_ms"),
 	}
 }
 
