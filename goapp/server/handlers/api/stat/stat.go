@@ -316,6 +316,13 @@ func buildK8sPayload(from time.Time, to time.Time, step time.Duration, rows []st
 				series["origin_requests"][idx] = r.OriginRequests
 				series["origin_5xx"][idx] = r.Origin5xx
 				series["origin_p95_ms"][idx] = r.OriginP95Ms
+				series["origin_rejected"][idx] = r.OriginRejected
+			}
+			// Varnish counters were collected later than the ingress ones; earlier rows have zeros.
+			if r.CacheHits+r.CacheMisses > 0 {
+				series["origin_shed"][idx] = r.OriginShed
+				series["cache_hits"][idx] = r.CacheHits
+				series["cache_misses"][idx] = r.CacheMisses
 			}
 		}
 	}
@@ -355,6 +362,13 @@ func buildK8sDailyPayload(from time.Time, to time.Time, rows []statmodels.K8sDai
 				series["origin_requests"][idx] = r.OriginRequests
 				series["origin_5xx"][idx] = r.Origin5xx
 				series["origin_p95_ms"][idx] = r.OriginP95Ms
+				series["origin_rejected"][idx] = r.OriginRejected
+			}
+			// Varnish counters were collected later than the ingress ones; earlier rows have zeros.
+			if r.CacheHits+r.CacheMisses > 0 {
+				series["origin_shed"][idx] = r.OriginShed
+				series["cache_hits"][idx] = r.CacheHits
+				series["cache_misses"][idx] = r.CacheMisses
 			}
 		}
 	}

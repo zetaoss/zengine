@@ -33,6 +33,10 @@ type dailyGroup struct {
 	originReqs     float64
 	origin5xx      float64
 	originP95s     []float64
+	originRejected float64
+	originShed     float64
+	cacheHits      float64
+	cacheMisses    float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -91,6 +95,10 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		}
 		g.originReqs += h.OriginRequests
 		g.origin5xx += h.Origin5xx
+		g.originRejected += h.OriginRejected
+		g.originShed += h.OriginShed
+		g.cacheHits += h.CacheHits
+		g.cacheMisses += h.CacheMisses
 		// Hours without origin traffic or collected before origin tracking have no p95.
 		if h.OriginRequests > 0 {
 			g.originP95s = append(g.originP95s, h.OriginP95Ms)
@@ -115,6 +123,10 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			OriginRequests:        g.originReqs,
 			Origin5xx:             g.origin5xx,
 			OriginP95Ms:           medianFloat64(g.originP95s),
+			OriginRejected:        g.originRejected,
+			OriginShed:            g.originShed,
+			CacheHits:             g.cacheHits,
+			CacheMisses:           g.cacheMisses,
 		}
 		rows = append(rows, d)
 	}

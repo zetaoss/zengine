@@ -1,7 +1,6 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
@@ -71,6 +70,10 @@
     | 'origin_requests'
     | 'origin_5xx'
     | 'origin_p95_ms'
+    | 'origin_rejected'
+    | 'origin_shed'
+    | 'cache_hits'
+    | 'cache_misses'
 
   interface K8sResp {
     timeslots: string[]
@@ -88,6 +91,10 @@
     origin_requests: Array<unknown>
     origin_5xx: Array<unknown>
     origin_p95_ms: Array<unknown>
+    origin_rejected: Array<unknown>
+    origin_shed: Array<unknown>
+    cache_hits: Array<unknown>
+    cache_misses: Array<unknown>
   }
 
   interface RowDef {
@@ -149,6 +156,10 @@
     origin_requests: [],
     origin_5xx: [],
     origin_p95_ms: [],
+    origin_rejected: [],
+    origin_shed: [],
+    cache_hits: [],
+    cache_misses: [],
   }
   const DEFAULT_LINE_COLOR = '#0891b2'
   const SUB_LINE_COLOR = 'var(--color-a-gray-300)'
@@ -365,6 +376,10 @@
       origin_requests: Array.isArray(input.origin_requests) ? input.origin_requests : [],
       origin_5xx: Array.isArray(input.origin_5xx) ? input.origin_5xx : [],
       origin_p95_ms: Array.isArray(input.origin_p95_ms) ? input.origin_p95_ms : [],
+      origin_rejected: Array.isArray(input.origin_rejected) ? input.origin_rejected : [],
+      origin_shed: Array.isArray(input.origin_shed) ? input.origin_shed : [],
+      cache_hits: Array.isArray(input.cache_hits) ? input.cache_hits : [],
+      cache_misses: Array.isArray(input.cache_misses) ? input.cache_misses : [],
     }
   }
 
@@ -640,7 +655,13 @@
         unit: 'cores',
         series: [
           { label: 'Nodepool CPU Usage', area: true, layer: 'main', values: seriesOfK8s(resp, 'node_cpu_usage') },
-          { label: 'Nodepool CPU Allocatable', color: SUB_LINE_COLOR, area: true, layer: 'sub', values: seriesOfK8s(resp, 'node_cpu_allocatable') },
+          {
+            label: 'Nodepool CPU Allocatable',
+            color: SUB_LINE_COLOR,
+            area: true,
+            layer: 'sub',
+            values: seriesOfK8s(resp, 'node_cpu_allocatable'),
+          },
         ],
       },
       {
@@ -651,7 +672,13 @@
         unit: 'bytes',
         series: [
           { label: 'Nodepool Memory Usage', area: true, layer: 'main', values: seriesOfK8s(resp, 'node_memory_usage') },
-          { label: 'Nodepool Memory Allocatable', color: SUB_LINE_COLOR, area: true, layer: 'sub', values: seriesOfK8s(resp, 'node_memory_allocatable') },
+          {
+            label: 'Nodepool Memory Allocatable',
+            color: SUB_LINE_COLOR,
+            area: true,
+            layer: 'sub',
+            values: seriesOfK8s(resp, 'node_memory_allocatable'),
+          },
         ],
       },
       {
@@ -676,7 +703,13 @@
         unit: 'bytes',
         series: [
           { label: 'PVC Storage Usage', area: true, layer: 'main', values: seriesOfK8s(resp, 'pvc_storage_usage') },
-          { label: 'PVC Storage Capacity', color: SUB_LINE_COLOR, area: true, layer: 'sub', values: seriesOfK8s(resp, 'pvc_storage_capacity') },
+          {
+            label: 'PVC Storage Capacity',
+            color: SUB_LINE_COLOR,
+            area: true,
+            layer: 'sub',
+            values: seriesOfK8s(resp, 'pvc_storage_capacity'),
+          },
         ],
       },
       {
@@ -697,42 +730,57 @@
   }
 
   // 48h points are counts over the trailing hour of each 10-minute slot; 240d points are daily totals.
+  // Requests, codes and latency come from the ingress; cache hits and load shedding from Varnish.
   function buildOriginRows(resp: K8sResp, hourly: boolean): RowDef[] {
-    const requests = seriesOfK8s(resp, 'origin_requests').map((v) => (v == null ? null : Math.round(v)))
-    const errorPercent = originErrorPercentSeries(resp)
+    const requests = seriesOfK8s(resp, 'origin_requests')
+    const shed = seriesOfK8s(resp, 'origin_shed')
+    const errors = seriesOfK8s(resp, 'origin_5xx').map((v, idx) => {
+      const s = shed[idx]
+      return v == null || s == null ? null : Math.max(0, v - s)
+    })
+    const hits = seriesOfK8s(resp, 'cache_hits')
+    const misses = seriesOfK8s(resp, 'cache_misses')
+    const lookups = hits.map((v, idx) => {
+      const m = misses[idx]
+      return v == null || m == null ? null : v + m
+    })
+    const rounded = requests.map((v) => (v == null ? null : Math.round(v)))
     const p95 = seriesOfK8s(resp, 'origin_p95_ms').map((v) => (v == null ? null : Math.round(v)))
     const per = hourly ? '/ h' : '/ day'
+    const ratio = (key: string, label: string, values: Array<number | null>): RowDef => ({
+      key,
+      label,
+      value: lastOf(values),
+      unit: 'percent',
+      series: [{ label, values }],
+    })
     return [
       {
         key: 'origin-requests',
-        label: `Origin Requests ${per}`,
-        value: lastOf(requests),
+        label: `Requests ${per}`,
+        value: lastOf(rounded),
         unit: 'count',
-        series: [{ label: `Origin Requests ${per}`, values: requests }],
+        series: [{ label: `Requests ${per}`, values: rounded }],
       },
-      {
-        key: 'origin-5xx',
-        label: 'Origin 5xx Ratio',
-        value: lastOf(errorPercent),
-        unit: 'percent',
-        series: [{ label: 'Origin 5xx Ratio', values: errorPercent }],
-      },
+      ratio('origin-rejected', 'Rejected Ratio (403, 429)', percentOf(seriesOfK8s(resp, 'origin_rejected'), requests)),
+      ratio('origin-shed', 'Load Shed Ratio', percentOf(shed, requests)),
+      ratio('origin-error', 'Error Ratio (5xx − shed)', percentOf(errors, requests)),
+      ratio('origin-cache-hit', 'Cache Hit Ratio', percentOf(hits, lookups)),
       {
         key: 'origin-p95',
-        label: 'Origin p95 Latency (ms)',
+        label: 'p95 Latency (ms, 2xx·3xx·404)',
         value: lastOf(p95),
         unit: 'count',
-        series: [{ label: 'Origin p95 Latency (ms)', values: p95 }],
+        series: [{ label: 'p95 Latency (ms)', values: p95 }],
       },
     ]
   }
 
-  function originErrorPercentSeries(resp: K8sResp): Array<number | null> {
-    const errors = seriesOfK8s(resp, 'origin_5xx')
-    return seriesOfK8s(resp, 'origin_requests').map((requests, idx) => {
-      const count = errors[idx]
-      if (requests == null || requests <= 0 || count == null) return null
-      return (count / requests) * 100
+  function percentOf(parts: Array<number | null>, totals: Array<number | null>): Array<number | null> {
+    return parts.map((part, idx) => {
+      const total = totals[idx]
+      if (part == null || total == null || total <= 0) return null
+      return (part / total) * 100
     })
   }
 
@@ -1182,7 +1230,7 @@
     </section>
 
     <section class="mt-8">
-      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Origin (Ingress)</h3>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Origin (Ingress · Varnish)</h3>
       <div class="grid gap-x-8 md:grid-cols-2">
         {#each originRows as row (row.key)}
           <div class="border-t border-a-gray-200 pb-1 pt-2">
