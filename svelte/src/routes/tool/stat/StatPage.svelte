@@ -11,7 +11,7 @@
 
   import LineChart from './LineChart.svelte'
 
-  type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_pageViews' | 'sum_bytes' | 'sum_cachedBytes'
+  type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_pageViews' | 'sum_bytes' | 'sum_cachedBytes' | 'sum_cachedRequests'
   type MapMetricKey = 'sum_ipClassMap'
   type GaMetricKey = 'active_users' | 'screen_page_views' | 'sessions'
   type ChartUnit = 'count' | 'bytes' | 'cores' | 'percent' | 'rank'
@@ -23,6 +23,7 @@
     sum_pageViews: Array<unknown>
     sum_bytes: Array<unknown>
     sum_cachedBytes: Array<unknown>
+    sum_cachedRequests: Array<unknown>
     sum_ipClassMap: Array<unknown>
   }
 
@@ -122,6 +123,7 @@
     sum_pageViews: [],
     sum_bytes: [],
     sum_cachedBytes: [],
+    sum_cachedRequests: [],
     sum_ipClassMap: [],
   }
   const EMPTY_GA: GaResp = {
@@ -333,6 +335,7 @@
       sum_pageViews: Array.isArray(input.sum_pageViews) ? input.sum_pageViews : [],
       sum_bytes: Array.isArray(input.sum_bytes) ? input.sum_bytes : [],
       sum_cachedBytes: Array.isArray(input.sum_cachedBytes) ? input.sum_cachedBytes : [],
+      sum_cachedRequests: Array.isArray(input.sum_cachedRequests) ? input.sum_cachedRequests : [],
       sum_ipClassMap: Array.isArray(input.sum_ipClassMap) ? input.sum_ipClassMap : [],
     }
   }
@@ -420,10 +423,10 @@
       },
       {
         key: 'percent-cached',
-        label: 'Percent Cached',
+        label: 'Requests Cached',
         value: percentCachedTotal(resp),
         unit: 'percent',
-        series: [{ label: 'Percent Cached', values: percentCachedSeries(resp) }],
+        series: [{ label: 'Requests Cached', values: percentCachedSeries(resp) }],
       },
       {
         key: 'data-served',
@@ -943,18 +946,18 @@
 
   function percentCachedSeries(resp: AnalyticsResp): Array<number | null> {
     return resp.timeslots.map((_, idx) => {
-      const served = toNumber(resp.sum_bytes[idx] ?? null)
-      const cached = toNumber(resp.sum_cachedBytes[idx] ?? null)
-      if (served == null || served <= 0 || cached == null) return null
-      return (cached / served) * 100
+      const requests = toNumber(resp.sum_requests[idx] ?? null)
+      const cached = toNumber(resp.sum_cachedRequests[idx] ?? null)
+      if (requests == null || requests <= 0 || cached == null) return null
+      return (cached / requests) * 100
     })
   }
 
   function percentCachedTotal(resp: AnalyticsResp): number | null {
-    const served = sumMetric(resp, 'sum_bytes')
-    const cached = sumMetric(resp, 'sum_cachedBytes')
-    if (!Number.isFinite(served) || served <= 0) return null
-    return (cached / served) * 100
+    const requests = sumMetric(resp, 'sum_requests')
+    const cached = sumMetric(resp, 'sum_cachedRequests')
+    if (!Number.isFinite(requests) || requests <= 0) return null
+    return (cached / requests) * 100
   }
 
   function toNumber(value: unknown): number | null {
