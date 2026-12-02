@@ -8,6 +8,7 @@ var StatCFMetricNames = []string{
 	"sum_pageViews",
 	"sum_bytes",
 	"sum_cachedBytes",
+	"sum_cachedRequests",
 	"sum_browserMap",
 	"sum_ipClassMap",
 }
