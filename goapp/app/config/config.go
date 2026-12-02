@@ -1,15 +1,8 @@
 package config
 
 import (
-	"bytes"
-	"errors"
-	"fmt"
-	"io"
-	"log/slog"
 	"os"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 )
 
 type Config struct {
@@ -62,13 +55,6 @@ type APIConfig struct {
 	// BobEndpoint is the base URL of bob, the in-cluster app server. Callers append the
 	// feature path: /cloudflare, /ga, /gsc (analytics), /metrics (k8s stats), /runbox, /search.
 	BobEndpoint string
-}
-
-// fileConfig is the GOAPP_CONFIG file: settings that are not secrets or per-environment endpoints. It has no
-// settings now. Chains is the section of the removed document definition and evaluation loops; it is still
-// accepted so a deployed file that has it keeps loading, and ignored with a warning.
-type fileConfig struct {
-	Chains yaml.Node `yaml:"chains"`
 }
 
 type OAuthConfig struct {
@@ -124,32 +110,7 @@ func Load() (*Config, error) {
 	cfg.OAuth.GoogleClientID = lookup("GOOGLE_CLIENT_ID")
 	cfg.OAuth.GoogleClientSecret = lookup("GOOGLE_CLIENT_SECRET")
 
-	if path := lookup("GOAPP_CONFIG"); path != "" {
-		file, err := loadFile(path)
-		if err != nil {
-			return nil, err
-		}
-		if !file.Chains.IsZero() {
-			slog.Warn("GOAPP_CONFIG: chains is no longer used and is ignored; remove it", "path", path)
-		}
-	}
-
 	return cfg, nil
-}
-
-// loadFile reads the GOAPP_CONFIG file. Unknown keys are errors, so a typo does not silently keep a default.
-func loadFile(path string) (fileConfig, error) {
-	var file fileConfig
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return file, fmt.Errorf("read GOAPP_CONFIG %s: %w", path, err)
-	}
-	dec := yaml.NewDecoder(bytes.NewReader(raw))
-	dec.KnownFields(true)
-	if err := dec.Decode(&file); err != nil && !errors.Is(err, io.EOF) {
-		return file, fmt.Errorf("parse GOAPP_CONFIG %s: %w", path, err)
-	}
-	return file, nil
 }
 
 func lookup(key string) string {
