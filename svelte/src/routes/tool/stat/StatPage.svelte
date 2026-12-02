@@ -210,8 +210,7 @@
   const labels = $derived.by(() => (range === '48h' ? data.timeslots : data.timeslots.map((v) => normalizeDateKey(v))))
   const labelsGa = $derived.by(() => (range === '48h' ? gaData.timeslots : gaData.timeslots.map((v) => normalizeDateKey(v))))
   const rows = $derived.by<RowDef[]>(() => buildRows(data))
-  const gaRows = $derived.by<RowDef[]>(() => buildGaRows(gaData))
-  const crossRows = $derived.by<RowDef[]>(() => buildCrossRows(gaData, data))
+  const gaRows = $derived.by<RowDef[]>(() => buildGaRows(gaData, data))
   const labelsGsc = $derived.by(() => (range === '48h' ? gscData.timeslots : gscData.timeslots.map((v) => normalizeDateKey(v))))
   const gscRows = $derived.by<RowDef[]>(() => buildGscRows(gscData))
   const gscSharesTimeAxis = $derived.by(() => sameLabels(labelsGsc, labels))
@@ -589,7 +588,10 @@
     ]
   }
 
-  function buildGaRows(resp: GaResp): RowDef[] {
+  // Cross-source ratios live in the numerator's section, with the denominator source named in the label.
+  function buildGaRows(resp: GaResp, cf: AnalyticsResp): RowDef[] {
+    const views = seriesOfGa(resp, 'screen_page_views')
+    const cfViews = cfPageViewsOnGaSlots(resp, cf)
     return [
       {
         key: 'ga-active-users',
@@ -603,7 +605,7 @@
         label: 'Views',
         value: sumGaMetric(resp, 'screen_page_views'),
         unit: 'count',
-        series: [{ label: 'Views', values: seriesOfGa(resp, 'screen_page_views') }],
+        series: [{ label: 'Views', values: views }],
       },
       {
         key: 'ga-sessions',
@@ -612,14 +614,6 @@
         unit: 'count',
         series: [{ label: 'Sessions', values: seriesOfGa(resp, 'sessions') }],
       },
-    ]
-  }
-
-  // Values that compare two sources live here, so every other section shows one source only.
-  function buildCrossRows(ga: GaResp, cf: AnalyticsResp): RowDef[] {
-    const views = seriesOfGa(ga, 'screen_page_views')
-    const cfViews = cfPageViewsOnGaSlots(ga, cf)
-    return [
       {
         key: 'ga-coverage',
         label: 'GA Views / CF Page Views',
@@ -1213,8 +1207,6 @@
         {/each}
       </div>
     </section>
-
-    {@render statSection('Cross-checks', crossRows, labelsGa)}
 
     <div class="mt-8 flex justify-center">
       <div class="flex flex-wrap items-center justify-center gap-6 text-sm text-a-gray-500">
