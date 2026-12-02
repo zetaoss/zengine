@@ -74,6 +74,10 @@
     | 'origin_shed'
     | 'cache_hits'
     | 'cache_misses'
+    | 'backend_requests'
+    | 'backend_errors'
+    | 'backend_p95_ms'
+    | 'anon_requests'
 
   interface K8sResp {
     timeslots: string[]
@@ -95,6 +99,10 @@
     origin_shed: Array<unknown>
     cache_hits: Array<unknown>
     cache_misses: Array<unknown>
+    backend_requests: Array<unknown>
+    backend_errors: Array<unknown>
+    backend_p95_ms: Array<unknown>
+    anon_requests: Array<unknown>
   }
 
   interface RowDef {
@@ -160,6 +168,10 @@
     origin_shed: [],
     cache_hits: [],
     cache_misses: [],
+    backend_requests: [],
+    backend_errors: [],
+    backend_p95_ms: [],
+    anon_requests: [],
   }
   const DEFAULT_LINE_COLOR = '#0891b2'
   const SUB_LINE_COLOR = 'var(--color-a-gray-300)'
@@ -196,7 +208,8 @@
   const labels = $derived.by(() => (range === '48h' ? data.timeslots : data.timeslots.map((v) => normalizeDateKey(v))))
   const labelsGa = $derived.by(() => (range === '48h' ? gaData.timeslots : gaData.timeslots.map((v) => normalizeDateKey(v))))
   const rows = $derived.by<RowDef[]>(() => buildRows(data))
-  const gaRows = $derived.by<RowDef[]>(() => buildGaRows(gaData, data))
+  const gaRows = $derived.by<RowDef[]>(() => buildGaRows(gaData))
+  const crossRows = $derived.by<RowDef[]>(() => buildCrossRows(gaData, data))
   const labelsGsc = $derived.by(() => (range === '48h' ? gscData.timeslots : gscData.timeslots.map((v) => normalizeDateKey(v))))
   const gscRows = $derived.by<RowDef[]>(() => buildGscRows(gscData))
   const gscSharesTimeAxis = $derived.by(() => sameLabels(labelsGsc, labels))
@@ -204,7 +217,9 @@
   const mwRows = $derived.by<RowDef[]>(() => buildMwRows(mwData))
   const labelsK8s = $derived.by(() => (range === '48h' ? k8sData.timeslots : k8sData.timeslots.map((v) => normalizeDateKey(v))))
   const k8sRows = $derived.by<RowDef[]>(() => buildK8sRows(k8sData))
-  const originRows = $derived.by<RowDef[]>(() => buildOriginRows(k8sData, range === '48h'))
+  const defenderRows = $derived.by<RowDef[]>(() => buildDefenderRows(k8sData))
+  const ingressRows = $derived.by<RowDef[]>(() => buildIngressRows(k8sData, range === '48h'))
+  const varnishRows = $derived.by<RowDef[]>(() => buildVarnishRows(k8sData, range === '48h'))
   const visibleTimeslots = $derived.by(() => {
     if (data.timeslots.length > 0) return data.timeslots
     if (gaData.timeslots.length > 0) return gaData.timeslots
@@ -380,24 +395,28 @@
       origin_shed: Array.isArray(input.origin_shed) ? input.origin_shed : [],
       cache_hits: Array.isArray(input.cache_hits) ? input.cache_hits : [],
       cache_misses: Array.isArray(input.cache_misses) ? input.cache_misses : [],
+      backend_requests: Array.isArray(input.backend_requests) ? input.backend_requests : [],
+      backend_errors: Array.isArray(input.backend_errors) ? input.backend_errors : [],
+      backend_p95_ms: Array.isArray(input.backend_p95_ms) ? input.backend_p95_ms : [],
+      anon_requests: Array.isArray(input.anon_requests) ? input.anon_requests : [],
     }
   }
 
   function buildRows(resp: AnalyticsResp): RowDef[] {
     return [
       {
+        key: 'total-requests',
+        label: 'Requests',
+        value: sumMetric(resp, 'sum_requests'),
+        unit: 'count',
+        series: [{ label: 'Requests', values: seriesOf(resp, 'sum_requests') }],
+      },
+      {
         key: 'unique-visitors',
         label: 'Unique Visitors',
         value: sumMetric(resp, 'uniq_uniques'),
         unit: 'count',
         series: [{ label: 'Unique Visitors', values: seriesOf(resp, 'uniq_uniques') }],
-      },
-      {
-        key: 'total-requests',
-        label: 'Total Requests',
-        value: sumMetric(resp, 'sum_requests'),
-        unit: 'count',
-        series: [{ label: 'Total Requests', values: seriesOf(resp, 'sum_requests') }],
       },
       {
         key: 'percent-cached',
@@ -408,17 +427,14 @@
       },
       {
         key: 'data-served',
-        label: 'Total Data Served',
-        value: sumMetric(resp, 'sum_bytes'),
-        unit: 'bytes',
-        series: [{ label: 'Total Data Served', values: seriesOf(resp, 'sum_bytes') }],
-      },
-      {
-        key: 'data-cached',
-        label: 'Data Cached',
+        label: 'Data Cached / Served',
         value: sumMetric(resp, 'sum_cachedBytes'),
+        secondaryValue: sumMetric(resp, 'sum_bytes'),
         unit: 'bytes',
-        series: [{ label: 'Data Cached', values: seriesOf(resp, 'sum_cachedBytes') }],
+        series: [
+          { label: 'Data Cached', area: true, layer: 'main', values: seriesOf(resp, 'sum_cachedBytes') },
+          { label: 'Data Served', color: SUB_LINE_COLOR, area: true, layer: 'sub', values: seriesOf(resp, 'sum_bytes') },
+        ],
       },
       {
         key: 'search-engines',
@@ -561,13 +577,6 @@
         series: [{ label: 'Active Users', values: seriesOfMw(resp, 'activeusers') }],
       },
       {
-        key: 'mw-admins',
-        label: 'Admins',
-        value: lastMetric(resp, 'admins'),
-        unit: 'count',
-        series: [{ label: 'Admins', values: seriesOfMw(resp, 'admins') }],
-      },
-      {
         key: 'mw-jobs',
         label: 'Jobs',
         value: lastMetric(resp, 'jobs'),
@@ -577,9 +586,7 @@
     ]
   }
 
-  function buildGaRows(resp: GaResp, cf: AnalyticsResp): RowDef[] {
-    const views = seriesOfGa(resp, 'screen_page_views')
-    const cfViews = cfPageViewsOnGaSlots(resp, cf)
+  function buildGaRows(resp: GaResp): RowDef[] {
     return [
       {
         key: 'ga-active-users',
@@ -602,12 +609,20 @@
         unit: 'count',
         series: [{ label: 'Sessions', values: seriesOfGa(resp, 'sessions') }],
       },
+    ]
+  }
+
+  // Values that compare two sources live here, so every other section shows one source only.
+  function buildCrossRows(ga: GaResp, cf: AnalyticsResp): RowDef[] {
+    const views = seriesOfGa(ga, 'screen_page_views')
+    const cfViews = cfPageViewsOnGaSlots(ga, cf)
+    return [
       {
         key: 'ga-coverage',
-        label: 'Views / CF Page Views',
+        label: 'GA Views / CF Page Views',
         value: ratioTotal(views, cfViews),
         unit: 'percent',
-        series: [{ label: 'Views / CF Page Views', values: ratioSeries(views, cfViews) }],
+        series: [{ label: 'GA Views / CF Page Views', values: ratioSeries(views, cfViews) }],
       },
     ]
   }
@@ -712,6 +727,11 @@
           },
         ],
       },
+    ]
+  }
+
+  function buildDefenderRows(resp: K8sResp): RowDef[] {
+    return [
       {
         key: 'defender-fighting-ratio',
         label: 'Defender Fighting Time',
@@ -730,50 +750,60 @@
   }
 
   // 48h points are counts over the trailing hour of each 10-minute slot; 240d points are daily totals.
-  // Requests, codes and latency come from the ingress; cache hits and load shedding from Varnish.
-  function buildOriginRows(resp: K8sResp, hourly: boolean): RowDef[] {
+  // Daily p95 is the median of the hourly p95s (the hourly histograms are not kept).
+  function buildIngressRows(resp: K8sResp, hourly: boolean): RowDef[] {
     const requests = seriesOfK8s(resp, 'origin_requests')
-    const shed = seriesOfK8s(resp, 'origin_shed')
-    const errors = seriesOfK8s(resp, 'origin_5xx').map((v, idx) => {
-      const s = shed[idx]
-      return v == null || s == null ? null : Math.max(0, v - s)
-    })
-    const hits = seriesOfK8s(resp, 'cache_hits')
-    const misses = seriesOfK8s(resp, 'cache_misses')
-    const lookups = hits.map((v, idx) => {
-      const m = misses[idx]
-      return v == null || m == null ? null : v + m
-    })
     const rounded = requests.map((v) => (v == null ? null : Math.round(v)))
     const p95 = seriesOfK8s(resp, 'origin_p95_ms').map((v) => (v == null ? null : Math.round(v)))
     const per = hourly ? '/ h' : '/ day'
-    const ratio = (key: string, label: string, values: Array<number | null>): RowDef => ({
-      key,
-      label,
-      value: lastOf(values),
-      unit: 'percent',
-      series: [{ label, values }],
-    })
     return [
       {
-        key: 'origin-requests',
+        key: 'ingress-requests',
         label: `Requests ${per}`,
         value: lastOf(rounded),
         unit: 'count',
         series: [{ label: `Requests ${per}`, values: rounded }],
       },
-      ratio('origin-rejected', 'Rejected Ratio (403, 429)', percentOf(seriesOfK8s(resp, 'origin_rejected'), requests)),
-      ratio('origin-shed', 'Load Shed Ratio', percentOf(shed, requests)),
-      ratio('origin-error', 'Error Ratio (5xx − shed)', percentOf(errors, requests)),
-      ratio('origin-cache-hit', 'Cache Hit Ratio', percentOf(hits, lookups)),
-      {
-        key: 'origin-p95',
-        label: 'p95 Latency (ms, 2xx·3xx·404)',
-        value: lastOf(p95),
-        unit: 'count',
-        series: [{ label: 'p95 Latency (ms)', values: p95 }],
-      },
+      ratioRow('ingress-rejected', 'Rejected Ratio (403, 429)', percentOf(seriesOfK8s(resp, 'origin_rejected'), requests)),
+      ratioRow('ingress-5xx', '5xx Ratio', percentOf(seriesOfK8s(resp, 'origin_5xx'), requests)),
+      latencyRow('ingress-p95', 'p95 Latency', p95, hourly),
     ]
+  }
+
+  // Load shedding applies to anonymous page fetches only, so its base is the anonymous backend demand.
+  // Backend errors are failed fetches other than load shedding plus 5xx responses from the backend.
+  function buildVarnishRows(resp: K8sResp, hourly: boolean): RowDef[] {
+    const hits = seriesOfK8s(resp, 'cache_hits')
+    const misses = seriesOfK8s(resp, 'cache_misses')
+    const shed = seriesOfK8s(resp, 'origin_shed')
+    const anon = seriesOfK8s(resp, 'anon_requests')
+    const backendP95 = seriesOfK8s(resp, 'backend_p95_ms').map((v) => (v == null ? null : Math.round(v)))
+    return [
+      ratioRow('varnish-cache-hit', 'Cache Hit Ratio', percentOf(hits, sumOf(hits, misses))),
+      ratioRow('varnish-shed', 'Load Shed Ratio', percentOf(shed, sumOf(anon, shed))),
+      ratioRow(
+        'varnish-backend-error',
+        'Backend Error Ratio',
+        percentOf(seriesOfK8s(resp, 'backend_errors'), seriesOfK8s(resp, 'backend_requests')),
+      ),
+      latencyRow('varnish-backend-p95', 'Backend p95 Latency', backendP95, hourly),
+    ]
+  }
+
+  function ratioRow(key: string, label: string, values: Array<number | null>): RowDef {
+    return { key, label, value: lastOf(values), unit: 'percent', series: [{ label, values }] }
+  }
+
+  function latencyRow(key: string, label: string, values: Array<number | null>, hourly: boolean): RowDef {
+    const full = hourly ? `${label} (ms)` : `${label} (ms, median of hours)`
+    return { key, label: full, value: lastOf(values), unit: 'count', series: [{ label: full, values }] }
+  }
+
+  function sumOf(a: Array<number | null>, b: Array<number | null>): Array<number | null> {
+    return a.map((v, idx) => {
+      const w = b[idx]
+      return v == null || w == null ? null : v + w
+    })
   }
 
   function percentOf(parts: Array<number | null>, totals: Array<number | null>): Array<number | null> {
@@ -1069,63 +1099,53 @@
   {:else if failed}
     <div class="rounded border border-a-red-300 bg-a-red-50 p-4 text-sm text-a-red-700">조회 실패: {failed}</div>
   {:else}
-    <section>
-      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Cloudflare Analytics</h3>
-      <div class="grid gap-x-8 md:grid-cols-2">
-        {#each rows as row (row.key)}
-          <div class="border-t border-a-gray-200 pb-1 pt-2">
-            <aside class="flex items-baseline justify-between gap-2">
-              <div class="truncate text-a-gray-500">{row.label}</div>
-              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-            </aside>
+    {#snippet statSection(title: string, sectionRows: RowDef[], sectionLabels: string[], first = false)}
+      <section class={first ? undefined : 'mt-8'}>
+        <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">{title}</h3>
+        <div class="grid gap-x-8 md:grid-cols-2">
+          {#each sectionRows as row (row.key)}
+            <div class="border-t border-a-gray-200 pb-1 pt-2">
+              <aside class="flex items-baseline justify-between gap-2">
+                <div class="truncate text-a-gray-500">{row.label}</div>
+                <div class="shrink-0 text-[1.1rem] font-bold">
+                  {formatStatValue(row.value, row.unit)}
+                  {#if row.secondaryValue !== undefined}
+                    <span class="text-[0.9rem] font-medium text-a-gray-500">
+                      / {formatStatValue(row.secondaryValue, row.unit)} ({formatUsagePercent(row.value, row.secondaryValue)})
+                    </span>
+                  {/if}
+                </div>
+              </aside>
 
-            <LineChart
-              height={64}
-              title={row.label}
-              {labels}
-              unit={row.unit}
-              color={DEFAULT_LINE_COLOR}
-              {valueMode}
-              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-              hoveredIndex={hoverIndexIn(labels)}
-              onHoverIndex={(index) => {
-                setHover(labels, index)
-              }}
-              series={row.series}
-            />
-          </div>
-        {/each}
-      </div>
-    </section>
+              <LineChart
+                height={64}
+                title={row.label}
+                labels={sectionLabels}
+                unit={row.unit}
+                color={DEFAULT_LINE_COLOR}
+                {valueMode}
+                fillArea={row.series.length === 1}
+                showRatioPercent={row.secondaryValue !== undefined}
+                selectedLabelMode={range === '48h' ? 'hour' : 'date'}
+                hoveredIndex={hoverIndexIn(sectionLabels)}
+                onHoverIndex={(index) => {
+                  setHover(sectionLabels, index)
+                }}
+                series={row.series}
+              />
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/snippet}
 
-    <section class="mt-8">
-      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Google Analytics</h3>
-      <div class="grid gap-x-8 md:grid-cols-2">
-        {#each gaRows as row (row.key)}
-          <div class="border-t border-a-gray-200 pb-1 pt-2">
-            <aside class="flex items-baseline justify-between gap-2">
-              <div class="truncate text-a-gray-500">{row.label}</div>
-              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-            </aside>
-
-            <LineChart
-              height={64}
-              title={row.label}
-              labels={labelsGa}
-              unit={row.unit}
-              color={DEFAULT_LINE_COLOR}
-              {valueMode}
-              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-              hoveredIndex={hoverIndexIn(labelsGa)}
-              onHoverIndex={(index) => {
-                setHover(labelsGa, index)
-              }}
-              series={row.series}
-            />
-          </div>
-        {/each}
-      </div>
-    </section>
+    <!-- Sections follow the request path (edge, origin, cluster), then audience and content. -->
+    {@render statSection('Cloudflare', rows, labels, true)}
+    {@render statSection('Ingress', ingressRows, labelsK8s)}
+    {@render statSection('Varnish', varnishRows, labelsK8s)}
+    {@render statSection('Kubernetes', k8sRows, labelsK8s)}
+    {@render statSection('Defender', defenderRows, labelsK8s)}
+    {@render statSection('Google Analytics', gaRows, labelsGa)}
 
     <section class="mt-8">
       <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Google Search Console</h3>
@@ -1158,7 +1178,7 @@
     </section>
 
     <section class="mt-8">
-      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">MediaWiki Statistics</h3>
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">MediaWiki</h3>
       <div class="grid gap-x-8 md:grid-cols-2">
         {#each mwRows as row (row.key)}
           <div class="border-t border-a-gray-200 pb-1 pt-2">
@@ -1191,73 +1211,7 @@
       </div>
     </section>
 
-    <section class="mt-8">
-      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Prom Metrics</h3>
-      <div class="grid gap-x-8 md:grid-cols-2">
-        {#each k8sRows as row (row.key)}
-          <div class="border-t border-a-gray-200 pb-1 pt-2">
-            <aside class="flex items-baseline justify-between gap-2">
-              <div class="truncate text-a-gray-500">{row.label}</div>
-              <div class="shrink-0 text-[1.1rem] font-bold">
-                {formatStatValue(row.value, row.unit)}
-                {#if row.secondaryValue !== undefined}
-                  <span class="text-[0.9rem] font-medium text-a-gray-500">
-                    / {formatStatValue(row.secondaryValue, row.unit)} ({formatUsagePercent(row.value, row.secondaryValue)})
-                  </span>
-                {/if}
-              </div>
-            </aside>
-
-            <LineChart
-              height={64}
-              title={row.label}
-              labels={labelsK8s}
-              unit={row.unit}
-              color={DEFAULT_LINE_COLOR}
-              {valueMode}
-              fillArea={row.series.length === 1}
-              showRatioPercent={row.secondaryValue !== undefined}
-              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-              hoveredIndex={hoverIndexIn(labelsK8s)}
-              onHoverIndex={(index) => {
-                setHover(labelsK8s, index)
-              }}
-              series={row.series}
-            />
-          </div>
-        {/each}
-      </div>
-    </section>
-
-    <section class="mt-8">
-      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Origin (Ingress · Varnish)</h3>
-      <div class="grid gap-x-8 md:grid-cols-2">
-        {#each originRows as row (row.key)}
-          <div class="border-t border-a-gray-200 pb-1 pt-2">
-            <aside class="flex items-baseline justify-between gap-2">
-              <div class="truncate text-a-gray-500">{row.label}</div>
-              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-            </aside>
-
-            <LineChart
-              height={64}
-              title={row.label}
-              labels={labelsK8s}
-              unit={row.unit}
-              color={DEFAULT_LINE_COLOR}
-              {valueMode}
-              fillArea={true}
-              selectedLabelMode={range === '48h' ? 'hour' : 'date'}
-              hoveredIndex={hoverIndexIn(labelsK8s)}
-              onHoverIndex={(index) => {
-                setHover(labelsK8s, index)
-              }}
-              series={row.series}
-            />
-          </div>
-        {/each}
-      </div>
-    </section>
+    {@render statSection('Cross-checks', crossRows, labelsGa)}
 
     <div class="mt-8 flex justify-center">
       <div class="flex flex-wrap items-center justify-center gap-6 text-sm text-a-gray-500">

@@ -70,7 +70,7 @@ func TestBuildK8sPayloadIncludesPVCStorage(t *testing.T) {
 	from := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
 	to := from.Add(time.Hour)
 	rows := []statmodels.K8sHourly{
-		{Timeslot: from.Format("2006-01-02 15:04:05"), PVCStorageUsage: 11 * 1024 * 1024 * 1024, PVCStorageCapacity: 100 * 1024 * 1024 * 1024, DefenderFightingRatio: 0.25, DefenderMaxLevel: 7, OriginRequests: 22035, Origin5xx: 110, OriginP95Ms: 1107.7, OriginRejected: 5581, OriginShed: 42, CacheHits: 3000, CacheMisses: 6000},
+		{Timeslot: from.Format("2006-01-02 15:04:05"), PVCStorageUsage: 11 * 1024 * 1024 * 1024, PVCStorageCapacity: 100 * 1024 * 1024 * 1024, DefenderFightingRatio: 0.25, DefenderMaxLevel: 7, OriginRequests: 22035, Origin5xx: 110, OriginP95Ms: 1107.7, OriginRejected: 5581, OriginShed: 42, CacheHits: 3000, CacheMisses: 6000, BackendRequests: 6500, BackendErrors: 12, BackendP95Ms: 850.5, AnonRequests: 4000},
 		{Timeslot: to.Format("2006-01-02 15:04:05"), PVCStorageUsage: 1, OriginRequests: 100, OriginRejected: 3},
 	}
 
@@ -110,11 +110,26 @@ func TestBuildK8sPayloadIncludesPVCStorage(t *testing.T) {
 		t.Fatalf("origin_rejected=%v", payload["origin_rejected"])
 	}
 	// The second row has ingress values but no Varnish counters yet.
-	for name, want := range map[string]float64{"origin_shed": 42, "cache_hits": 3000, "cache_misses": 6000} {
+	for name, want := range map[string]float64{"origin_shed": 42, "cache_hits": 3000, "cache_misses": 6000, "backend_requests": 6500, "backend_errors": 12, "backend_p95_ms": 850.5, "anon_requests": 4000} {
 		values, ok := payload[name].([]any)
 		if !ok || values[0] != want || values[1] != nil {
 			t.Fatalf("%s=%v", name, payload[name])
 		}
+	}
+}
+
+func TestBuildK8sPayloadLeavesUnmeasuredBackendLatencyEmpty(t *testing.T) {
+	t.Parallel()
+
+	from := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
+	rows := []statmodels.K8sHourly{{Timeslot: from.Format("2006-01-02 15:04:05"), CacheHits: 5, CacheMisses: 5, BackendRequests: 9}}
+
+	payload := buildK8sPayload(from, from, time.Hour, rows)
+	if values, ok := payload["backend_requests"].([]any); !ok || values[0] != float64(9) {
+		t.Fatalf("backend_requests=%v", payload["backend_requests"])
+	}
+	if values, ok := payload["backend_p95_ms"].([]any); !ok || values[0] != nil {
+		t.Fatalf("backend_p95_ms=%v", payload["backend_p95_ms"])
 	}
 }
 
@@ -124,7 +139,7 @@ func TestBuildK8sDailyPayloadIncludesPVCStorage(t *testing.T) {
 	from := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
 	to := from.AddDate(0, 0, 1)
 	rows := []statmodels.K8sDaily{
-		{Timeslot: from.Format("2006-01-02"), PVCStorageUsage: 12 * 1024 * 1024 * 1024, PVCStorageCapacity: 100 * 1024 * 1024 * 1024, DefenderFightingRatio: 0.5, DefenderMaxLevel: 9, OriginRequests: 500000, Origin5xx: 1200, OriginP95Ms: 950, OriginRejected: 90000, OriginShed: 700, CacheHits: 80000, CacheMisses: 160000},
+		{Timeslot: from.Format("2006-01-02"), PVCStorageUsage: 12 * 1024 * 1024 * 1024, PVCStorageCapacity: 100 * 1024 * 1024 * 1024, DefenderFightingRatio: 0.5, DefenderMaxLevel: 9, OriginRequests: 500000, Origin5xx: 1200, OriginP95Ms: 950, OriginRejected: 90000, OriginShed: 700, CacheHits: 80000, CacheMisses: 160000, BackendRequests: 170000, BackendErrors: 300, BackendP95Ms: 900, AnonRequests: 100000},
 		{Timeslot: to.Format("2006-01-02"), PVCStorageUsage: 1},
 	}
 
@@ -154,7 +169,7 @@ func TestBuildK8sDailyPayloadIncludesPVCStorage(t *testing.T) {
 	if !ok || maxLevel[0] != float64(9) {
 		t.Fatalf("defender_max_level=%v", payload["defender_max_level"])
 	}
-	for name, want := range map[string]float64{"origin_requests": 500000, "origin_5xx": 1200, "origin_p95_ms": 950, "origin_rejected": 90000, "origin_shed": 700, "cache_hits": 80000, "cache_misses": 160000} {
+	for name, want := range map[string]float64{"origin_requests": 500000, "origin_5xx": 1200, "origin_p95_ms": 950, "origin_rejected": 90000, "origin_shed": 700, "cache_hits": 80000, "cache_misses": 160000, "backend_requests": 170000, "backend_errors": 300, "backend_p95_ms": 900, "anon_requests": 100000} {
 		values, ok := payload[name].([]any)
 		if !ok || values[0] != want || values[1] != nil {
 			t.Fatalf("%s=%v", name, payload[name])
