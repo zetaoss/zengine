@@ -323,6 +323,12 @@ func buildK8sPayload(from time.Time, to time.Time, step time.Duration, rows []st
 				series["origin_shed"][idx] = r.OriginShed
 				series["cache_hits"][idx] = r.CacheHits
 				series["cache_misses"][idx] = r.CacheMisses
+				series["backend_requests"][idx] = r.BackendRequests
+				series["backend_errors"][idx] = r.BackendErrors
+				series["anon_requests"][idx] = r.AnonRequests
+				if r.BackendRequests > 0 {
+					series["backend_p95_ms"][idx] = r.BackendP95Ms
+				}
 			}
 		}
 	}
@@ -369,6 +375,12 @@ func buildK8sDailyPayload(from time.Time, to time.Time, rows []statmodels.K8sDai
 				series["origin_shed"][idx] = r.OriginShed
 				series["cache_hits"][idx] = r.CacheHits
 				series["cache_misses"][idx] = r.CacheMisses
+				series["backend_requests"][idx] = r.BackendRequests
+				series["backend_errors"][idx] = r.BackendErrors
+				series["anon_requests"][idx] = r.AnonRequests
+				if r.BackendRequests > 0 {
+					series["backend_p95_ms"][idx] = r.BackendP95Ms
+				}
 			}
 		}
 	}

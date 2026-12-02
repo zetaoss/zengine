@@ -19,6 +19,10 @@ var StatK8sMetricNames = []string{
 	"origin_shed",
 	"cache_hits",
 	"cache_misses",
+	"backend_requests",
+	"backend_errors",
+	"backend_p95_ms",
+	"anon_requests",
 }
 
 type K8sHourly struct {
@@ -41,6 +45,10 @@ type K8sHourly struct {
 	OriginShed            float64 `gorm:"column:origin_shed"`
 	CacheHits             float64 `gorm:"column:cache_hits"`
 	CacheMisses           float64 `gorm:"column:cache_misses"`
+	BackendRequests       float64 `gorm:"column:backend_requests"`
+	BackendErrors         float64 `gorm:"column:backend_errors"`
+	BackendP95Ms          float64 `gorm:"column:backend_p95_ms"`
+	AnonRequests          float64 `gorm:"column:anon_requests"`
 }
 
 type K8sDaily struct {
@@ -63,4 +71,8 @@ type K8sDaily struct {
 	OriginShed            float64 `gorm:"column:origin_shed"`
 	CacheHits             float64 `gorm:"column:cache_hits"`
 	CacheMisses           float64 `gorm:"column:cache_misses"`
+	BackendRequests       float64 `gorm:"column:backend_requests"`
+	BackendErrors         float64 `gorm:"column:backend_errors"`
+	BackendP95Ms          float64 `gorm:"column:backend_p95_ms"`
+	AnonRequests          float64 `gorm:"column:anon_requests"`
 }

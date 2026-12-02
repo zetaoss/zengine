@@ -37,6 +37,10 @@ type dailyGroup struct {
 	originShed     float64
 	cacheHits      float64
 	cacheMisses    float64
+	backendReqs    float64
+	backendErrors  float64
+	backendP95s    []float64
+	anonReqs       float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -99,6 +103,12 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.originShed += h.OriginShed
 		g.cacheHits += h.CacheHits
 		g.cacheMisses += h.CacheMisses
+		g.backendReqs += h.BackendRequests
+		g.backendErrors += h.BackendErrors
+		g.anonReqs += h.AnonRequests
+		if h.BackendRequests > 0 {
+			g.backendP95s = append(g.backendP95s, h.BackendP95Ms)
+		}
 		// Hours without origin traffic or collected before origin tracking have no p95.
 		if h.OriginRequests > 0 {
 			g.originP95s = append(g.originP95s, h.OriginP95Ms)
@@ -127,6 +137,10 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			OriginShed:            g.originShed,
 			CacheHits:             g.cacheHits,
 			CacheMisses:           g.cacheMisses,
+			BackendRequests:       g.backendReqs,
+			BackendErrors:         g.backendErrors,
+			BackendP95Ms:          medianFloat64(g.backendP95s),
+			AnonRequests:          g.anonReqs,
 		}
 		rows = append(rows, d)
 	}
