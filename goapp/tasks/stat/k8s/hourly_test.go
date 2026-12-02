@@ -25,7 +25,11 @@ const bobBody = `{"status":"ok","time":"2026-08-15T12:00:00Z","result":{
 "defender_max_level":[{"labels":{},"value":7}],
 "origin_requests":[{"labels":{},"value":22035}],
 "origin_5xx":[{"labels":{},"value":110}],
-"origin_p95_ms":[{"labels":{},"value":1107.7}]}}`
+"origin_p95_ms":[{"labels":{},"value":1107.7}],
+"origin_rejected":[{"labels":{},"value":5581}],
+"origin_shed":[{"labels":{},"value":42}],
+"cache_hits":[{"labels":{},"value":3000}],
+"cache_misses":[{"labels":{},"value":6000}]}}`
 
 func fakeBob(t *testing.T, status int, body string, gotURL *string) string {
 	t.Helper()
@@ -65,6 +69,9 @@ func TestFetchMetrics(t *testing.T) {
 	row := rowFromMetrics("2026-08-15 12:00:00", m)
 	if row.OriginRequests != 22035 || row.Origin5xx != 110 || row.OriginP95Ms != 1107.7 {
 		t.Errorf("origin: requests=%v 5xx=%v p95=%v", row.OriginRequests, row.Origin5xx, row.OriginP95Ms)
+	}
+	if row.OriginRejected != 5581 || row.OriginShed != 42 || row.CacheHits != 3000 || row.CacheMisses != 6000 {
+		t.Errorf("origin: rejected=%v shed=%v hits=%v misses=%v", row.OriginRejected, row.OriginShed, row.CacheHits, row.CacheMisses)
 	}
 	pvcs := m.PVCs()
 	if len(pvcs) != 1 || pvcs[0].Name != "db" || pvcs[0].Namespace != "ns1" || math.Abs(pvcs[0].UsagePercent-11.11111111111111) > 1e-12 {
