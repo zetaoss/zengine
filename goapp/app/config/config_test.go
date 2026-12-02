@@ -1,7 +1,6 @@
 package config
 
 import (
-	"os"
 	"testing"
 )
 
@@ -86,37 +85,5 @@ func TestLoadRedisRoles(t *testing.T) {
 				t.Fatalf("Redis.Volatile = %+v, want %+v", cfg.Redis.Volatile, tt.wantVolatile)
 			}
 		})
-	}
-}
-
-func TestLoadIgnoresChains(t *testing.T) {
-	path := t.TempDir() + "/goapp.yaml"
-	if err := os.WriteFile(path, []byte("chains:\n  common:\n    model: groq/openai/gpt-oss-120b\n  docEval:\n    interval: 1h\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GOAPP_CONFIG", path)
-	if _, err := Load(); err != nil {
-		t.Fatalf("a file with the old chains section must still load: %v", err)
-	}
-}
-
-func TestLoadFileErrors(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(dir+"/typo.yaml", []byte("chainz:\n  docEval:\n    interval: 1h\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for name, path := range map[string]string{"missing file": dir + "/none.yaml", "unknown key": dir + "/typo.yaml"} {
-		t.Setenv("GOAPP_CONFIG", path)
-		if _, err := Load(); err == nil {
-			t.Errorf("%s: expected an error", name)
-		}
-	}
-
-	if err := os.WriteFile(dir+"/empty.yaml", nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GOAPP_CONFIG", dir+"/empty.yaml")
-	if _, err := Load(); err != nil {
-		t.Errorf("an empty file must load: %v", err)
 	}
 }
