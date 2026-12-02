@@ -118,6 +118,21 @@ func TestBuildK8sPayloadIncludesPVCStorage(t *testing.T) {
 	}
 }
 
+func TestBuildK8sPayloadLeavesUnmeasuredBackendLatencyEmpty(t *testing.T) {
+	t.Parallel()
+
+	from := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
+	rows := []statmodels.K8sHourly{{Timeslot: from.Format("2006-01-02 15:04:05"), CacheHits: 5, CacheMisses: 5, BackendRequests: 9}}
+
+	payload := buildK8sPayload(from, from, time.Hour, rows)
+	if values, ok := payload["backend_requests"].([]any); !ok || values[0] != float64(9) {
+		t.Fatalf("backend_requests=%v", payload["backend_requests"])
+	}
+	if values, ok := payload["backend_p95_ms"].([]any); !ok || values[0] != nil {
+		t.Fatalf("backend_p95_ms=%v", payload["backend_p95_ms"])
+	}
+}
+
 func TestBuildK8sDailyPayloadIncludesPVCStorage(t *testing.T) {
 	t.Parallel()
 

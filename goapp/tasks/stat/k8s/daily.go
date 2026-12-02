@@ -106,7 +106,8 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.backendReqs += h.BackendRequests
 		g.backendErrors += h.BackendErrors
 		g.anonReqs += h.AnonRequests
-		if h.BackendRequests > 0 {
+		// 0 means the hour has no backend latency (not measured yet, or no fetches).
+		if h.BackendP95Ms > 0 {
 			g.backendP95s = append(g.backendP95s, h.BackendP95Ms)
 		}
 		// Hours without origin traffic or collected before origin tracking have no p95.
