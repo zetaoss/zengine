@@ -7,55 +7,95 @@
   h6 {
     margin: 2rem 0 1rem 0;
   }
+
+  /*
+   * <div class="mw-heading mw-heading2"><h2>…</h2><span class="mw-editsection">…</span></div>
+   * The wrapper takes the heading's font (sizes as in base-elements.css), so the edit link lines up with the text.
+   */
+  .mw-heading {
+    margin: 2rem 0 1rem 0;
+    font-weight: 600;
+
+    > :is(h1, h2, h3, h4, h5, h6) {
+      display: inline;
+      margin: 0;
+      font: inherit;
+    }
+  }
+
+  .mw-heading1 {
+    font-size: 2.25rem;
+  }
+
+  .mw-heading2 {
+    font-size: 1.875rem;
+  }
+
+  .mw-heading3 {
+    font-size: 1.5rem;
+  }
+
+  .mw-heading4 {
+    font-size: 1.25rem;
+  }
+
+  .mw-heading5 {
+    font-size: 1.125rem;
+  }
+
+  .mw-heading6 {
+    font-size: 1rem;
+  }
 }
 
 .mw-parser-output {
-  .mw-headline::before {
+  /* Headings set the one counter made here; a reset on a heading would make a nested one. */
+  counter-reset: h2 h3 h4 h5 h6;
+
+  .mw-heading > :is(h2, h3, h4, h5, h6)::before {
     color: color-mix(in srgb, var(--color-muted-foreground), transparent 30%);
   }
 
-  counter-reset: h2 h3 h4 h5 h6;
-
-  h2 {
+  .mw-heading2 {
     counter-increment: h2;
-    counter-reset: h3 h4 h5 h6;
+    counter-set: h3 h4 h5 h6;
 
-    > .mw-headline::before {
+    > h2::before {
       content: counter(h2) '. ';
     }
   }
 
-  h3 {
+  .mw-heading3 {
     counter-increment: h3;
-    counter-reset: h4 h5 h6;
+    counter-set: h4 h5 h6;
 
-    > .mw-headline::before {
+    > h3::before {
       content: counter(h2) '.' counter(h3) ' ';
     }
   }
 
-  h4 {
+  .mw-heading4 {
     counter-increment: h4;
-    counter-reset: h5 h6;
+    counter-set: h5 h6;
 
-    > .mw-headline::before {
+    > h4::before {
       content: counter(h2) '.' counter(h3) '.' counter(h4) ' ';
     }
   }
 
-  h5 {
+  .mw-heading5 {
     counter-increment: h5;
-    counter-reset: h6;
+    counter-set: h6;
 
-    > .mw-headline::before {
+    > h5::before {
       content: counter(h2) '.' counter(h3) '.' counter(h4) '.' counter(h5) ' ';
     }
   }
 
-  h6 {
+  .mw-heading6 {
     counter-increment: h6;
 
-    > .mw-headline::before {
+    > h6::before {
       content: counter(h2) '.' counter(h3) '.' counter(h4) '.' counter(h5) '.' counter(h6) ' ';
     }
   }
