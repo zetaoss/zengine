@@ -29,7 +29,7 @@ class StaticMarkup
         $label = trim(preg_replace('/<\/?[^>]+>/i', ' ', (string) ($s['line'] ?? '')));
         $html = '<a href="#'.self::e($anchor).'" class="flex w-full items-start gap-1 hover:no-underline text-foreground/80"'
             .' style="padding-left: calc('.($depth + 1).' * 0.75rem);">'
-            .'<span class="shrink-0 text-muted-foreground/70"><span>'.self::e((string) ($s['number'] ?? '')).'</span>'
+            .'<span class="toc-number shrink-0 text-muted-foreground/70"><span>'.self::e((string) ($s['number'] ?? '')).'</span>'
             .($depth === 0 ? ' <span>.</span>' : '').'</span> '
             .'<span class="flex-1 hover:underline">'.self::e(html_entity_decode($label, ENT_QUOTES | ENT_HTML5)).'</span></a>';
 

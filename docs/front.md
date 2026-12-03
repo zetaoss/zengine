@@ -9,6 +9,17 @@ zengine has two Svelte apps:
 
 `hack/check-shared.mjs` (run by `make checks` with the main Svelte checks) follows `#shared/`, `#lib/`, relative and CSS `@import` paths from each app and fails when a file in `shared` is used by only one app or by neither. Imports from test files do not count as use. Tests next to a shared file and the CI-written `version.json` are exempt.
 
+## Site settings
+
+The gear button (`CSiteRemocon.svelte`) opens `CSiteSettings.svelte`. `svelte/src/shared/utils/siteSettings.ts` stores the choices in `localStorage` and sets classes on `<html>`; the same HTML is served to everyone, so page caches are not affected.
+
+| Setting | Key | Values | Classes on `<html>` |
+| --- | --- | --- | --- |
+| Theme | `theme` | `light`, `dark`; no key follows the device | `dark`, `skin-theme-clientpref-night` |
+| Heading numbers | `headingNumbers` | `off`; no key shows them | `no-heading-numbers` |
+
+Inline head scripts in `svelte/src/app.html` and `SkinZetaSkin.php` set these classes before the first paint. Change them together with `siteSettings.ts`.
+
 ## Skin islands
 
 The skin page is rendered by MediaWiki (`templates/skin.mustache`); Svelte components are custom elements (`<c-search>`, `<page-meta>`, `<toc-apex>`, ...) that `app.js` fills in after it loads. Until then each element is empty, so anything that takes space must have that space reserved, or the content below jumps when `app.js` runs (layout shift, CLS).

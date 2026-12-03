@@ -31,7 +31,7 @@
   aria-current={isPrimary ? 'location' : isInView ? 'true' : undefined}
   on:click={onClick}
 >
-  <span class={`shrink-0 ${isPrimary ? 'text-foreground' : 'text-muted-foreground/70'}`}>
+  <span class={`toc-number shrink-0 ${isPrimary ? 'text-foreground' : 'text-muted-foreground/70'}`}>
     <span>{number}</span>
     {#if depth === 0}
       <span>.</span>

@@ -100,3 +100,14 @@
     }
   }
 }
+
+/* Site settings (siteSettings.ts): heading numbers off, here and in the table of contents. */
+.no-heading-numbers {
+  .mw-parser-output .mw-heading > :is(h2, h3, h4, h5, h6)::before {
+    content: none;
+  }
+
+  .toc-number {
+    display: none;
+  }
+}
