@@ -21,8 +21,6 @@ const bobBody = `{"status":"ok","time":"2026-08-15T12:00:00Z","result":{
 "pod_count":[{"labels":{},"value":2}],
 "pvc_storage_usage":[{"labels":{"namespace":"ns1","persistentvolumeclaim":"db"},"value":11811160064}],
 "pvc_storage_capacity":[{"labels":{"namespace":"ns1","persistentvolumeclaim":"db"},"value":106300440576}],
-"defender_fighting_ratio":[{"labels":{},"value":0.25}],
-"defender_max_level":[{"labels":{},"value":7}],
 "origin_requests":[{"labels":{},"value":22035}],
 "origin_5xx":[{"labels":{},"value":110}],
 "origin_p95_ms":[{"labels":{},"value":1107.7}],
@@ -58,8 +56,8 @@ func TestFetchMetrics(t *testing.T) {
 	if gotURL != "/metrics/?time=2026-08-15T12%3A00%3A00Z" {
 		t.Errorf("request URL = %s", gotURL)
 	}
-	if m.Total("pod_cpu_usage") != 0.5 || m.Total("pod_count") != 2 || m.Total("defender_max_level") != 7 {
-		t.Errorf("totals: pod_cpu=%v pods=%v level=%v", m.Total("pod_cpu_usage"), m.Total("pod_count"), m.Total("defender_max_level"))
+	if m.Total("pod_cpu_usage") != 0.5 || m.Total("pod_count") != 2 {
+		t.Errorf("totals: pod_cpu=%v pods=%v", m.Total("pod_cpu_usage"), m.Total("pod_count"))
 	}
 
 	nodes := m.Nodes()

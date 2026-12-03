@@ -66,8 +66,6 @@
     | 'pvc_storage_usage'
     | 'pvc_storage_capacity'
     | 'pod_count'
-    | 'defender_fighting_ratio'
-    | 'defender_max_level'
     | 'origin_requests'
     | 'origin_5xx'
     | 'origin_p95_ms'
@@ -91,8 +89,6 @@
     pvc_storage_usage: Array<unknown>
     pvc_storage_capacity: Array<unknown>
     pod_count: Array<unknown>
-    defender_fighting_ratio: Array<unknown>
-    defender_max_level: Array<unknown>
     origin_requests: Array<unknown>
     origin_5xx: Array<unknown>
     origin_p95_ms: Array<unknown>
@@ -161,8 +157,6 @@
     pvc_storage_usage: [],
     pvc_storage_capacity: [],
     pod_count: [],
-    defender_fighting_ratio: [],
-    defender_max_level: [],
     origin_requests: [],
     origin_5xx: [],
     origin_p95_ms: [],
@@ -218,7 +212,6 @@
   const mwRows = $derived.by<RowDef[]>(() => buildMwRows(mwData))
   const labelsK8s = $derived.by(() => (range === '48h' ? k8sData.timeslots : k8sData.timeslots.map((v) => normalizeDateKey(v))))
   const k8sRows = $derived.by<RowDef[]>(() => buildK8sRows(k8sData))
-  const defenderRows = $derived.by<RowDef[]>(() => buildDefenderRows(k8sData))
   const ingressRows = $derived.by<RowDef[]>(() => buildIngressRows(k8sData, range === '48h'))
   const varnishRows = $derived.by<RowDef[]>(() => buildVarnishRows(k8sData, range === '48h'))
   const visibleTimeslots = $derived.by(() => {
@@ -388,8 +381,6 @@
       pvc_storage_usage: Array.isArray(input.pvc_storage_usage) ? input.pvc_storage_usage : [],
       pvc_storage_capacity: Array.isArray(input.pvc_storage_capacity) ? input.pvc_storage_capacity : [],
       pod_count: Array.isArray(input.pod_count) ? input.pod_count : [],
-      defender_fighting_ratio: Array.isArray(input.defender_fighting_ratio) ? input.defender_fighting_ratio : [],
-      defender_max_level: Array.isArray(input.defender_max_level) ? input.defender_max_level : [],
       origin_requests: Array.isArray(input.origin_requests) ? input.origin_requests : [],
       origin_5xx: Array.isArray(input.origin_5xx) ? input.origin_5xx : [],
       origin_p95_ms: Array.isArray(input.origin_p95_ms) ? input.origin_p95_ms : [],
@@ -727,25 +718,6 @@
     ]
   }
 
-  function buildDefenderRows(resp: K8sResp): RowDef[] {
-    return [
-      {
-        key: 'defender-fighting-ratio',
-        label: 'Defender Fighting Time',
-        value: defenderFightingPercent(resp),
-        unit: 'percent',
-        series: [{ label: 'Fighting Ratio', values: defenderFightingPercentSeries(resp) }],
-      },
-      {
-        key: 'defender-max-level',
-        label: 'Defender Max Level',
-        value: lastK8sMetric(resp, 'defender_max_level'),
-        unit: 'count',
-        series: [{ label: 'Highest Defender Level', values: seriesOfK8s(resp, 'defender_max_level') }],
-      },
-    ]
-  }
-
   // 48h points are counts over the trailing hour of each 10-minute slot; 240d points are daily totals.
   // Daily p95 is the median of the hourly p95s (the hourly histograms are not kept).
   function buildIngressRows(resp: K8sResp, hourly: boolean): RowDef[] {
@@ -903,15 +875,6 @@
       if (value != null) return value
     }
     return null
-  }
-
-  function defenderFightingPercent(resp: K8sResp): number | null {
-    const ratio = lastK8sMetric(resp, 'defender_fighting_ratio')
-    return ratio == null ? null : ratio * 100
-  }
-
-  function defenderFightingPercentSeries(resp: K8sResp): Array<number | null> {
-    return seriesOfK8s(resp, 'defender_fighting_ratio').map((ratio) => (ratio == null ? null : ratio * 100))
   }
 
   function lastMetric(resp: MwStatisticsResp, key: MwMetricKey): number | null {
@@ -1141,7 +1104,6 @@
     {@render statSection('Ingress', ingressRows, labelsK8s)}
     {@render statSection('Varnish', varnishRows, labelsK8s)}
     {@render statSection('Kubernetes', k8sRows, labelsK8s)}
-    {@render statSection('Defender', defenderRows, labelsK8s)}
     {@render statSection('Google Analytics', gaRows, labelsGa)}
 
     <section class="mt-8">

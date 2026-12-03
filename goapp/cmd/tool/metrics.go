@@ -57,11 +57,7 @@ func runMetrics(cfg *config.Config, args []string) error {
 			return err
 		}
 		_, _ = fmt.Println()
-		if err := printPVCMetrics(m.PVCs()); err != nil {
-			return err
-		}
-		_, _ = fmt.Println()
-		return printDefenderMetrics(m.Total("defender_fighting_ratio"), m.Total("defender_max_level"))
+		return printPVCMetrics(m.PVCs())
 	}
 
 	if err := show(); err != nil {
@@ -174,20 +170,6 @@ func printPVCMetrics(pvcs []PVCMetric) error {
 	return tw.Flush()
 }
 
-func printDefenderMetrics(fightingRatio, maxLevel float64) error {
-	tw := tablewriter.New(os.Stdout, "METRIC", "VALUE")
-	if err := tw.Header(); err != nil {
-		return err
-	}
-	if err := tw.Row("Fighting Ratio (1h)", formatDefenderFightingRatio(fightingRatio)); err != nil {
-		return err
-	}
-	if err := tw.Row("Max Level (1h)", formatDefenderMaxLevel(maxLevel)); err != nil {
-		return err
-	}
-	return tw.Flush()
-}
-
 func formatCPU(cores float64) string {
 	return fmt.Sprintf("%.0fm", cores*1000)
 }
@@ -207,12 +189,4 @@ func formatPct(used, alloc float64) string {
 		return "0.00%"
 	}
 	return fmt.Sprintf("%.2f%%", (used/alloc)*100)
-}
-
-func formatDefenderFightingRatio(ratio float64) string {
-	return fmt.Sprintf("%.2f%%", ratio*100)
-}
-
-func formatDefenderMaxLevel(level float64) string {
-	return fmt.Sprintf("%.0f", level)
 }

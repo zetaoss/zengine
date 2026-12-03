@@ -28,8 +28,6 @@ type dailyGroup struct {
 	pvcStorages    []float64
 	pvcCapacities  []float64
 	podCounts      []int
-	fightingRatios []float64
-	maxLevels      []float64
 	originReqs     float64
 	origin5xx      float64
 	originP95s     []float64
@@ -86,8 +84,6 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			g.pvcCapacities = append(g.pvcCapacities, h.PVCStorageCapacity)
 		}
 		g.podCounts = append(g.podCounts, h.PodCount)
-		g.fightingRatios = append(g.fightingRatios, h.DefenderFightingRatio)
-		g.maxLevels = append(g.maxLevels, h.DefenderMaxLevel)
 	}
 
 	// Origin values cover the hour before their timeslot, so they belong to that hour's day.
@@ -129,8 +125,6 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			PVCStorageUsage:       medianFloat64(g.pvcStorages),
 			PVCStorageCapacity:    medianFloat64(g.pvcCapacities),
 			PodCount:              medianInt(g.podCounts),
-			DefenderFightingRatio: meanFloat64(g.fightingRatios),
-			DefenderMaxLevel:      maxFloat64(g.maxLevels),
 			OriginRequests:        g.originReqs,
 			Origin5xx:             g.origin5xx,
 			OriginP95Ms:           medianFloat64(g.originP95s),
@@ -183,32 +177,6 @@ func medianFloat64(vals []float64) float64 {
 		return sorted[n/2]
 	}
 	return (sorted[(n-1)/2] + sorted[n/2]) / 2.0
-}
-
-func meanFloat64(vals []float64) float64 {
-	if len(vals) == 0 {
-		return 0
-	}
-
-	var total float64
-	for _, val := range vals {
-		total += val
-	}
-	return total / float64(len(vals))
-}
-
-func maxFloat64(vals []float64) float64 {
-	if len(vals) == 0 {
-		return 0
-	}
-
-	max := vals[0]
-	for _, val := range vals[1:] {
-		if val > max {
-			max = val
-		}
-	}
-	return max
 }
 
 func medianInt(vals []int) int {
