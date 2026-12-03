@@ -70,7 +70,7 @@ func TestBuildK8sPayloadIncludesPVCStorage(t *testing.T) {
 	from := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
 	to := from.Add(time.Hour)
 	rows := []statmodels.K8sHourly{
-		{Timeslot: from.Format("2006-01-02 15:04:05"), PVCStorageUsage: 11 * 1024 * 1024 * 1024, PVCStorageCapacity: 100 * 1024 * 1024 * 1024, DefenderFightingRatio: 0.25, DefenderMaxLevel: 7, OriginRequests: 22035, Origin5xx: 110, OriginP95Ms: 1107.7, OriginRejected: 5581, OriginShed: 42, CacheHits: 3000, CacheMisses: 6000, BackendRequests: 6500, BackendErrors: 12, BackendP95Ms: 850.5, AnonRequests: 4000},
+		{Timeslot: from.Format("2006-01-02 15:04:05"), PVCStorageUsage: 11 * 1024 * 1024 * 1024, PVCStorageCapacity: 100 * 1024 * 1024 * 1024, OriginRequests: 22035, Origin5xx: 110, OriginP95Ms: 1107.7, OriginRejected: 5581, OriginShed: 42, CacheHits: 3000, CacheMisses: 6000, BackendRequests: 6500, BackendErrors: 12, BackendP95Ms: 850.5, AnonRequests: 4000},
 		{Timeslot: to.Format("2006-01-02 15:04:05"), PVCStorageUsage: 1, OriginRequests: 100, OriginRejected: 3},
 	}
 
@@ -91,14 +91,6 @@ func TestBuildK8sPayloadIncludesPVCStorage(t *testing.T) {
 	}
 	if capacity[1] != nil {
 		t.Fatalf("pvc_storage_capacity[1]=%v, expected nil", capacity[1])
-	}
-	fightingRatio, ok := payload["defender_fighting_ratio"].([]any)
-	if !ok || fightingRatio[0] != 0.25 {
-		t.Fatalf("defender_fighting_ratio=%v", payload["defender_fighting_ratio"])
-	}
-	maxLevel, ok := payload["defender_max_level"].([]any)
-	if !ok || maxLevel[0] != float64(7) {
-		t.Fatalf("defender_max_level=%v", payload["defender_max_level"])
 	}
 	for name, want := range map[string]float64{"origin_requests": 22035, "origin_5xx": 110, "origin_p95_ms": 1107.7} {
 		values, ok := payload[name].([]any)
@@ -139,7 +131,7 @@ func TestBuildK8sDailyPayloadIncludesPVCStorage(t *testing.T) {
 	from := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
 	to := from.AddDate(0, 0, 1)
 	rows := []statmodels.K8sDaily{
-		{Timeslot: from.Format("2006-01-02"), PVCStorageUsage: 12 * 1024 * 1024 * 1024, PVCStorageCapacity: 100 * 1024 * 1024 * 1024, DefenderFightingRatio: 0.5, DefenderMaxLevel: 9, OriginRequests: 500000, Origin5xx: 1200, OriginP95Ms: 950, OriginRejected: 90000, OriginShed: 700, CacheHits: 80000, CacheMisses: 160000, BackendRequests: 170000, BackendErrors: 300, BackendP95Ms: 900, AnonRequests: 100000},
+		{Timeslot: from.Format("2006-01-02"), PVCStorageUsage: 12 * 1024 * 1024 * 1024, PVCStorageCapacity: 100 * 1024 * 1024 * 1024, OriginRequests: 500000, Origin5xx: 1200, OriginP95Ms: 950, OriginRejected: 90000, OriginShed: 700, CacheHits: 80000, CacheMisses: 160000, BackendRequests: 170000, BackendErrors: 300, BackendP95Ms: 900, AnonRequests: 100000},
 		{Timeslot: to.Format("2006-01-02"), PVCStorageUsage: 1},
 	}
 
@@ -160,14 +152,6 @@ func TestBuildK8sDailyPayloadIncludesPVCStorage(t *testing.T) {
 	}
 	if capacity[1] != nil {
 		t.Fatalf("pvc_storage_capacity[1]=%v, expected nil", capacity[1])
-	}
-	fightingRatio, ok := payload["defender_fighting_ratio"].([]any)
-	if !ok || fightingRatio[0] != 0.5 {
-		t.Fatalf("defender_fighting_ratio=%v", payload["defender_fighting_ratio"])
-	}
-	maxLevel, ok := payload["defender_max_level"].([]any)
-	if !ok || maxLevel[0] != float64(9) {
-		t.Fatalf("defender_max_level=%v", payload["defender_max_level"])
 	}
 	for name, want := range map[string]float64{"origin_requests": 500000, "origin_5xx": 1200, "origin_p95_ms": 950, "origin_rejected": 90000, "origin_shed": 700, "cache_hits": 80000, "cache_misses": 160000, "backend_requests": 170000, "backend_errors": 300, "backend_p95_ms": 900, "anon_requests": 100000} {
 		values, ok := payload[name].([]any)
