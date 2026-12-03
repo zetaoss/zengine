@@ -7,8 +7,17 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/zeta.svg" />
     <script>
-      if ((localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : '')) === 'dark')
-        document.documentElement.classList.add('dark', 'skin-theme-clientpref-night')
+      ;(() => {
+        let theme, numbers
+        try {
+          theme = localStorage.theme
+          numbers = localStorage.headingNumbers
+        } catch {}
+        const c = document.documentElement.classList
+        if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))
+          c.add('dark', 'skin-theme-clientpref-night')
+        if (numbers === 'off') c.add('no-heading-numbers')
+      })()
     </script>
     %sveltekit.head%
     <script src="/track.js" defer></script>

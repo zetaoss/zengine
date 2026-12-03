@@ -21,7 +21,7 @@ class SkinZetaSkin extends SkinMustache
         self::$action = $out->getActionName();
         self::$pageId = (int) $skin->getTitle()->getArticleID();
         $a = self::assets();
-        $out->addHeadItem('assets', '<script>if((localStorage.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":""))==="dark")document.documentElement.classList.add("dark","skin-theme-clientpref-night")</script>'
+        $out->addHeadItem('assets', '<script>(()=>{let t,n;try{t=localStorage.theme;n=localStorage.headingNumbers}catch{}const c=document.documentElement.classList;if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))c.add("dark","skin-theme-clientpref-night");if(n==="off")c.add("no-heading-numbers")})()</script>'
             .'<script>window.ZCONF='.json_encode([
                 'avatarBaseUrl' => (string) AVATAR_BASE_URL,
                 'gaMeasurementId' => (string) GA_MEASUREMENT_ID,
