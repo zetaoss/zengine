@@ -23,6 +23,10 @@ func TestIsAppRoute(t *testing.T) {
 		"/tool/stat/48h":            true,
 		"/user/alice.smith":         true,
 		"/user/홍길동":                 true,
+		"/user/Alice%2FBob":         true,
+		"/%74ool":                   true,
+		"/user/Alice%2FBob/unknown": false,
+		"/tool%2Fstat":              false,
 		"/sitemap.xml":              false,
 		"/missing/path":             false,
 		"/user":                     false,
@@ -33,11 +37,11 @@ func TestIsAppRoute(t *testing.T) {
 		"/_app/immutable/gone.js":   false,
 		"/user/alice.smith/unknown": false,
 	}
-	for cleanPath, want := range tests {
-		t.Run(cleanPath, func(t *testing.T) {
+	for escapedPath, want := range tests {
+		t.Run(escapedPath, func(t *testing.T) {
 			t.Parallel()
-			if got := isAppRoute(cleanPath); got != want {
-				t.Fatalf("isAppRoute(%q) = %v, want %v", cleanPath, got, want)
+			if got := isAppRoute(escapedPath); got != want {
+				t.Fatalf("isAppRoute(%q) = %v, want %v", escapedPath, got, want)
 			}
 		})
 	}

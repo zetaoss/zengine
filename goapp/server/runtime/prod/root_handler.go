@@ -35,7 +35,7 @@ func newRootHandler(injector *common.Injector) (http.Handler, error) {
 		}
 
 		status := http.StatusOK
-		if !isAppRoute(cleanPath) {
+		if !isAppRoute(path.Clean("/" + r.URL.EscapedPath())) {
 			status = http.StatusNotFound
 		}
 		indexInjector.serveInjectedIndex(w, r, status)
