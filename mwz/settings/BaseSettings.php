@@ -100,6 +100,10 @@ $wgShowArchiveThumbnails = false;
 $wgAllowExternalImages   = true;
 $wgExternalLinkTarget    = '_blank';
 
+// ---- search engines and link previews ----
+$wgEnableCanonicalServerLink = true;
+$wgSkinMetaTags              = ['og:site_name', 'og:title'];
+
 // ---- skin ----
 $wgDefaultSkin = 'zetaskin';
 wfLoadSkin('ZetaSkin');
