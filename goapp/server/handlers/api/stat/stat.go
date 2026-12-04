@@ -353,6 +353,8 @@ func buildK8sPayload(from time.Time, to time.Time, step time.Duration, rows []st
 			setMeasured(series, idx, "crawler_conn_peak", r.CrawlerConnPeak)
 			setMeasured(series, idx, "crawler_requests", r.CrawlerRequests)
 			setMeasured(series, idx, "crawler_shed", r.CrawlerShed)
+			setMeasured(series, idx, "anon_conn_limit", r.AnonConnLimit)
+			setMeasured(series, idx, "crawler_conn_limit", r.CrawlerConnLimit)
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)
@@ -416,6 +418,8 @@ func buildK8sDailyPayload(from time.Time, to time.Time, rows []statmodels.K8sDai
 			setMeasured(series, idx, "crawler_conn_peak", r.CrawlerConnPeak)
 			setMeasured(series, idx, "crawler_requests", r.CrawlerRequests)
 			setMeasured(series, idx, "crawler_shed", r.CrawlerShed)
+			setMeasured(series, idx, "anon_conn_limit", r.AnonConnLimit)
+			setMeasured(series, idx, "crawler_conn_limit", r.CrawlerConnLimit)
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)

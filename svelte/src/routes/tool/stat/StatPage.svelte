@@ -95,6 +95,8 @@
     | 'crawler_conn_peak'
     | 'crawler_requests'
     | 'crawler_shed'
+    | 'anon_conn_limit'
+    | 'crawler_conn_limit'
 
   interface K8sResp {
     timeslots: string[]
@@ -124,6 +126,8 @@
     crawler_conn_peak: Array<unknown>
     crawler_requests: Array<unknown>
     crawler_shed: Array<unknown>
+    anon_conn_limit: Array<unknown>
+    crawler_conn_limit: Array<unknown>
   }
 
   interface GscIndexResp {
@@ -225,6 +229,8 @@
     crawler_conn_peak: [],
     crawler_requests: [],
     crawler_shed: [],
+    anon_conn_limit: [],
+    crawler_conn_limit: [],
   }
   const DEFAULT_LINE_COLOR = '#0891b2'
   const SUB_LINE_COLOR = 'var(--color-a-gray-300)'
@@ -509,6 +515,8 @@
       crawler_conn_peak: Array.isArray(input.crawler_conn_peak) ? input.crawler_conn_peak : [],
       crawler_requests: Array.isArray(input.crawler_requests) ? input.crawler_requests : [],
       crawler_shed: Array.isArray(input.crawler_shed) ? input.crawler_shed : [],
+      anon_conn_limit: Array.isArray(input.anon_conn_limit) ? input.anon_conn_limit : [],
+      crawler_conn_limit: Array.isArray(input.crawler_conn_limit) ? input.crawler_conn_limit : [],
     }
   }
 
@@ -910,16 +918,8 @@
         'Crawler Shed Ratio',
         percentOf(crawlerShed, sumOf(seriesOfK8s(resp, 'crawler_requests'), crawlerShed)),
       ),
-      {
-        key: 'varnish-conn-peak',
-        label: 'Backend Conn Peak (anon / crawler)',
-        value: lastOf(anonPeak),
-        unit: 'count',
-        series: [
-          { label: 'anon', values: anonPeak, layer: 'main' },
-          { label: 'crawler', values: crawlerPeak, color: SUB_LINE_COLOR, area: false, layer: 'sub' },
-        ],
-      },
+      connRow('varnish-anon-conn', 'Anon Backend Conn Peak / Limit', anonPeak, seriesOfK8s(resp, 'anon_conn_limit')),
+      connRow('varnish-crawler-conn', 'Crawler Backend Conn Peak / Limit', crawlerPeak, seriesOfK8s(resp, 'crawler_conn_limit')),
       ratioRow(
         'varnish-backend-error',
         'Backend Error Ratio',
@@ -927,6 +927,21 @@
       ),
       latencyRow('varnish-backend-p95', 'Backend p95 Latency', backendP95, hourly),
     ]
+  }
+
+  // The limit is each backend's .max_connections, read from the VCL by varnish-config-exporter.
+  function connRow(key: string, label: string, peak: Array<number | null>, limit: Array<number | null>): RowDef {
+    return {
+      key,
+      label,
+      value: lastOf(peak),
+      secondaryValue: lastOf(limit),
+      unit: 'count',
+      series: [
+        { label: 'Peak', area: true, layer: 'main', values: peak },
+        { label: 'Limit', color: SUB_LINE_COLOR, area: false, layer: 'sub', values: limit },
+      ],
+    }
   }
 
   function ratioRow(key: string, label: string, values: Array<number | null>): RowDef {

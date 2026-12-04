@@ -36,7 +36,8 @@ const bobBody = `{"status":"ok","time":"2026-08-15T12:00:00Z","result":{
 "varnish_generation":[{"labels":{},"value":134}],
 "anon_conn_peak":[{"labels":{},"value":5}],
 "crawler_requests":[{"labels":{},"value":1647}],
-"crawler_shed":[{"labels":{},"value":7}]}}`
+"crawler_shed":[{"labels":{},"value":7}],
+"anon_conn_limit":[{"labels":{},"value":5}]}}`
 
 func fakeBob(t *testing.T, status int, body string, gotURL *string) string {
 	t.Helper()
@@ -88,6 +89,9 @@ func TestFetchMetrics(t *testing.T) {
 	}
 	if row.AnonConnPeak == nil || *row.AnonConnPeak != 5 || row.CrawlerRequests == nil || *row.CrawlerRequests != 1647 || row.CrawlerShed == nil || *row.CrawlerShed != 7 {
 		t.Errorf("conn/crawler: anon peak=%v requests=%v shed=%v", row.AnonConnPeak, row.CrawlerRequests, row.CrawlerShed)
+	}
+	if row.AnonConnLimit == nil || *row.AnonConnLimit != 5 || row.CrawlerConnLimit != nil {
+		t.Errorf("limits: anon=%v crawler=%v", row.AnonConnLimit, row.CrawlerConnLimit)
 	}
 	if row.CrawlerConnPeak != nil {
 		t.Errorf("crawler peak not returned by bob should be nil, got %v", *row.CrawlerConnPeak)
