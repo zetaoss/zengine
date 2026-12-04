@@ -43,7 +43,18 @@
     position: Array<unknown>
   }
 
-  type MwMetricKey = 'pages' | 'articles' | 'edits' | 'images' | 'users' | 'activeusers' | 'admins' | 'jobs'
+  type MwMetricKey =
+    | 'pages'
+    | 'articles'
+    | 'edits'
+    | 'images'
+    | 'users'
+    | 'activeusers'
+    | 'admins'
+    | 'jobs'
+    | 'main_pages'
+    | 'main_lt300'
+    | 'main_lt600'
   interface MwStatisticsResp {
     timeslots: string[]
     pages: Array<unknown>
@@ -54,6 +65,9 @@
     activeusers: Array<unknown>
     admins: Array<unknown>
     jobs: Array<unknown>
+    main_pages: Array<unknown>
+    main_lt300: Array<unknown>
+    main_lt600: Array<unknown>
   }
 
   type K8sMetricKey =
@@ -179,6 +193,9 @@
     activeusers: [],
     admins: [],
     jobs: [],
+    main_pages: [],
+    main_lt300: [],
+    main_lt600: [],
   }
   const EMPTY_K8S: K8sResp = {
     timeslots: [],
@@ -435,6 +452,9 @@
       activeusers: Array.isArray(input.activeusers) ? input.activeusers : [],
       admins: Array.isArray(input.admins) ? input.admins : [],
       jobs: Array.isArray(input.jobs) ? input.jobs : [],
+      main_pages: Array.isArray(input.main_pages) ? input.main_pages : [],
+      main_lt300: Array.isArray(input.main_lt300) ? input.main_lt300 : [],
+      main_lt600: Array.isArray(input.main_lt600) ? input.main_lt600 : [],
     }
   }
 
@@ -641,6 +661,9 @@
   }
 
   function buildMwRows(resp: MwStatisticsResp): RowDef[] {
+    const mainPages = seriesOfMw(resp, 'main_pages')
+    const lt300 = percentOf(seriesOfMw(resp, 'main_lt300'), mainPages)
+    const lt600 = percentOf(seriesOfMw(resp, 'main_lt600'), mainPages)
     return [
       {
         key: 'mw-pages',
@@ -694,6 +717,16 @@
         value: lastMetric(resp, 'jobs'),
         unit: 'count',
         series: [{ label: 'Jobs', values: seriesOfMw(resp, 'jobs') }],
+      },
+      {
+        key: 'mw-short-articles',
+        label: 'Short Articles (<600B / <300B)',
+        value: lastOf(lt600),
+        unit: 'percent',
+        series: [
+          { label: '<600B', values: lt600, layer: 'main' },
+          { label: '<300B', values: lt300, color: SUB_LINE_COLOR, area: false, layer: 'sub' },
+        ],
       },
     ]
   }

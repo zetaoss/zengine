@@ -39,6 +39,8 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		Activeusers: ToInt(stats["activeusers"]),
 		Admins:      ToInt(stats["admins"]),
 	}
+	lengths := CountMainLengths(db)
+	row.MainPages, row.MainLt300, row.MainLt600 = lengths.Pages, lengths.Lt300, lengths.Lt600
 
 	if err := db.Table("stat_mw_daily").Clauses(clause.OnConflict{
 		UpdateAll: true,

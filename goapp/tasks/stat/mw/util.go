@@ -1,9 +1,12 @@
 package mw
 
 import (
+	"log/slog"
+
 	"context"
 	"encoding/json"
 	"fmt"
+	"gorm.io/gorm"
 	"io"
 	"net/http"
 	"net/url"
@@ -68,6 +71,29 @@ func FetchMWStats(ctx context.Context, taskCtx taskctx.Context) (app.H, error) {
 	}
 
 	return payload.Query.Statistics, nil
+}
+
+// MainLengths counts non-redirect main namespace pages, and those shorter than 300 and 600 bytes.
+type MainLengths struct {
+	Pages *int64
+	Lt300 *int64
+	Lt600 *int64
+}
+
+// CountMainLengths reads MediaWiki's page table. On error it logs and returns nil counts, so
+// the other statistics are still stored.
+func CountMainLengths(db *gorm.DB) MainLengths {
+	var r struct {
+		Pages int64
+		Lt300 int64
+		Lt600 int64
+	}
+	err := db.Raw("SELECT COUNT(*) AS pages, COALESCE(SUM(page_len < 300), 0) AS lt300, COALESCE(SUM(page_len < 600), 0) AS lt600 FROM zetawiki.page WHERE page_namespace = 0 AND page_is_redirect = 0").Scan(&r).Error
+	if err != nil {
+		slog.Warn("count main namespace page lengths", "err", err)
+		return MainLengths{}
+	}
+	return MainLengths{Pages: &r.Pages, Lt300: &r.Lt300, Lt600: &r.Lt600}
 }
 
 func ToInt(v any) int {

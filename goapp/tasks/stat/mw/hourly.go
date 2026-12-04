@@ -59,6 +59,11 @@ func (j *HourlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input
 		Activeusers: ToInt(stats["activeusers"]),
 		Admins:      ToInt(stats["admins"]),
 	}
+	// The page lengths are counted now, so only the current slot gets them, not a requested past one.
+	if input.Timeslot == "" {
+		lengths := CountMainLengths(db)
+		row.MainPages, row.MainLt300, row.MainLt600 = lengths.Pages, lengths.Lt300, lengths.Lt600
+	}
 
 	if err := db.Table("stat_mw_hourly").Clauses(clause.OnConflict{
 		UpdateAll: true,

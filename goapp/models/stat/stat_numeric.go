@@ -19,4 +19,7 @@ type StatNumeric struct {
 	ActiveUsersMW   *float64  `gorm:"column:activeusers"`
 	Admins          *float64  `gorm:"column:admins"`
 	Jobs            *float64  `gorm:"column:jobs"`
+	MainPages       *float64  `gorm:"column:main_pages"`
+	MainLt300       *float64  `gorm:"column:main_lt300"`
+	MainLt600       *float64  `gorm:"column:main_lt600"`
 }
