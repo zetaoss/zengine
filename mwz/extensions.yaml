@@ -42,6 +42,3 @@
 - name: SimpleMermaid
   repo: https://github.com/jmnote/SimpleMermaid.git
   tag: v0.1.5
-- name: TemplateStyles
-  repo: https://github.com/wikimedia/mediawiki-extensions-TemplateStyles.git
-  tag: REL1_47

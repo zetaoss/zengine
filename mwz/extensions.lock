@@ -48,7 +48,3 @@
   repo: https://github.com/jmnote/SimpleMermaid.git
   tag: v0.1.5
   commit: d85bd3ced8e930ae03f1a6528179f4d50701e6e4
-- name: TemplateStyles
-  repo: https://github.com/wikimedia/mediawiki-extensions-TemplateStyles.git
-  tag: REL1_47
-  commit: 1a010f8c812d446572994a850e4f3843d26b4ef9
