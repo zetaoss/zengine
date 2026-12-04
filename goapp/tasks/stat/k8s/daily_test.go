@@ -45,3 +45,19 @@ func TestIntervalDate(t *testing.T) {
 		}
 	}
 }
+
+func TestMeasuredCombine(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	if got := maxMeasured(maxMeasured(nil, nil), nil); got != nil {
+		t.Fatalf("max of nothing = %v, want nil", *got)
+	}
+	if got := maxMeasured(maxMeasured(maxMeasured(nil, f(3)), nil), f(5)); got == nil || *got != 5 {
+		t.Fatalf("max = %v, want 5", got)
+	}
+	if got := maxMeasured(f(0), nil); got == nil || *got != 0 {
+		t.Fatalf("a measured 0 must stay 0, got %v", got)
+	}
+	if got := addMeasured(addMeasured(addMeasured(nil, f(2)), nil), f(3)); got == nil || *got != 5 {
+		t.Fatalf("sum = %v, want 5", got)
+	}
+}

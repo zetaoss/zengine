@@ -336,6 +336,11 @@ func buildK8sPayload(from time.Time, to time.Time, step time.Duration, rows []st
 			if r.VarnishGeneration > 0 {
 				series["varnish_generation"][idx] = r.VarnishGeneration
 			}
+			// Collected later than the other Varnish values; nil means not collected.
+			setMeasured(series, idx, "anon_conn_peak", r.AnonConnPeak)
+			setMeasured(series, idx, "crawler_conn_peak", r.CrawlerConnPeak)
+			setMeasured(series, idx, "crawler_requests", r.CrawlerRequests)
+			setMeasured(series, idx, "crawler_shed", r.CrawlerShed)
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)
@@ -394,6 +399,11 @@ func buildK8sDailyPayload(from time.Time, to time.Time, rows []statmodels.K8sDai
 			if r.VarnishGeneration > 0 {
 				series["varnish_generation"][idx] = r.VarnishGeneration
 			}
+			// Collected later than the other Varnish values; nil means not collected.
+			setMeasured(series, idx, "anon_conn_peak", r.AnonConnPeak)
+			setMeasured(series, idx, "crawler_conn_peak", r.CrawlerConnPeak)
+			setMeasured(series, idx, "crawler_requests", r.CrawlerRequests)
+			setMeasured(series, idx, "crawler_shed", r.CrawlerShed)
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)
@@ -540,6 +550,12 @@ func buildNumericDailyPayload(from time.Time, to time.Time, rows []statmodels.St
 		}
 	}
 	return mergePayload(timeslots, series, names)
+}
+
+func setMeasured(series map[string][]any, idx int, name string, v *float64) {
+	if v != nil {
+		series[name][idx] = *v
+	}
 }
 
 func emptySeriesByNames(names []string, size int) map[string][]any {
