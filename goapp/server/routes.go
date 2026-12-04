@@ -110,6 +110,13 @@ func RegisterRoutes(mux *http.ServeMux, serverCtx *serverctx.Context, components
 	r.POST("/auth/deletion/{provider}", social.Deletion, authThrottle)
 	r.GET("/auth/deletion/{provider}/status/{code}", social.DeletionStatus, authThrottle)
 
+	mux.HandleFunc("GET /healthz", healthz)
 	mux.Handle("/", components.RootHandler)
 	return r, nil
+}
+
+func healthz(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte("ok"))
 }
