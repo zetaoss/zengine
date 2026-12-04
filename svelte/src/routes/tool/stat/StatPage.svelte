@@ -1048,11 +1048,16 @@
     return found >= 0 ? found : null
   }
 
-  // A change is drawn on a chart's last slot at or before it, the same rule as the hover.
+  // A change is drawn on a chart's last slot at or before it, the same rule as the hover. A change
+  // after the chart's last slot ends (its data stops earlier, as GA can) is not drawn there.
   function markersIn(chartLabels: string[]): Array<{ index: number; label: string }> {
-    if (!showChanges) return []
+    if (!showChanges || chartLabels.length === 0) return []
+    const last = chartLabels.length - 1
+    const step = last > 0 ? Date.parse(chartLabels[last]) - Date.parse(chartLabels[last - 1]) : 0
+    const end = Date.parse(chartLabels[last]) + step
     const namesByIndex: Record<number, string[]> = {}
     for (const change of changes) {
+      if (Date.parse(change.label) >= end) continue
       let found = -1
       for (let i = 0; i < chartLabels.length && chartLabels[i] <= change.label; i += 1) found = i
       if (found < 0) continue
