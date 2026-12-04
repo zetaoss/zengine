@@ -161,7 +161,7 @@ func GSCDaily(c *serverctx.Context) {
 func MWHourly(c *serverctx.Context) {
 	to := hourlyEndUTC(time.Now().UTC(), 10)
 	from := to.Add(-47 * time.Hour)
-	rows, err := selectNumericRows(c.DB, "stat_mw_hourly", []string{"pages", "articles", "edits", "images", "users", "activeusers", "admins", "jobs"}, from, to, false)
+	rows, err := selectNumericRows(c.DB, "stat_mw_hourly", []string{"pages", "articles", "edits", "images", "users", "activeusers", "admins", "jobs", "main_pages", "main_lt300", "main_lt600"}, from, to, false)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
@@ -184,6 +184,12 @@ func MWHourly(c *serverctx.Context) {
 			return row.Admins
 		case "jobs":
 			return row.Jobs
+		case "main_pages":
+			return row.MainPages
+		case "main_lt300":
+			return row.MainLt300
+		case "main_lt600":
+			return row.MainLt600
 		default:
 			return nil
 		}
@@ -198,7 +204,7 @@ func MWDaily(c *serverctx.Context) {
 	}
 	to := dailyEndUTC(time.Now().UTC())
 	from := to.AddDate(0, 0, -(days - 1))
-	rows, err := selectNumericRows(c.DB, "stat_mw_daily", []string{"pages", "articles", "edits", "images", "users", "activeusers", "admins", "jobs"}, from, to, true)
+	rows, err := selectNumericRows(c.DB, "stat_mw_daily", []string{"pages", "articles", "edits", "images", "users", "activeusers", "admins", "jobs", "main_pages", "main_lt300", "main_lt600"}, from, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
@@ -221,6 +227,12 @@ func MWDaily(c *serverctx.Context) {
 			return row.Admins
 		case "jobs":
 			return row.Jobs
+		case "main_pages":
+			return row.MainPages
+		case "main_lt300":
+			return row.MainLt300
+		case "main_lt600":
+			return row.MainLt600
 		default:
 			return nil
 		}
