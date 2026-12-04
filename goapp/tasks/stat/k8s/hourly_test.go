@@ -31,7 +31,9 @@ const bobBody = `{"status":"ok","time":"2026-08-15T12:00:00Z","result":{
 "backend_requests":[{"labels":{},"value":6500}],
 "backend_errors":[{"labels":{},"value":12}],
 "backend_p95_ms":[{"labels":{},"value":850.5}],
-"anon_requests":[{"labels":{},"value":4000}]}}`
+"anon_requests":[{"labels":{},"value":4000}],
+"zengine_generation":[{"labels":{},"value":316}],
+"varnish_generation":[{"labels":{},"value":134}]}}`
 
 func fakeBob(t *testing.T, status int, body string, gotURL *string) string {
 	t.Helper()
@@ -77,6 +79,9 @@ func TestFetchMetrics(t *testing.T) {
 	}
 	if row.BackendRequests != 6500 || row.BackendErrors != 12 || row.BackendP95Ms != 850.5 || row.AnonRequests != 4000 {
 		t.Errorf("backend: requests=%v errors=%v p95=%v anon=%v", row.BackendRequests, row.BackendErrors, row.BackendP95Ms, row.AnonRequests)
+	}
+	if row.ZengineGeneration != 316 || row.VarnishGeneration != 134 {
+		t.Errorf("generation: zengine=%v varnish=%v", row.ZengineGeneration, row.VarnishGeneration)
 	}
 	pvcs := m.PVCs()
 	if len(pvcs) != 1 || pvcs[0].Name != "db" || pvcs[0].Namespace != "ns1" || math.Abs(pvcs[0].UsagePercent-11.11111111111111) > 1e-12 {

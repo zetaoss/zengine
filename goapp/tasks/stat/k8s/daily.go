@@ -39,6 +39,8 @@ type dailyGroup struct {
 	backendErrors  float64
 	backendP95s    []float64
 	anonReqs       float64
+	zengineGen     float64
+	varnishGen     float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -102,6 +104,8 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.backendReqs += h.BackendRequests
 		g.backendErrors += h.BackendErrors
 		g.anonReqs += h.AnonRequests
+		g.zengineGen = max(g.zengineGen, h.ZengineGeneration)
+		g.varnishGen = max(g.varnishGen, h.VarnishGeneration)
 		// 0 means the hour has no backend latency (not measured yet, or no fetches).
 		if h.BackendP95Ms > 0 {
 			g.backendP95s = append(g.backendP95s, h.BackendP95Ms)
@@ -136,6 +140,8 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			BackendErrors:         g.backendErrors,
 			BackendP95Ms:          medianFloat64(g.backendP95s),
 			AnonRequests:          g.anonReqs,
+			ZengineGeneration:     g.zengineGen,
+			VarnishGeneration:     g.varnishGen,
 		}
 		rows = append(rows, d)
 	}

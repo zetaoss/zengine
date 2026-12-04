@@ -160,6 +160,7 @@ var hourlyMetrics = []string{
 	"origin_requests", "origin_5xx", "origin_p95_ms",
 	"origin_rejected", "origin_shed", "cache_hits", "cache_misses",
 	"backend_requests", "backend_errors", "backend_p95_ms", "anon_requests",
+	"zengine_generation", "varnish_generation",
 }
 
 type HourlyTask struct{}
@@ -246,6 +247,8 @@ func rowFromMetrics(ts string, m Metrics) statmodels.K8sHourly {
 		BackendErrors:         m.Total("backend_errors"),
 		BackendP95Ms:          m.Total("backend_p95_ms"),
 		AnonRequests:          m.Total("anon_requests"),
+		ZengineGeneration:     m.Total("zengine_generation"),
+		VarnishGeneration:     m.Total("varnish_generation"),
 	}
 }
 
