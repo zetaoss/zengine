@@ -329,6 +329,13 @@ func buildK8sPayload(from time.Time, to time.Time, step time.Duration, rows []st
 					series["backend_p95_ms"][idx] = r.BackendP95Ms
 				}
 			}
+			// Deployment generations were collected later; 0 means not measured. The page marks a change where it rises.
+			if r.ZengineGeneration > 0 {
+				series["zengine_generation"][idx] = r.ZengineGeneration
+			}
+			if r.VarnishGeneration > 0 {
+				series["varnish_generation"][idx] = r.VarnishGeneration
+			}
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)
@@ -379,6 +386,13 @@ func buildK8sDailyPayload(from time.Time, to time.Time, rows []statmodels.K8sDai
 				if r.BackendP95Ms > 0 {
 					series["backend_p95_ms"][idx] = r.BackendP95Ms
 				}
+			}
+			// Deployment generations were collected later; 0 means not measured. The page marks a change where it rises.
+			if r.ZengineGeneration > 0 {
+				series["zengine_generation"][idx] = r.ZengineGeneration
+			}
+			if r.VarnishGeneration > 0 {
+				series["varnish_generation"][idx] = r.VarnishGeneration
 			}
 		}
 	}

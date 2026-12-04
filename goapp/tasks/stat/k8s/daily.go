@@ -39,6 +39,8 @@ type dailyGroup struct {
 	backendErrors  float64
 	backendP95s    []float64
 	anonReqs       float64
+	zengineGen     float64
+	varnishGen     float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -84,6 +86,8 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			g.pvcCapacities = append(g.pvcCapacities, h.PVCStorageCapacity)
 		}
 		g.podCounts = append(g.podCounts, h.PodCount)
+		g.zengineGen = max(g.zengineGen, h.ZengineGeneration)
+		g.varnishGen = max(g.varnishGen, h.VarnishGeneration)
 	}
 
 	// Origin values cover the hour before their timeslot, so they belong to that hour's day.
@@ -136,6 +140,8 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			BackendErrors:         g.backendErrors,
 			BackendP95Ms:          medianFloat64(g.backendP95s),
 			AnonRequests:          g.anonReqs,
+			ZengineGeneration:     g.zengineGen,
+			VarnishGeneration:     g.varnishGen,
 		}
 		rows = append(rows, d)
 	}

@@ -100,6 +100,8 @@
     backend_errors: Array<unknown>
     backend_p95_ms: Array<unknown>
     anon_requests: Array<unknown>
+    zengine_generation: Array<unknown>
+    varnish_generation: Array<unknown>
   }
 
   interface RowDef {
@@ -168,6 +170,8 @@
     backend_errors: [],
     backend_p95_ms: [],
     anon_requests: [],
+    zengine_generation: [],
+    varnish_generation: [],
   }
   const DEFAULT_LINE_COLOR = '#0891b2'
   const SUB_LINE_COLOR = 'var(--color-a-gray-300)'
@@ -186,6 +190,7 @@
 
   let valueMode = $state<'compact' | 'exact'>('compact')
   let diffModeByKey = $state<Record<string, boolean>>({})
+  let showChanges = $state(true)
   // The hovered slot, shared by the charts as its label: k8s has 10-minute slots on the 48h tab, the others hourly.
   let syncedHoverLabel = $state<string | null>(null)
   let gscHoverIndex = $state<number | null>(null)
@@ -212,6 +217,7 @@
   const mwRows = $derived.by<RowDef[]>(() => buildMwRows(mwData))
   const labelsK8s = $derived.by(() => (range === '48h' ? k8sData.timeslots : k8sData.timeslots.map((v) => normalizeDateKey(v))))
   const k8sRows = $derived.by<RowDef[]>(() => buildK8sRows(k8sData))
+  const changes = $derived.by(() => buildChanges(k8sData, labelsK8s, range === '48h'))
   const ingressRows = $derived.by<RowDef[]>(() => buildIngressRows(k8sData, range === '48h'))
   const varnishRows = $derived.by<RowDef[]>(() => buildVarnishRows(k8sData, range === '48h'))
   const visibleTimeslots = $derived.by(() => {
@@ -392,7 +398,31 @@
       backend_errors: Array.isArray(input.backend_errors) ? input.backend_errors : [],
       backend_p95_ms: Array.isArray(input.backend_p95_ms) ? input.backend_p95_ms : [],
       anon_requests: Array.isArray(input.anon_requests) ? input.anon_requests : [],
+      zengine_generation: Array.isArray(input.zengine_generation) ? input.zengine_generation : [],
+      varnish_generation: Array.isArray(input.varnish_generation) ? input.varnish_generation : [],
     }
+  }
+
+  // Change times from the Deployment generations: a change is a slot whose generation is above the
+  // last measured one. 48h marks zengine and varnish, 240d only varnish (zengine changes too often).
+  function buildChanges(resp: K8sResp, labels: string[], withZengine: boolean): Array<{ label: string; names: string[] }> {
+    const namesByLabel: Record<string, string[]> = {}
+    const sources: Array<[string, Array<unknown>]> = withZengine
+      ? [
+          ['zengine', resp.zengine_generation],
+          ['varnish', resp.varnish_generation],
+        ]
+      : [['varnish', resp.varnish_generation]]
+    for (const [name, values] of sources) {
+      let prev: number | null = null
+      for (let i = 0; i < values.length && i < labels.length; i += 1) {
+        const value = toNumber(values[i])
+        if (value == null) continue
+        if (prev != null && value > prev) namesByLabel[labels[i]] = [...(namesByLabel[labels[i]] ?? []), name]
+        prev = value
+      }
+    }
+    return Object.entries(namesByLabel).map(([label, names]) => ({ label, names }))
   }
 
   function buildRows(resp: AnalyticsResp): RowDef[] {
@@ -1018,6 +1048,25 @@
     return found >= 0 ? found : null
   }
 
+  // A change is drawn on a chart's last slot at or before it, the same rule as the hover. A change
+  // after the chart's last slot ends (its data stops earlier, as GA can) is not drawn there.
+  function markersIn(chartLabels: string[]): Array<{ index: number; label: string }> {
+    if (!showChanges || chartLabels.length === 0) return []
+    const last = chartLabels.length - 1
+    const step = last > 0 ? Date.parse(chartLabels[last]) - Date.parse(chartLabels[last - 1]) : 0
+    const end = Date.parse(chartLabels[last]) + step
+    const namesByIndex: Record<number, string[]> = {}
+    for (const change of changes) {
+      if (Date.parse(change.label) >= end) continue
+      let found = -1
+      for (let i = 0; i < chartLabels.length && chartLabels[i] <= change.label; i += 1) found = i
+      if (found < 0) continue
+      const names = namesByIndex[found] ?? []
+      namesByIndex[found] = [...names, ...change.names.filter((name) => !names.includes(name))]
+    }
+    return Object.entries(namesByIndex).map(([index, names]) => ({ index: Number(index), label: names.join(', ') }))
+  }
+
   function setHover(chartLabels: string[], index: number | null) {
     syncedHoverLabel = index == null ? null : (chartLabels[index] ?? null)
   }
@@ -1092,6 +1141,7 @@
                   setHover(sectionLabels, index)
                 }}
                 series={row.series}
+                markers={markersIn(sectionLabels)}
               />
             </div>
           {/each}
@@ -1125,6 +1175,7 @@
               {valueMode}
               selectedLabelMode={range === '48h' ? 'hour' : 'date'}
               hoveredIndex={gscSharesTimeAxis ? hoverIndexIn(labelsGsc) : gscHoverIndex}
+              markers={gscSharesTimeAxis ? markersIn(labelsGsc) : []}
               onHoverIndex={(index) => {
                 if (gscSharesTimeAxis) setHover(labelsGsc, index)
                 else gscHoverIndex = index
@@ -1156,6 +1207,7 @@
               fillArea={!(supportsDiff(row) && diffModeByKey[row.key] === true)}
               selectedLabelMode={range === '48h' ? 'hour' : 'date'}
               hoveredIndex={hoverIndexIn(labelsMw)}
+              markers={markersIn(labelsMw)}
               onHoverIndex={(index) => {
                 setHover(labelsMw, index)
               }}
@@ -1197,6 +1249,18 @@
                 if (supportsDiff(row)) next[row.key] = checked
               }
               diffModeByKey = next
+            }}
+          />
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span>변경</span>
+          <ZToggle
+            label="변경"
+            checked={showChanges}
+            showIcon={false}
+            onchange={(event) => {
+              showChanges = event.checked
             }}
           />
         </div>

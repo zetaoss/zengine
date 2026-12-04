@@ -193,3 +193,21 @@ func TestBuildK8sPayloadTenMinutes(t *testing.T) {
 		t.Fatalf("pod_count tail=%v", pods[len(pods)-2:])
 	}
 }
+
+func TestBuildK8sPayloadLeavesUnmeasuredGenerationEmpty(t *testing.T) {
+	t.Parallel()
+
+	from := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
+	rows := []statmodels.K8sHourly{
+		{Timeslot: from.Format("2006-01-02 15:04:05")},
+		{Timeslot: from.Add(time.Hour).Format("2006-01-02 15:04:05"), ZengineGeneration: 316, VarnishGeneration: 134},
+	}
+
+	payload := buildK8sPayload(from, from.Add(time.Hour), time.Hour, rows)
+	if values, ok := payload["zengine_generation"].([]any); !ok || values[0] != nil || values[1] != float64(316) {
+		t.Fatalf("zengine_generation=%v", payload["zengine_generation"])
+	}
+	if values, ok := payload["varnish_generation"].([]any); !ok || values[0] != nil || values[1] != float64(134) {
+		t.Fatalf("varnish_generation=%v", payload["varnish_generation"])
+	}
+}

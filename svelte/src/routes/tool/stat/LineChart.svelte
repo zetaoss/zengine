@@ -16,6 +16,12 @@
     values: Array<number | null>
   }
 
+  // A change drawn as a dashed vertical line at a slot; its name shows while that slot is hovered.
+  interface Marker {
+    index: number
+    label: string
+  }
+
   interface Props {
     title: string
     labels: string[]
@@ -31,6 +37,7 @@
     hoveredIndex?: number | null
     onHoverIndex?: (index: number | null) => void
     selectedLabelMode?: 'date' | 'hour'
+    markers?: Marker[]
   }
 
   const {
@@ -48,6 +55,7 @@
     hoveredIndex = null,
     onHoverIndex,
     selectedLabelMode = 'date',
+    markers = [],
   }: Props = $props()
 
   let hostEl = $state<HTMLDivElement | null>(null)
@@ -68,7 +76,8 @@
   const renderedSeries = $derived.by(() => [...series].sort((a, b) => Number(a.layer === 'main') - Number(b.layer === 'main')))
 
   const structureSignature = $derived.by(
-    () => `${unit}::${renderedSeries.map((s) => `${s.label}:${s.color ?? color}:${s.area ?? fillArea}:${s.layer ?? ''}`).join('|')}::${barColor}::${barValues ? barValues.length : 0}`,
+    () =>
+      `${unit}::${renderedSeries.map((s) => `${s.label}:${s.color ?? color}:${s.area ?? fillArea}:${s.layer ?? ''}`).join('|')}::${barColor}::${barValues ? barValues.length : 0}`,
   )
 
   const hasAnyData = $derived.by(() => series.some((line) => line.values.some((v) => typeof v === 'number' && Number.isFinite(v))))
@@ -89,6 +98,8 @@
     const label = labels[selectedIdx]
     return selectedLabelMode === 'hour' ? formatHourLabel(label) : formatDateLabel(label)
   })
+
+  const selectedMarker = $derived.by(() => (selectedIdx == null ? null : (markers.find((m) => m.index === selectedIdx)?.label ?? null)))
 
   const tooltipRows = $derived.by(() => {
     if (selectedIdx == null) return [] as Array<{ line: LineSeries; value: number | null }>
@@ -261,6 +272,30 @@
       ctx.fillRect(xCenter - barWidth / 2, yTop, barWidth, Math.max(barHeight, 1))
     }
 
+    ctx.restore()
+  }
+
+  function drawMarkers(u: uPlot) {
+    if (markers.length === 0) return
+
+    const ctx = u.ctx
+    const { left, top, width: plotWidth, height: plotHeight } = u.bbox
+
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(left, top, plotWidth, plotHeight)
+    ctx.clip()
+    ctx.strokeStyle = resolveCanvasColor('var(--color-a-gray-300)')
+    ctx.lineWidth = Math.max(1, Math.round(devicePixelRatio))
+    ctx.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio])
+    ctx.beginPath()
+    for (const marker of markers) {
+      const x = Math.round(u.valToPos(marker.index, 'x', true)) + 0.5
+      if (!Number.isFinite(x)) continue
+      ctx.moveTo(x, top)
+      ctx.lineTo(x, top + plotHeight)
+    }
+    ctx.stroke()
     ctx.restore()
   }
 
@@ -458,6 +493,12 @@
             drawBars(u)
           },
         ],
+        draw: [
+          (u) => {
+            if (destroyed) return
+            drawMarkers(u)
+          },
+        ],
         setCursor: [
           (u) => {
             if (destroyed) return
@@ -512,6 +553,11 @@
   })
 
   $effect(() => {
+    void markers
+    chart?.redraw(false)
+  })
+
+  $effect(() => {
     if (!chart) return
     if (hoveredIndex == null) {
       applyingExternalSync = true
@@ -561,6 +607,9 @@
             ({formatRatioPercent(tooltipRows[0]?.value ?? null, tooltipRows[1]?.value ?? null)})
           {/if}
         </span>
+      {/if}
+      {#if selectedMarker}
+        <div class="text-[0.8rem] font-medium text-a-gray-500">변경: {selectedMarker}</div>
       {/if}
     </div>
   {/if}
