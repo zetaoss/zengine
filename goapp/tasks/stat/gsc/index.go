@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"time"
@@ -25,9 +26,10 @@ const (
 	inspectGap    = time.Second
 )
 
-// InspectTask inspects up to inspectPerRun random articles until the Pacific day has the
-// configured number of results (GSC_INSPECT_PER_DAY; 200 is a tenth of the URL Inspection API's
-// 2,000 a day). A 429 from Search Console ends the run without an error.
+// InspectTask inspects up to inspectPerRun random articles per run, spread over the Pacific day:
+// by any moment the day has its elapsed share of the configured results (GSC_INSPECT_PER_DAY;
+// 200 is a tenth of the URL Inspection API's 2,000 a day), so every hour has a similar sample.
+// A 429 from Search Console ends the run without an error.
 type InspectTask struct {
 	now   func() time.Time
 	sleep func(context.Context, time.Duration) error
@@ -86,12 +88,13 @@ func (s dbInspections) Add(row *statmodels.GSCInspection) error {
 }
 
 func (j *InspectTask) run(ctx context.Context, store inspections, bobEndpoint string, perDay int, sample func(context.Context, int) ([]samplePage, error)) (app.H, error) {
-	day := j.now().In(pacific).Format(time.DateOnly)
+	now := j.now().In(pacific)
+	day := now.Format(time.DateOnly)
 	done, err := store.CountDay(day)
 	if err != nil {
 		return nil, err
 	}
-	need := min(inspectPerRun, perDay-int(done))
+	need := min(inspectPerRun, dueBy(now, perDay)-int(done))
 	if need <= 0 {
 		return app.H{"day": day, "inspected": 0, "total": done}, nil
 	}
@@ -136,6 +139,15 @@ func (j *InspectTask) run(ctx context.Context, store inspections, bobEndpoint st
 		inspected++
 	}
 	return app.H{"day": day, "inspected": inspected, "total": int(done) + inspected}, nil
+}
+
+// dueBy is how many of perDay inspections the Pacific day should have by now: its elapsed share,
+// rounded up so the day ends complete. Days are 23 or 25 hours at DST changes.
+func dueBy(now time.Time, perDay int) int {
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	end := start.AddDate(0, 0, 1)
+	due := int(math.Ceil(float64(perDay) * float64(now.Sub(start)) / float64(end.Sub(start))))
+	return min(max(due, 1), perDay)
 }
 
 // randomArticles asks MediaWiki for n random non-redirect main namespace pages and their
