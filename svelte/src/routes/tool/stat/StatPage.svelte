@@ -112,6 +112,30 @@
     crawler_shed: Array<unknown>
   }
 
+  interface GscIndexResp {
+    timeslots: string[]
+    inspected: Array<unknown>
+    indexed_ratio: Array<unknown>
+    crawled_not_indexed_ratio: Array<unknown>
+    discovered_not_indexed_ratio: Array<unknown>
+    sitemap_submitted: Array<unknown>
+    sitemap_errors: Array<unknown>
+    sitemap_last_downloaded: string | null
+  }
+
+  type GscIndexKey = Exclude<keyof GscIndexResp, 'timeslots' | 'sitemap_last_downloaded'>
+
+  const EMPTY_GSC_INDEX: GscIndexResp = {
+    timeslots: [],
+    inspected: [],
+    indexed_ratio: [],
+    crawled_not_indexed_ratio: [],
+    discovered_not_indexed_ratio: [],
+    sitemap_submitted: [],
+    sitemap_errors: [],
+    sitemap_last_downloaded: null,
+  }
+
   interface RowDef {
     key: string
     label: string
@@ -206,6 +230,8 @@
   // The hovered slot, shared by the charts as its label: k8s has 10-minute slots on the 48h tab, the others hourly.
   let syncedHoverLabel = $state<string | null>(null)
   let gscHoverIndex = $state<number | null>(null)
+  let gscIndexHoverIndex = $state<number | null>(null)
+  let gscIndexData = $state<GscIndexResp>(EMPTY_GSC_INDEX)
   let data = $state<AnalyticsResp>(EMPTY)
   let gaData = $state<GaResp>(EMPTY_GA)
   let gscData = $state<GscResp>(EMPTY_GSC)
@@ -225,6 +251,8 @@
   const labelsGsc = $derived.by(() => (range === '48h' ? gscData.timeslots : gscData.timeslots.map((v) => normalizeDateKey(v))))
   const gscRows = $derived.by<RowDef[]>(() => buildGscRows(gscData))
   const gscSharesTimeAxis = $derived.by(() => sameLabels(labelsGsc, labels))
+  const labelsGscIndex = $derived.by(() => gscIndexData.timeslots)
+  const gscIndexRows = $derived.by<RowDef[]>(() => buildGscIndexRows(gscIndexData))
   const labelsMw = $derived.by(() => (range === '48h' ? mwData.timeslots : mwData.timeslots.map((v) => normalizeDateKey(v))))
   const mwRows = $derived.by<RowDef[]>(() => buildMwRows(mwData))
   const labelsK8s = $derived.by(() => (range === '48h' ? k8sData.timeslots : k8sData.timeslots.map((v) => normalizeDateKey(v))))
@@ -242,6 +270,7 @@
 
   async function fetchData(selectedRange: '48h' | '240d') {
     const version = ++fetchVersion
+    void fetchGscIndex(selectedRange, version)
     loading = true
     failed = null
 
@@ -330,6 +359,50 @@
     mwData = normalizeMwResp(mwResp)
     k8sData = normalizeK8sResp(k8sResp)
     loading = false
+  }
+
+  // The index sample is daily: the 48h tab shows its last 14 days. It loads on its own so a
+  // failure leaves the section empty instead of failing the page.
+  async function fetchGscIndex(selectedRange: '48h' | '240d', version: number) {
+    const [resp, err] = await httpy.get<GscIndexResp>(`/api/stat/gsc/index/${selectedRange === '48h' ? 14 : 240}`)
+    if (version !== fetchVersion) return
+    gscIndexData = err ? EMPTY_GSC_INDEX : normalizeGscIndexResp(resp)
+  }
+
+  function normalizeGscIndexResp(input: GscIndexResp | null): GscIndexResp {
+    if (!input) return EMPTY_GSC_INDEX
+    const arr = (v: unknown) => (Array.isArray(v) ? v : [])
+    return {
+      timeslots: arr(input.timeslots).map((v) => String(v)),
+      inspected: arr(input.inspected),
+      indexed_ratio: arr(input.indexed_ratio),
+      crawled_not_indexed_ratio: arr(input.crawled_not_indexed_ratio),
+      discovered_not_indexed_ratio: arr(input.discovered_not_indexed_ratio),
+      sitemap_submitted: arr(input.sitemap_submitted),
+      sitemap_errors: arr(input.sitemap_errors),
+      sitemap_last_downloaded: typeof input.sitemap_last_downloaded === 'string' ? input.sitemap_last_downloaded : null,
+    }
+  }
+
+  function buildGscIndexRows(resp: GscIndexResp): RowDef[] {
+    const of = (key: GscIndexKey) => resp[key].map((v) => toNumber(v))
+    const row = (key: GscIndexKey, label: string, unit: ChartUnit): RowDef => {
+      const values = of(key)
+      return { key: `gsc-index-${key}`, label, value: lastOf(values), unit, series: [{ label, values }] }
+    }
+    const read = resp.sitemap_last_downloaded ? new Date(resp.sitemap_last_downloaded) : null
+    const readLabel =
+      read && !Number.isNaN(read.getTime())
+        ? ` (read ${read.toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })})`
+        : ''
+    return [
+      row('indexed_ratio', 'Indexed Ratio (sample)', 'percent'),
+      row('inspected', 'Inspected Pages', 'count'),
+      row('crawled_not_indexed_ratio', 'Crawled, Not Indexed', 'percent'),
+      row('discovered_not_indexed_ratio', 'Discovered, Not Indexed', 'percent'),
+      row('sitemap_submitted', `Sitemap URLs${readLabel}`, 'count'),
+      row('sitemap_errors', 'Sitemap Errors', 'count'),
+    ]
   }
 
   function setRange(nextRange: string) {
@@ -1119,6 +1192,7 @@
       observedRouteRange = range
       syncedHoverLabel = null
       gscHoverIndex = null
+      gscIndexHoverIndex = null
       void fetchData(nextRange)
     }
   })
@@ -1213,6 +1287,35 @@
               onHoverIndex={(index) => {
                 if (gscSharesTimeAxis) setHover(labelsGsc, index)
                 else gscHoverIndex = index
+              }}
+              series={row.series}
+            />
+          </div>
+        {/each}
+      </div>
+    </section>
+
+    <section class="mt-8">
+      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Search Index (daily, Pacific)</h3>
+      <div class="grid gap-x-8 md:grid-cols-2">
+        {#each gscIndexRows as row (row.key)}
+          <div class="border-t border-a-gray-200 pb-1 pt-2">
+            <aside class="flex items-baseline justify-between gap-2">
+              <div class="truncate text-a-gray-500">{row.label}</div>
+              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
+            </aside>
+
+            <LineChart
+              height={64}
+              title={row.label}
+              labels={labelsGscIndex}
+              unit={row.unit}
+              color={DEFAULT_LINE_COLOR}
+              {valueMode}
+              selectedLabelMode="date"
+              hoveredIndex={gscIndexHoverIndex}
+              onHoverIndex={(index) => {
+                gscIndexHoverIndex = index
               }}
               series={row.series}
             />

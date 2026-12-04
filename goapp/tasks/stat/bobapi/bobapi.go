@@ -10,6 +10,17 @@ import (
 	"time"
 )
 
+// StatusError is an error answer from bob; Status is its HTTP status.
+type StatusError struct {
+	Path    string
+	Status  int
+	Message string
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("bob %s: status %d: %s", e.Path, e.Status, e.Message)
+}
+
 var httpClient = &http.Client{Timeout: 60 * time.Second}
 
 // Get requests bobEndpoint+path with the query params and decodes the "result" of an
@@ -41,7 +52,7 @@ func Get(ctx context.Context, bobEndpoint, path string, params url.Values, out a
 		return fmt.Errorf("bob %s: status %d: %w", path, resp.StatusCode, err)
 	}
 	if resp.StatusCode != http.StatusOK || body.Status != "ok" {
-		return fmt.Errorf("bob %s: status %d: %s", path, resp.StatusCode, body.Error)
+		return &StatusError{Path: path, Status: resp.StatusCode, Message: body.Error}
 	}
 	return json.Unmarshal(body.Result, out)
 }

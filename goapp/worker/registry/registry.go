@@ -53,6 +53,8 @@ func New() *Registry {
 	register(r, "stat-ga-hourly", 5*time.Minute, ga.NewHourlyTask(), cron("5 * * * *"))
 	register(r, "stat-gsc-daily", 5*time.Minute, gsc.NewDailyTask(), cron("5 * * * *"))
 	register(r, "stat-gsc-hourly", 5*time.Minute, gsc.NewHourlyTask(), cron("5 * * * *"))
+	register(r, "stat-gsc-inspect", 2*time.Minute, gsc.NewInspectTask(), cron("*/5 * * * *"), maxRetry(0))
+	register(r, "stat-gsc-sitemap", 2*time.Minute, gsc.NewSitemapTask(), cron("20 * * * *"))
 	register(r, "stat-k8s-daily", 5*time.Minute, k8s.NewDailyTask(), cron("5 * * * *"))
 	register(r, "stat-k8s-hourly", 5*time.Minute, k8s.NewHourlyTask(), cron("5 * * * *"))
 	register(r, "stat-k8s-10m", 5*time.Minute, k8s.NewTenMinTask(), cron("1-59/10 * * * *"))
