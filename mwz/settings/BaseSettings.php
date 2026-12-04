@@ -103,6 +103,8 @@ $wgExternalLinkTarget    = '_blank';
 // ---- search engines and link previews ----
 $wgEnableCanonicalServerLink = true;
 $wgSkinMetaTags              = ['og:site_name', 'og:title'];
+$wgSitemapApiConfig          = ['enabled' => true, 'skipRedirects' => true];
+$wgSitemapNamespaces         = [NS_MAIN];
 
 // ---- skin ----
 $wgDefaultSkin = 'zetaskin';
