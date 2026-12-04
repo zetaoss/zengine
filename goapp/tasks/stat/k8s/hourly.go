@@ -171,6 +171,7 @@ var hourlyMetrics = []string{
 	"backend_requests", "backend_errors", "backend_p95_ms", "anon_requests",
 	"zengine_generation", "varnish_generation",
 	"anon_conn_peak", "crawler_conn_peak", "crawler_requests", "crawler_shed",
+	"anon_conn_limit", "crawler_conn_limit",
 }
 
 type HourlyTask struct{}
@@ -263,6 +264,8 @@ func rowFromMetrics(ts string, m Metrics) statmodels.K8sHourly {
 		CrawlerConnPeak:       m.Measured("crawler_conn_peak"),
 		CrawlerRequests:       m.Measured("crawler_requests"),
 		CrawlerShed:           m.Measured("crawler_shed"),
+		AnonConnLimit:         m.Measured("anon_conn_limit"),
+		CrawlerConnLimit:      m.Measured("crawler_conn_limit"),
 	}
 }
 

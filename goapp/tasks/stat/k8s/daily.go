@@ -45,6 +45,8 @@ type dailyGroup struct {
 	crawlerPeak    *float64
 	crawlerReqs    *float64
 	crawlerShed    *float64
+	anonLimit      *float64
+	crawlerLimit   *float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -91,6 +93,9 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		}
 		g.podCounts = append(g.podCounts, h.PodCount)
 		g.zengineGen = max(g.zengineGen, h.ZengineGeneration)
+		// Limits are config snapshots; the day keeps its highest, like the peaks they are drawn with.
+		g.anonLimit = maxMeasured(g.anonLimit, h.AnonConnLimit)
+		g.crawlerLimit = maxMeasured(g.crawlerLimit, h.CrawlerConnLimit)
 		g.varnishGen = max(g.varnishGen, h.VarnishGeneration)
 	}
 
@@ -154,6 +159,8 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			CrawlerConnPeak:       g.crawlerPeak,
 			CrawlerRequests:       g.crawlerReqs,
 			CrawlerShed:           g.crawlerShed,
+			AnonConnLimit:         g.anonLimit,
+			CrawlerConnLimit:      g.crawlerLimit,
 		}
 		rows = append(rows, d)
 	}
