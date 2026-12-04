@@ -86,6 +86,8 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			g.pvcCapacities = append(g.pvcCapacities, h.PVCStorageCapacity)
 		}
 		g.podCounts = append(g.podCounts, h.PodCount)
+		g.zengineGen = max(g.zengineGen, h.ZengineGeneration)
+		g.varnishGen = max(g.varnishGen, h.VarnishGeneration)
 	}
 
 	// Origin values cover the hour before their timeslot, so they belong to that hour's day.
@@ -104,8 +106,6 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.backendReqs += h.BackendRequests
 		g.backendErrors += h.BackendErrors
 		g.anonReqs += h.AnonRequests
-		g.zengineGen = max(g.zengineGen, h.ZengineGeneration)
-		g.varnishGen = max(g.varnishGen, h.VarnishGeneration)
 		// 0 means the hour has no backend latency (not measured yet, or no fetches).
 		if h.BackendP95Ms > 0 {
 			g.backendP95s = append(g.backendP95s, h.BackendP95Ms)
