@@ -49,9 +49,9 @@ func TestInspectRun(t *testing.T) {
 
 	// 2026-12-05 08:30 UTC is 00:30 on Dec 5 in Los Angeles.
 	task, slept := newInspectTask(time.Date(2026, 12, 5, 8, 30, 0, 0, time.UTC))
-	store := &memInspections{before: InspectDailyTarget - 3}
+	store := &memInspections{before: 200 - 3}
 	asked := 0
-	out, err := task.run(context.Background(), store, srv.URL, func(_ context.Context, n int) ([]samplePage, error) {
+	out, err := task.run(context.Background(), store, srv.URL, 200, func(_ context.Context, n int) ([]samplePage, error) {
 		asked = n
 		return pagesN(n), nil
 	})
@@ -65,13 +65,13 @@ func TestInspectRun(t *testing.T) {
 	if r.Day != "2026-12-05" || r.InspectedAt != "2026-12-05 08:30:00" || r.CoverageState != "Crawled - currently not indexed" || r.LastCrawlTime == nil || *r.LastCrawlTime != "2026-12-01 03:04:05" {
 		t.Errorf("row=%+v", r)
 	}
-	if out["total"] != InspectDailyTarget {
+	if out["total"] != 200 {
 		t.Errorf("out=%v", out)
 	}
 
 	// The day's target is reached: nothing is sampled or inspected.
 	asked = -1
-	if _, err := task.run(context.Background(), store, srv.URL, func(context.Context, int) ([]samplePage, error) { asked = 0; return nil, nil }); err != nil || asked != -1 {
+	if _, err := task.run(context.Background(), store, srv.URL, 200, func(context.Context, int) ([]samplePage, error) { asked = 0; return nil, nil }); err != nil || asked != -1 {
 		t.Errorf("full day: err=%v asked=%d", err, asked)
 	}
 }
@@ -91,7 +91,7 @@ func TestInspectRunStopsOnQuota(t *testing.T) {
 
 	task, _ := newInspectTask(time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC))
 	store := &memInspections{}
-	out, err := task.run(context.Background(), store, srv.URL, func(_ context.Context, n int) ([]samplePage, error) { return pagesN(n), nil })
+	out, err := task.run(context.Background(), store, srv.URL, 200, func(_ context.Context, n int) ([]samplePage, error) { return pagesN(n), nil })
 	if err != nil || calls != 2 || len(store.rows) != 1 || out["quota"] != "exceeded" {
 		t.Fatalf("err=%v calls=%d rows=%d out=%v", err, calls, len(store.rows), out)
 	}
@@ -100,7 +100,7 @@ func TestInspectRunStopsOnQuota(t *testing.T) {
 		w.WriteHeader(http.StatusBadGateway)
 		_, _ = io.WriteString(w, `{"status":"error","error":"gsc url inspection api: 500"}`)
 	})
-	if _, err := task.run(context.Background(), store, srv.URL, func(_ context.Context, n int) ([]samplePage, error) { return pagesN(n), nil }); err == nil || !strings.Contains(err.Error(), "500") {
+	if _, err := task.run(context.Background(), store, srv.URL, 200, func(_ context.Context, n int) ([]samplePage, error) { return pagesN(n), nil }); err == nil || !strings.Contains(err.Error(), "500") {
 		t.Errorf("other errors fail the run: %v", err)
 	}
 }

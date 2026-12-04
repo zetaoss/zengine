@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -55,6 +56,9 @@ type APIConfig struct {
 	// BobEndpoint is the base URL of bob, the in-cluster app server. Callers append the
 	// feature path: /cloudflare, /ga, /gsc (analytics), /metrics (k8s stats), /runbox, /search.
 	BobEndpoint string
+	// GSCInspectPerDay is how many random articles stat-gsc-inspect checks per Pacific day
+	// (GSC_INSPECT_PER_DAY); 0, the default, turns it off.
+	GSCInspectPerDay int
 }
 
 type OAuthConfig struct {
@@ -102,6 +106,7 @@ func Load() (*Config, error) {
 	cfg.Analytics.GAMeasurementID = lookup("GA_MEASUREMENT_ID")
 
 	cfg.API.BobEndpoint = strings.TrimRight(lookup("BOB_ENDPOINT"), "/")
+	cfg.API.GSCInspectPerDay = lookupInt("GSC_INSPECT_PER_DAY", 0)
 
 	cfg.OAuth.FacebookClientID = lookup("FACEBOOK_CLIENT_ID")
 	cfg.OAuth.FacebookClientSecret = lookup("FACEBOOK_CLIENT_SECRET")
@@ -123,6 +128,14 @@ func lookupString(key string, def string) string {
 		return def
 	}
 	return raw
+}
+
+func lookupInt(key string, def int) int {
+	n, err := strconv.Atoi(lookup(key))
+	if err != nil || n < 0 {
+		return def
+	}
+	return n
 }
 
 func lookupBool(key string, def bool) bool {

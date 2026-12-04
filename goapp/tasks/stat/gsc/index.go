@@ -20,16 +20,14 @@ import (
 )
 
 const (
-	// InspectDailyTarget is how many sampled pages a Pacific day inspects: a tenth of the URL
-	// Inspection API's 2,000 a day, so people can still inspect by hand.
-	InspectDailyTarget = 200
 	// inspectPerRun keeps each run short; the worker runs one task at a time.
 	inspectPerRun = 10
 	inspectGap    = time.Second
 )
 
-// InspectTask inspects up to inspectPerRun random articles until the Pacific day has
-// InspectDailyTarget results. A 429 from Search Console ends the run without an error.
+// InspectTask inspects up to inspectPerRun random articles until the Pacific day has the
+// configured number of results (GSC_INSPECT_PER_DAY; 200 is a tenth of the URL Inspection API's
+// 2,000 a day). A 429 from Search Console ends the run without an error.
 type InspectTask struct {
 	now   func() time.Time
 	sleep func(context.Context, time.Duration) error
@@ -61,7 +59,10 @@ func (j *InspectTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ an
 		return nil, err
 	}
 	cfg := taskCtx.Config()
-	return j.run(ctx, dbInspections{db}, cfg.API.BobEndpoint, func(ctx context.Context, n int) ([]samplePage, error) {
+	if cfg.API.GSCInspectPerDay <= 0 {
+		return app.H{"disabled": true}, nil
+	}
+	return j.run(ctx, dbInspections{db}, cfg.API.BobEndpoint, cfg.API.GSCInspectPerDay, func(ctx context.Context, n int) ([]samplePage, error) {
 		return randomArticles(ctx, cfg.App.APIServer, n)
 	})
 }
@@ -84,13 +85,13 @@ func (s dbInspections) Add(row *statmodels.GSCInspection) error {
 	return s.db.Table("stat_gsc_inspections").Create(row).Error
 }
 
-func (j *InspectTask) run(ctx context.Context, store inspections, bobEndpoint string, sample func(context.Context, int) ([]samplePage, error)) (app.H, error) {
+func (j *InspectTask) run(ctx context.Context, store inspections, bobEndpoint string, perDay int, sample func(context.Context, int) ([]samplePage, error)) (app.H, error) {
 	day := j.now().In(pacific).Format(time.DateOnly)
 	done, err := store.CountDay(day)
 	if err != nil {
 		return nil, err
 	}
-	need := min(inspectPerRun, InspectDailyTarget-int(done))
+	need := min(inspectPerRun, perDay-int(done))
 	if need <= 0 {
 		return app.H{"day": day, "inspected": 0, "total": done}, nil
 	}
