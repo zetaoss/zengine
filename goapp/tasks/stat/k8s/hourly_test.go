@@ -33,7 +33,10 @@ const bobBody = `{"status":"ok","time":"2026-08-15T12:00:00Z","result":{
 "backend_p95_ms":[{"labels":{},"value":850.5}],
 "anon_requests":[{"labels":{},"value":4000}],
 "zengine_generation":[{"labels":{},"value":316}],
-"varnish_generation":[{"labels":{},"value":134}]}}`
+"varnish_generation":[{"labels":{},"value":134}],
+"anon_conn_peak":[{"labels":{},"value":5}],
+"crawler_requests":[{"labels":{},"value":1647}],
+"crawler_shed":[{"labels":{},"value":7}]}}`
 
 func fakeBob(t *testing.T, status int, body string, gotURL *string) string {
 	t.Helper()
@@ -82,6 +85,12 @@ func TestFetchMetrics(t *testing.T) {
 	}
 	if row.ZengineGeneration != 316 || row.VarnishGeneration != 134 {
 		t.Errorf("generation: zengine=%v varnish=%v", row.ZengineGeneration, row.VarnishGeneration)
+	}
+	if row.AnonConnPeak == nil || *row.AnonConnPeak != 5 || row.CrawlerRequests == nil || *row.CrawlerRequests != 1647 || row.CrawlerShed == nil || *row.CrawlerShed != 7 {
+		t.Errorf("conn/crawler: anon peak=%v requests=%v shed=%v", row.AnonConnPeak, row.CrawlerRequests, row.CrawlerShed)
+	}
+	if row.CrawlerConnPeak != nil {
+		t.Errorf("crawler peak not returned by bob should be nil, got %v", *row.CrawlerConnPeak)
 	}
 	pvcs := m.PVCs()
 	if len(pvcs) != 1 || pvcs[0].Name != "db" || pvcs[0].Namespace != "ns1" || math.Abs(pvcs[0].UsagePercent-11.11111111111111) > 1e-12 {

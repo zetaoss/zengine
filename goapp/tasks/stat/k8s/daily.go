@@ -41,6 +41,10 @@ type dailyGroup struct {
 	anonReqs       float64
 	zengineGen     float64
 	varnishGen     float64
+	anonConnPeak   *float64
+	crawlerPeak    *float64
+	crawlerReqs    *float64
+	crawlerShed    *float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -106,6 +110,10 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.backendReqs += h.BackendRequests
 		g.backendErrors += h.BackendErrors
 		g.anonReqs += h.AnonRequests
+		g.anonConnPeak = maxMeasured(g.anonConnPeak, h.AnonConnPeak)
+		g.crawlerPeak = maxMeasured(g.crawlerPeak, h.CrawlerConnPeak)
+		g.crawlerReqs = addMeasured(g.crawlerReqs, h.CrawlerRequests)
+		g.crawlerShed = addMeasured(g.crawlerShed, h.CrawlerShed)
 		// 0 means the hour has no backend latency (not measured yet, or no fetches).
 		if h.BackendP95Ms > 0 {
 			g.backendP95s = append(g.backendP95s, h.BackendP95Ms)
@@ -142,6 +150,10 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			AnonRequests:          g.anonReqs,
 			ZengineGeneration:     g.zengineGen,
 			VarnishGeneration:     g.varnishGen,
+			AnonConnPeak:          g.anonConnPeak,
+			CrawlerConnPeak:       g.crawlerPeak,
+			CrawlerRequests:       g.crawlerReqs,
+			CrawlerShed:           g.crawlerShed,
 		}
 		rows = append(rows, d)
 	}
@@ -162,6 +174,29 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 }
 
 // intervalDate is the date of the hour that ends at timeslot.
+// maxMeasured and addMeasured combine hourly values, keeping nil (not collected) when no hour has one.
+func maxMeasured(acc, v *float64) *float64 {
+	if v == nil {
+		return acc
+	}
+	if acc == nil || *v > *acc {
+		x := *v
+		return &x
+	}
+	return acc
+}
+
+func addMeasured(acc, v *float64) *float64 {
+	if v == nil {
+		return acc
+	}
+	x := *v
+	if acc != nil {
+		x += *acc
+	}
+	return &x
+}
+
 func intervalDate(timeslot string) string {
 	t, err := parseHourlyTimeslot(timeslot)
 	if err != nil {

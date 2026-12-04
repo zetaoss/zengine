@@ -74,6 +74,15 @@ func (m Metrics) Total(name string) float64 {
 	return total
 }
 
+// Measured is the metric's total, or nil when bob returned no series for it (not collected yet).
+func (m Metrics) Measured(name string) *float64 {
+	if len(m[name]) == 0 {
+		return nil
+	}
+	total := m.Total(name)
+	return &total
+}
+
 // byLabels groups a metric's values by the given label values.
 func (m Metrics) byLabels(name string, labels ...string) map[[2]string]float64 {
 	out := map[[2]string]float64{}
@@ -161,6 +170,7 @@ var hourlyMetrics = []string{
 	"origin_rejected", "origin_shed", "cache_hits", "cache_misses",
 	"backend_requests", "backend_errors", "backend_p95_ms", "anon_requests",
 	"zengine_generation", "varnish_generation",
+	"anon_conn_peak", "crawler_conn_peak", "crawler_requests", "crawler_shed",
 }
 
 type HourlyTask struct{}
@@ -249,6 +259,10 @@ func rowFromMetrics(ts string, m Metrics) statmodels.K8sHourly {
 		AnonRequests:          m.Total("anon_requests"),
 		ZengineGeneration:     m.Total("zengine_generation"),
 		VarnishGeneration:     m.Total("varnish_generation"),
+		AnonConnPeak:          m.Measured("anon_conn_peak"),
+		CrawlerConnPeak:       m.Measured("crawler_conn_peak"),
+		CrawlerRequests:       m.Measured("crawler_requests"),
+		CrawlerShed:           m.Measured("crawler_shed"),
 	}
 }
 

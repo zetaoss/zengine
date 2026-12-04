@@ -211,3 +211,19 @@ func TestBuildK8sPayloadLeavesUnmeasuredGenerationEmpty(t *testing.T) {
 		t.Fatalf("varnish_generation=%v", payload["varnish_generation"])
 	}
 }
+
+func TestBuildK8sPayloadLeavesUncollectedConnEmpty(t *testing.T) {
+	t.Parallel()
+
+	zero := 0.0
+	from := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
+	rows := []statmodels.K8sHourly{
+		{Timeslot: from.Format("2006-01-02 15:04:05")},
+		{Timeslot: from.Add(time.Hour).Format("2006-01-02 15:04:05"), AnonConnPeak: &zero},
+	}
+
+	payload := buildK8sPayload(from, from.Add(time.Hour), time.Hour, rows)
+	if values, ok := payload["anon_conn_peak"].([]any); !ok || values[0] != nil || values[1] != float64(0) {
+		t.Fatalf("anon_conn_peak=%v", payload["anon_conn_peak"])
+	}
+}

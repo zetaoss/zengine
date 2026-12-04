@@ -77,6 +77,10 @@
     | 'backend_errors'
     | 'backend_p95_ms'
     | 'anon_requests'
+    | 'anon_conn_peak'
+    | 'crawler_conn_peak'
+    | 'crawler_requests'
+    | 'crawler_shed'
 
   interface K8sResp {
     timeslots: string[]
@@ -102,6 +106,10 @@
     anon_requests: Array<unknown>
     zengine_generation: Array<unknown>
     varnish_generation: Array<unknown>
+    anon_conn_peak: Array<unknown>
+    crawler_conn_peak: Array<unknown>
+    crawler_requests: Array<unknown>
+    crawler_shed: Array<unknown>
   }
 
   interface RowDef {
@@ -172,6 +180,10 @@
     anon_requests: [],
     zengine_generation: [],
     varnish_generation: [],
+    anon_conn_peak: [],
+    crawler_conn_peak: [],
+    crawler_requests: [],
+    crawler_shed: [],
   }
   const DEFAULT_LINE_COLOR = '#0891b2'
   const SUB_LINE_COLOR = 'var(--color-a-gray-300)'
@@ -400,6 +412,10 @@
       anon_requests: Array.isArray(input.anon_requests) ? input.anon_requests : [],
       zengine_generation: Array.isArray(input.zengine_generation) ? input.zengine_generation : [],
       varnish_generation: Array.isArray(input.varnish_generation) ? input.varnish_generation : [],
+      anon_conn_peak: Array.isArray(input.anon_conn_peak) ? input.anon_conn_peak : [],
+      crawler_conn_peak: Array.isArray(input.crawler_conn_peak) ? input.crawler_conn_peak : [],
+      crawler_requests: Array.isArray(input.crawler_requests) ? input.crawler_requests : [],
+      crawler_shed: Array.isArray(input.crawler_shed) ? input.crawler_shed : [],
     }
   }
 
@@ -776,10 +792,28 @@
     const misses = seriesOfK8s(resp, 'cache_misses')
     const shed = seriesOfK8s(resp, 'origin_shed')
     const anon = seriesOfK8s(resp, 'anon_requests')
+    const crawlerShed = seriesOfK8s(resp, 'crawler_shed')
+    const anonPeak = seriesOfK8s(resp, 'anon_conn_peak')
+    const crawlerPeak = seriesOfK8s(resp, 'crawler_conn_peak')
     const backendP95 = seriesOfK8s(resp, 'backend_p95_ms').map((v) => (v == null ? null : Math.round(v)))
     return [
       ratioRow('varnish-cache-hit', 'Cache Hit Ratio', percentOf(hits, sumOf(hits, misses))),
       ratioRow('varnish-shed', 'Load Shed Ratio', percentOf(shed, sumOf(anon, shed))),
+      ratioRow(
+        'varnish-crawler-shed',
+        'Crawler Shed Ratio',
+        percentOf(crawlerShed, sumOf(seriesOfK8s(resp, 'crawler_requests'), crawlerShed)),
+      ),
+      {
+        key: 'varnish-conn-peak',
+        label: 'Backend Conn Peak (anon / crawler)',
+        value: lastOf(anonPeak),
+        unit: 'count',
+        series: [
+          { label: 'anon', values: anonPeak, layer: 'main' },
+          { label: 'crawler', values: crawlerPeak, color: SUB_LINE_COLOR, area: false, layer: 'sub' },
+        ],
+      },
       ratioRow(
         'varnish-backend-error',
         'Backend Error Ratio',
