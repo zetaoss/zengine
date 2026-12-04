@@ -29,17 +29,17 @@ func newRootHandler(injector *common.Injector) (http.Handler, error) {
 		}
 
 		cleanPath := path.Clean("/" + r.URL.Path)
-		if shouldServeInjectedIndex(cleanPath, distPathExists(cleanPath)) {
-			indexInjector.serveInjectedIndex(w, r)
+		if cleanPath != "/" && distPathExists(cleanPath) {
+			fs.ServeHTTP(w, r)
 			return
 		}
 
-		fs.ServeHTTP(w, r)
+		status := http.StatusOK
+		if !isAppRoute(path.Clean("/" + r.URL.EscapedPath())) {
+			status = http.StatusNotFound
+		}
+		indexInjector.serveInjectedIndex(w, r, status)
 	}), nil
-}
-
-func shouldServeInjectedIndex(cleanPath string, exists bool) bool {
-	return cleanPath == "/" || !exists
 }
 
 func distPathExists(cleanPath string) bool {
@@ -69,14 +69,15 @@ func newIndexInjector(injector *common.Injector) (*indexInjector, error) {
 	return &indexInjector{index: index, injector: injector}, nil
 }
 
-func (ii *indexInjector) serveInjectedIndex(w http.ResponseWriter, r *http.Request) {
+func (ii *indexInjector) serveInjectedIndex(w http.ResponseWriter, r *http.Request, status int) {
 	injected := ii.injector.InjectScript(ii.index, r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Method == http.MethodHead {
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(injected)))
-		w.WriteHeader(http.StatusOK)
+		w.WriteHeader(status)
 		return
 	}
+	w.WriteHeader(status)
 	if _, err := w.Write(injected); err != nil {
 		slog.Error("index write err", "err", err)
 	}
