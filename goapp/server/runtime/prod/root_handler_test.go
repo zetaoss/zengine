@@ -1,49 +1,89 @@
 package prod
 
-import "testing"
+import (
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"testing"
 
-func TestShouldServeInjectedIndex(t *testing.T) {
+	"github.com/zetaoss/zengine/goapp/server/runtime/common"
+)
+
+func TestIsAppRoute(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name      string
-		cleanPath string
-		exists    bool
-		want      bool
-	}{
-		{
-			name:      "root always injected",
-			cleanPath: "/",
-			exists:    true,
-			want:      true,
-		},
-		{
-			name:      "existing static file served by file server",
-			cleanPath: "/assets/app.js",
-			exists:    true,
-			want:      false,
-		},
-		{
-			name:      "missing path falls back to injected index",
-			cleanPath: "/missing/path",
-			exists:    false,
-			want:      true,
-		},
-		{
-			name:      "missing dotted route falls back to injected index",
-			cleanPath: "/user/alice.smith",
-			exists:    false,
-			want:      true,
-		},
+	tests := map[string]bool{
+		"/":                         true,
+		"/forum/12":                 true,
+		"/forum/12/edit":            true,
+		"/tool/stat/48h":            true,
+		"/user/alice.smith":         true,
+		"/user/홍길동":                 true,
+		"/sitemap.xml":              false,
+		"/missing/path":             false,
+		"/user":                     false,
+		"/forum/12/edit/more":       false,
+		"/tool/unknown":             false,
+		"/social-join":              false,
+		"/wp-login.php":             false,
+		"/_app/immutable/gone.js":   false,
+		"/user/alice.smith/unknown": false,
 	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
+	for cleanPath, want := range tests {
+		t.Run(cleanPath, func(t *testing.T) {
 			t.Parallel()
-			got := shouldServeInjectedIndex(tc.cleanPath, tc.exists)
-			if got != tc.want {
-				t.Fatalf("shouldServeInjectedIndex(%q, %v) = %v, want %v", tc.cleanPath, tc.exists, got, tc.want)
+			if got := isAppRoute(cleanPath); got != want {
+				t.Fatalf("isAppRoute(%q) = %v, want %v", cleanPath, got, want)
 			}
 		})
+	}
+}
+
+func TestAppRoutesMatchSvelte(t *testing.T) {
+	t.Parallel()
+
+	root := "../../../../svelte/src/routes"
+	if _, err := os.Stat(root); os.IsNotExist(err) {
+		t.Skip("svelte sources not available")
+	}
+	var want []string
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Name() == "+page.svelte" || d.Name() == "+page.ts" {
+			rel, err := filepath.Rel(root, filepath.Dir(p))
+			if err != nil {
+				return err
+			}
+			want = append(want, path.Clean("/"+filepath.ToSlash(rel)))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(want)
+	want = slices.Compact(want)
+	got := slices.Sorted(slices.Values(appRoutes))
+	if !slices.Equal(got, want) {
+		t.Fatalf("appRoutes = %v, svelte routes = %v", got, want)
+	}
+}
+
+func TestServeInjectedIndexStatus(t *testing.T) {
+	t.Parallel()
+
+	ii := &indexInjector{index: []byte("<html><head></head></html>"), injector: &common.Injector{}}
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		w := httptest.NewRecorder()
+		ii.serveInjectedIndex(w, httptest.NewRequest(method, "/missing", nil), http.StatusNotFound)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("%s status = %d, want 404", method, w.Code)
+		}
 	}
 }
