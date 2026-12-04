@@ -52,4 +52,10 @@ final class DescriptionExtractorTest extends TestCase
         $this->assertTrue(mb_check_encoding($got, 'UTF-8'));
         $this->assertSame(151, mb_strlen($got));
     }
+
+    public function test_truncation_keeps_multibyte_last_character(): void
+    {
+        $got = DescriptionExtractor::extract('<p>'.str_repeat('닷', 160).'</p>');
+        $this->assertSame(str_repeat('닷', 150).'…', $got);
+    }
 }

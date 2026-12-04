@@ -139,6 +139,6 @@ final class DescriptionExtractor
             $cut = mb_substr($cut, 0, $space);
         }
 
-        return rtrim($cut, ' ·,').'…';
+        return preg_replace('/[ ·,]+$/u', '', $cut).'…';
     }
 }
