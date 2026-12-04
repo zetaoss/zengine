@@ -1,13 +1,20 @@
 {
   "require-dev": {
-    "mediawiki/minus-x": "2.0.1"
+    "mediawiki/minus-x": "2.0.1",
+    "phpunit/phpunit": "^11"
   },
   "scripts": {
     "fix": [
       "minus-x fix ."
     ],
     "test": [
-      "minus-x check ."
+      "minus-x check .",
+      "phpunit --do-not-cache-result tests/phpunit"
     ]
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "ZetaExtension\\": "includes/"
+    }
   }
 }

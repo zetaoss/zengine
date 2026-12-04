@@ -47,6 +47,7 @@
     "TagMagic": "magic/TagMagic.php"
   },
   "Hooks": {
+    "BeforePageDisplay": "ZetaExtension\\Description\\DescriptionHooks::onBeforePageDisplay",
     "InternalParseBeforeLinks": "ZetaExtension\\Toc\\Toc::onInternalParseBeforeLinks",
     "MakeGlobalVariablesScript": "ZetaExtension\\Disambig\\DisambigHooks::onMakeGlobalVariablesScript",
     "PageSaveComplete": "ZetaExtension\\Collection\\CollectionHooks::onPageSaveComplete",
