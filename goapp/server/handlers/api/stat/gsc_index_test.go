@@ -39,3 +39,39 @@ func TestBuildGSCIndexPayload(t *testing.T) {
 		t.Errorf("last=%v", payload["sitemap_last_downloaded"])
 	}
 }
+
+func TestBuildGSCIndexHourlyPayload(t *testing.T) {
+	t.Parallel()
+
+	loc, _ := time.LoadLocation("America/Los_Angeles")
+	from := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
+	to := from.Add(2 * time.Hour)
+	at := func(h, m int) time.Time { return from.Add(time.Duration(h)*time.Hour + time.Duration(m)*time.Minute) }
+	rows := []gscInspectionRow{
+		{InspectedAt: at(-23, 30), Verdict: "PASS"}, // in the 24 hours ending 01:00 only
+		{InspectedAt: at(0, 10), Verdict: "NEUTRAL", CoverageState: coverageCrawledNotIndexed},
+		{InspectedAt: at(0, 50), Verdict: "PASS"},
+		{InspectedAt: at(2, 5), Verdict: "NEUTRAL", CoverageState: coverageDiscoveredNotIndexed},
+	}
+	payload := buildGSCIndexHourlyPayload(from, to, loc, rows, []gscSitemapDay{{Timeslot: time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC), Submitted: 31000}})
+
+	want := map[string][]any{
+		"inspected":                    {int64(2), nil, int64(1)},
+		"indexed_ratio":                {66.67, 100.0 * 1 / 2, 33.33},
+		"crawled_not_indexed_ratio":    {33.33, 50.0, 33.33},
+		"discovered_not_indexed_ratio": {0.0, 0.0, 33.33},
+		"sitemap_submitted":            {int64(31000), int64(31000), int64(31000)},
+	}
+	for name, values := range want {
+		got := payload[name].([]any)
+		for i := range values {
+			if got[i] != values[i] {
+				t.Errorf("%s=%v, want %v", name, got, values)
+				break
+			}
+		}
+	}
+	if ts := payload["timeslots"].([]string); len(ts) != 3 || ts[0] != "2026-12-05T00:00:00Z" {
+		t.Errorf("timeslots=%v", ts)
+	}
+}

@@ -47,8 +47,8 @@ func TestInspectRun(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	// 2026-12-05 08:30 UTC is 00:30 on Dec 5 in Los Angeles.
-	task, slept := newInspectTask(time.Date(2026, 12, 5, 8, 30, 0, 0, time.UTC))
+	// 2026-12-06 07:59:30 UTC is 23:59:30 on Dec 5 in Los Angeles, when all 200 are due.
+	task, slept := newInspectTask(time.Date(2026, 12, 6, 7, 59, 30, 0, time.UTC))
 	store := &memInspections{before: 200 - 3}
 	asked := 0
 	out, err := task.run(context.Background(), store, srv.URL, 200, func(_ context.Context, n int) ([]samplePage, error) {
@@ -62,7 +62,7 @@ func TestInspectRun(t *testing.T) {
 		t.Fatalf("asked=%d rows=%d calls=%d slept=%d", asked, len(store.rows), len(gotURLs), *slept)
 	}
 	r := store.rows[0]
-	if r.Day != "2026-12-05" || r.InspectedAt != "2026-12-05 08:30:00" || r.CoverageState != "Crawled - currently not indexed" || r.LastCrawlTime == nil || *r.LastCrawlTime != "2026-12-01 03:04:05" {
+	if r.Day != "2026-12-05" || r.InspectedAt != "2026-12-06 07:59:30" || r.CoverageState != "Crawled - currently not indexed" || r.LastCrawlTime == nil || *r.LastCrawlTime != "2026-12-01 03:04:05" {
 		t.Errorf("row=%+v", r)
 	}
 	if out["total"] != 200 {
@@ -89,7 +89,7 @@ func TestInspectRunStopsOnQuota(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	task, _ := newInspectTask(time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC))
+	task, _ := newInspectTask(time.Date(2026, 12, 5, 20, 0, 0, 0, time.UTC))
 	store := &memInspections{}
 	out, err := task.run(context.Background(), store, srv.URL, 200, func(_ context.Context, n int) ([]samplePage, error) { return pagesN(n), nil })
 	if err != nil || calls != 2 || len(store.rows) != 1 || out["quota"] != "exceeded" {
@@ -139,5 +139,42 @@ func TestSummarizeSitemaps(t *testing.T) {
 	}
 	if empty := summarizeSitemaps("2026-12-05", nil); empty.LastDownloaded != nil || empty.Sitemaps != 0 {
 		t.Errorf("empty=%+v", empty)
+	}
+}
+
+func TestDueBy(t *testing.T) {
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 5, h, m, 0, 0, pacific) }
+	for _, c := range []struct {
+		now  time.Time
+		want int
+	}{
+		{at(0, 0), 1},
+		{at(0, 5), 1},
+		{at(6, 0), 50},
+		{at(12, 0), 100},
+		{at(23, 59), 200},
+		// 2026-03-08 has 23 hours in Los Angeles: noon is 11 of them.
+		{time.Date(2026, 3, 8, 12, 0, 0, 0, pacific), 96},
+	} {
+		if got := dueBy(c.now, 200); got != c.want {
+			t.Errorf("dueBy(%s)=%d, want %d", c.now, got, c.want)
+		}
+	}
+}
+
+func TestInspectRunSpreadsOverDay(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"status":"ok","result":{"verdict":"PASS"}}`)
+	}))
+	defer srv.Close()
+	// 06:00 in Los Angeles: 50 are due; 47 are done, so 3 more.
+	task, _ := newInspectTask(time.Date(2026, 12, 5, 14, 0, 0, 0, time.UTC))
+	store := &memInspections{before: 47}
+	asked := 0
+	if _, err := task.run(context.Background(), store, srv.URL, 200, func(_ context.Context, n int) ([]samplePage, error) {
+		asked = n
+		return pagesN(n), nil
+	}); err != nil || asked != 3 || len(store.rows) != 3 {
+		t.Fatalf("err=%v asked=%d rows=%d", err, asked, len(store.rows))
 	}
 }

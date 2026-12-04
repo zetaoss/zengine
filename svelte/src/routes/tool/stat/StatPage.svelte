@@ -253,7 +253,6 @@
   // The hovered slot, shared by the charts as its label: k8s has 10-minute slots on the 48h tab, the others hourly.
   let syncedHoverLabel = $state<string | null>(null)
   let gscHoverIndex = $state<number | null>(null)
-  let gscIndexHoverIndex = $state<number | null>(null)
   let gscIndexData = $state<GscIndexResp>(EMPTY_GSC_INDEX)
   let data = $state<AnalyticsResp>(EMPTY)
   let gaData = $state<GaResp>(EMPTY_GA)
@@ -274,7 +273,9 @@
   const labelsGsc = $derived.by(() => (range === '48h' ? gscData.timeslots : gscData.timeslots.map((v) => normalizeDateKey(v))))
   const gscRows = $derived.by<RowDef[]>(() => buildGscRows(gscData))
   const gscSharesTimeAxis = $derived.by(() => sameLabels(labelsGsc, labels))
-  const labelsGscIndex = $derived.by(() => gscIndexData.timeslots)
+  const labelsGscIndex = $derived.by(() =>
+    range === '48h' ? gscIndexData.timeslots : gscIndexData.timeslots.map((v) => normalizeDateKey(v)),
+  )
   const gscIndexRows = $derived.by<RowDef[]>(() => buildGscIndexRows(gscIndexData))
   const labelsMw = $derived.by(() => (range === '48h' ? mwData.timeslots : mwData.timeslots.map((v) => normalizeDateKey(v))))
   const mwRows = $derived.by<RowDef[]>(() => buildMwRows(mwData))
@@ -384,10 +385,10 @@
     loading = false
   }
 
-  // The index sample is daily: the 48h tab shows its last 14 days. It loads on its own so a
-  // failure leaves the section empty instead of failing the page.
+  // On the 48h tab the ratios cover the 24 hours ending with each hour (an hour has only about 8
+  // inspections). It loads on its own so a failure leaves the section empty instead of failing the page.
   async function fetchGscIndex(selectedRange: '48h' | '240d', version: number) {
-    const [resp, err] = await httpy.get<GscIndexResp>(`/api/stat/gsc/index/${selectedRange === '48h' ? 14 : 240}`)
+    const [resp, err] = await httpy.get<GscIndexResp>(selectedRange === '48h' ? '/api/stat/gsc/index/hourly' : '/api/stat/gsc/index/240')
     if (version !== fetchVersion) return
     gscIndexData = err ? EMPTY_GSC_INDEX : normalizeGscIndexResp(resp)
   }
@@ -418,11 +419,12 @@
       read && !Number.isNaN(read.getTime())
         ? ` (read ${read.toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })})`
         : ''
+    const window = range === '48h' ? ' (24h)' : ''
     return [
-      row('indexed_ratio', 'Indexed Ratio (sample)', 'percent'),
+      row('indexed_ratio', `Indexed Ratio${window}`, 'percent'),
       row('inspected', 'Inspected Pages', 'count'),
-      row('crawled_not_indexed_ratio', 'Crawled, Not Indexed', 'percent'),
-      row('discovered_not_indexed_ratio', 'Discovered, Not Indexed', 'percent'),
+      row('crawled_not_indexed_ratio', `Crawled, Not Indexed${window}`, 'percent'),
+      row('discovered_not_indexed_ratio', `Discovered, Not Indexed${window}`, 'percent'),
       row('sitemap_submitted', `Sitemap URLs${readLabel}`, 'count'),
       row('sitemap_errors', 'Sitemap Errors', 'count'),
     ]
@@ -1240,7 +1242,6 @@
       observedRouteRange = range
       syncedHoverLabel = null
       gscHoverIndex = null
-      gscIndexHoverIndex = null
       void fetchData(nextRange)
     }
   })
@@ -1343,34 +1344,7 @@
       </div>
     </section>
 
-    <section class="mt-8">
-      <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Search Index (daily, Pacific)</h3>
-      <div class="grid gap-x-8 md:grid-cols-2">
-        {#each gscIndexRows as row (row.key)}
-          <div class="border-t border-a-gray-200 pb-1 pt-2">
-            <aside class="flex items-baseline justify-between gap-2">
-              <div class="truncate text-a-gray-500">{row.label}</div>
-              <div class="shrink-0 text-[1.1rem] font-bold">{formatStatValue(row.value, row.unit)}</div>
-            </aside>
-
-            <LineChart
-              height={64}
-              title={row.label}
-              labels={labelsGscIndex}
-              unit={row.unit}
-              color={DEFAULT_LINE_COLOR}
-              {valueMode}
-              selectedLabelMode="date"
-              hoveredIndex={gscIndexHoverIndex}
-              onHoverIndex={(index) => {
-                gscIndexHoverIndex = index
-              }}
-              series={row.series}
-            />
-          </div>
-        {/each}
-      </div>
-    </section>
+    {@render statSection('Search Index (sampled URL inspections)', gscIndexRows, labelsGscIndex)}
 
     <section class="mt-8">
       <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">MediaWiki</h3>
