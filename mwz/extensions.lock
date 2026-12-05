@@ -14,8 +14,8 @@
   commit: d033cdbac069db70f825be2f6f731930b7f18de7
 - name: EmbedVideo
   repo: https://github.com/StarCitizenWiki/mediawiki-extensions-EmbedVideo.git
-  tag: v4.1.0
-  commit: 6982ef6e10a8327a6ecc97eb036f4eb531a6f830
+  tag: v4.2.0
+  commit: d0aa2a3245c1308362b2ce77df1f6bb3e2bf6579
 - name: MailAPI
   repo: https://github.com/mailapi/mediawiki-extensions-MailAPI.git
   tag: v0.3.0
