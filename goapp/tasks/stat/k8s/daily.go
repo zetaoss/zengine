@@ -19,34 +19,36 @@ func NewDailyTask() *DailyTask {
 }
 
 type dailyGroup struct {
-	nodeCPUUsages  []float64
-	nodeCPUAllocs  []float64
-	nodeMemUsages  []float64
-	nodeMemAllocs  []float64
-	podCPUUsages   []float64
-	podMemUsages   []float64
-	pvcStorages    []float64
-	pvcCapacities  []float64
-	podCounts      []int
-	originReqs     float64
-	origin5xx      float64
-	originP95s     []float64
-	originRejected float64
-	originShed     float64
-	cacheHits      float64
-	cacheMisses    float64
-	backendReqs    float64
-	backendErrors  float64
-	backendP95s    []float64
-	anonReqs       float64
-	zengineGen     float64
-	varnishGen     float64
-	anonConnPeak   *float64
-	crawlerPeak    *float64
-	crawlerReqs    *float64
-	crawlerShed    *float64
-	anonLimit      *float64
-	crawlerLimit   *float64
+	nodeCPUUsages   []float64
+	nodeCPUAllocs   []float64
+	nodeMemUsages   []float64
+	nodeMemAllocs   []float64
+	podCPUUsages    []float64
+	podMemUsages    []float64
+	pvcStorages     []float64
+	pvcCapacities   []float64
+	podCounts       []int
+	originReqs      float64
+	origin5xx       float64
+	originP95s      []float64
+	originRejected  float64
+	originShed      float64
+	cacheHits       float64
+	cacheMisses     float64
+	backendReqs     float64
+	backendErrors   float64
+	backendP95s     []float64
+	anonReqs        float64
+	anonBackendReqs *float64
+	anonShed        *float64
+	zengineGen      float64
+	varnishGen      float64
+	anonConnPeak    *float64
+	crawlerPeak     *float64
+	crawlerReqs     *float64
+	crawlerShed     *float64
+	anonLimit       *float64
+	crawlerLimit    *float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -115,6 +117,8 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.backendReqs += h.BackendRequests
 		g.backendErrors += h.BackendErrors
 		g.anonReqs += h.AnonRequests
+		g.anonBackendReqs = addMeasured(g.anonBackendReqs, h.AnonBackendRequests)
+		g.anonShed = addMeasured(g.anonShed, h.AnonShed)
 		g.anonConnPeak = maxMeasured(g.anonConnPeak, h.AnonConnPeak)
 		g.crawlerPeak = maxMeasured(g.crawlerPeak, h.CrawlerConnPeak)
 		g.crawlerReqs = addMeasured(g.crawlerReqs, h.CrawlerRequests)
@@ -153,6 +157,8 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			BackendErrors:         g.backendErrors,
 			BackendP95Ms:          medianFloat64(g.backendP95s),
 			AnonRequests:          g.anonReqs,
+			AnonBackendRequests:   g.anonBackendReqs,
+			AnonShed:              g.anonShed,
 			ZengineGeneration:     g.zengineGen,
 			VarnishGeneration:     g.varnishGen,
 			AnonConnPeak:          g.anonConnPeak,

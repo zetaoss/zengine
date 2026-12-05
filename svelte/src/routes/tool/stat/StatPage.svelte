@@ -91,6 +91,8 @@
     | 'backend_errors'
     | 'backend_p95_ms'
     | 'anon_requests'
+    | 'anon_backend_requests'
+    | 'anon_shed'
     | 'anon_conn_peak'
     | 'crawler_conn_peak'
     | 'crawler_requests'
@@ -120,6 +122,8 @@
     backend_errors: Array<unknown>
     backend_p95_ms: Array<unknown>
     anon_requests: Array<unknown>
+    anon_backend_requests: Array<unknown>
+    anon_shed: Array<unknown>
     zengine_generation: Array<unknown>
     varnish_generation: Array<unknown>
     anon_conn_peak: Array<unknown>
@@ -223,6 +227,8 @@
     backend_errors: [],
     backend_p95_ms: [],
     anon_requests: [],
+    anon_backend_requests: [],
+    anon_shed: [],
     zengine_generation: [],
     varnish_generation: [],
     anon_conn_peak: [],
@@ -511,6 +517,8 @@
       backend_errors: Array.isArray(input.backend_errors) ? input.backend_errors : [],
       backend_p95_ms: Array.isArray(input.backend_p95_ms) ? input.backend_p95_ms : [],
       anon_requests: Array.isArray(input.anon_requests) ? input.anon_requests : [],
+      anon_backend_requests: Array.isArray(input.anon_backend_requests) ? input.anon_backend_requests : [],
+      anon_shed: Array.isArray(input.anon_shed) ? input.anon_shed : [],
       zengine_generation: Array.isArray(input.zengine_generation) ? input.zengine_generation : [],
       varnish_generation: Array.isArray(input.varnish_generation) ? input.varnish_generation : [],
       anon_conn_peak: Array.isArray(input.anon_conn_peak) ? input.anon_conn_peak : [],
@@ -906,15 +914,15 @@
   function buildVarnishRows(resp: K8sResp, hourly: boolean): RowDef[] {
     const hits = seriesOfK8s(resp, 'cache_hits')
     const misses = seriesOfK8s(resp, 'cache_misses')
-    const shed = seriesOfK8s(resp, 'origin_shed')
-    const anon = seriesOfK8s(resp, 'anon_requests')
+    const shed = seriesOfK8s(resp, 'anon_shed')
+    const anon = seriesOfK8s(resp, 'anon_backend_requests')
     const crawlerShed = seriesOfK8s(resp, 'crawler_shed')
     const anonPeak = seriesOfK8s(resp, 'anon_conn_peak')
     const crawlerPeak = seriesOfK8s(resp, 'crawler_conn_peak')
     const backendP95 = seriesOfK8s(resp, 'backend_p95_ms').map((v) => (v == null ? null : Math.round(v)))
     return [
       ratioRow('varnish-cache-hit', 'Cache Hit Ratio', percentOf(hits, sumOf(hits, misses))),
-      ratioRow('varnish-shed', 'Load Shed Ratio', percentOf(shed, sumOf(anon, shed))),
+      ratioRow('varnish-shed', 'Anon Load Shed Ratio', percentOf(shed, sumOf(anon, shed))),
       ratioRow(
         'varnish-crawler-shed',
         'Crawler Shed Ratio',

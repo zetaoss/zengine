@@ -21,6 +21,8 @@ var StatK8sMetricNames = []string{
 	"backend_errors",
 	"backend_p95_ms",
 	"anon_requests",
+	"anon_backend_requests",
+	"anon_shed",
 	"zengine_generation",
 	"varnish_generation",
 	"anon_conn_peak",
@@ -53,6 +55,8 @@ type K8sHourly struct {
 	BackendErrors         float64  `gorm:"column:backend_errors"`
 	BackendP95Ms          float64  `gorm:"column:backend_p95_ms"`
 	AnonRequests          float64  `gorm:"column:anon_requests"`
+	AnonBackendRequests   *float64 `gorm:"column:anon_backend_requests"`
+	AnonShed              *float64 `gorm:"column:anon_shed"`
 	ZengineGeneration     float64  `gorm:"column:zengine_generation"`
 	VarnishGeneration     float64  `gorm:"column:varnish_generation"`
 	AnonConnPeak          *float64 `gorm:"column:anon_conn_peak"`
@@ -85,6 +89,8 @@ type K8sDaily struct {
 	BackendErrors         float64  `gorm:"column:backend_errors"`
 	BackendP95Ms          float64  `gorm:"column:backend_p95_ms"`
 	AnonRequests          float64  `gorm:"column:anon_requests"`
+	AnonBackendRequests   *float64 `gorm:"column:anon_backend_requests"`
+	AnonShed              *float64 `gorm:"column:anon_shed"`
 	ZengineGeneration     float64  `gorm:"column:zengine_generation"`
 	VarnishGeneration     float64  `gorm:"column:varnish_generation"`
 	AnonConnPeak          *float64 `gorm:"column:anon_conn_peak"`
