@@ -32,6 +32,8 @@ const bobBody = `{"status":"ok","time":"2026-08-15T12:00:00Z","result":{
 "backend_errors":[{"labels":{},"value":12}],
 "backend_p95_ms":[{"labels":{},"value":850.5}],
 "anon_requests":[{"labels":{},"value":4000}],
+"anon_backend_requests":[{"labels":{},"value":2353}],
+"anon_shed":[{"labels":{},"value":35}],
 "zengine_generation":[{"labels":{},"value":316}],
 "varnish_generation":[{"labels":{},"value":134}],
 "anon_conn_peak":[{"labels":{},"value":5}],
@@ -89,6 +91,9 @@ func TestFetchMetrics(t *testing.T) {
 	}
 	if row.AnonConnPeak == nil || *row.AnonConnPeak != 5 || row.CrawlerRequests == nil || *row.CrawlerRequests != 1647 || row.CrawlerShed == nil || *row.CrawlerShed != 7 {
 		t.Errorf("conn/crawler: anon peak=%v requests=%v shed=%v", row.AnonConnPeak, row.CrawlerRequests, row.CrawlerShed)
+	}
+	if row.AnonBackendRequests == nil || *row.AnonBackendRequests != 2353 || row.AnonShed == nil || *row.AnonShed != 35 {
+		t.Errorf("anon backend: requests=%v shed=%v", row.AnonBackendRequests, row.AnonShed)
 	}
 	if row.AnonConnLimit == nil || *row.AnonConnLimit != 5 || row.CrawlerConnLimit != nil {
 		t.Errorf("limits: anon=%v crawler=%v", row.AnonConnLimit, row.CrawlerConnLimit)
