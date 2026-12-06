@@ -5,4 +5,8 @@
   .oo-ui-indicatorElement-indicator:not(.oo-ui-image-invert) {
     filter: invert(1) hue-rotate(180deg);
   }
+
+  .wikiEditor-ui-toolbar .tabs span.tab a::before {
+    filter: invert(1) hue-rotate(180deg);
+  }
 }
