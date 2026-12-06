@@ -4,7 +4,7 @@ namespace ZetaExtension\Auth;
 
 class Hooks
 {
-    private static function redirectWithReturnTo($special, string $path): bool
+    private static function redirectWithReturnTo($special, string $path, array $extra = []): bool
     {
         $req = $special->getRequest();
         $returnto = $req->getVal('returnto', '');
@@ -17,6 +17,8 @@ class Hooks
         if ($returntoquery !== '') {
             $query['returntoquery'] = $returntoquery;
         }
+
+        $query += $extra;
 
         $target = $path;
         if (! empty($query)) {
@@ -32,10 +34,13 @@ class Hooks
     public static function onSpecialPageBeforeExecute($special, $subPage)
     {
         if ($special instanceof \SpecialUserLogin) {
-            // MediaWiki uses `force` for security-sensitive reauthentication. Keep
-            // those requests on the native login page so AuthManager can handle it.
-            if ($special->getRequest()->getVal('force', '') !== '') {
-                return true;
+            $force = SocialReauth::normalizeOperation((string) $special->getRequest()->getVal('force', ''));
+            if ($force !== '') {
+                if (SocialReauth::hasPassword($special->getUser())) {
+                    return true;
+                }
+
+                return self::redirectWithReturnTo($special, '/login', ['force' => $force]);
             }
 
             return self::redirectWithReturnTo($special, '/login');

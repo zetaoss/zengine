@@ -22,6 +22,7 @@ Monorepo for ZetaWiki services.
 - Agent execution guide: `AGENTS.md`
 - GoApp development and task system: `docs/goapp.md`
 - Configuration (environment variables, own vs injected files): `docs/config.md`
+- Login, social login and reauthentication: `docs/auth.md`
 - Redis roles (persist / volatile): `docs/redis.md`
 - Frontend apps, skin islands and linking user text (linkify, linkifyText): `docs/front.md`
 

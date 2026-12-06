@@ -34,10 +34,14 @@ const (
 
 var returntoRE = regexp.MustCompile(`^[\pL\pN _:\-/().%]+$`)
 
+// forceRE matches MediaWiki's reauthentication operation names (the `force` login parameter).
+var forceRE = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
 type oauthCookie struct {
 	Provider string `json:"provider"`
 	State    string `json:"state"`
 	Returnto string `json:"returnto"`
+	Force    string `json:"force,omitempty"`
 }
 
 func Redirect(c *serverctx.Context) {
@@ -60,7 +64,11 @@ func Redirect(c *serverctx.Context) {
 		return
 	}
 
-	payload := oauthCookie{Provider: provider, State: state, Returnto: returnto}
+	force := c.R.URL.Query().Get("force")
+	if !forceRE.MatchString(force) {
+		force = ""
+	}
+	payload := oauthCookie{Provider: provider, State: state, Returnto: returnto, Force: force}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
@@ -147,6 +155,7 @@ func Callback(c *serverctx.Context) {
 		token, err := putToken(c.Cfg, "mwbridge", app.H{
 			"user_id":  row.UserID.Int64,
 			"returnto": st.Returnto,
+			"force":    st.Force,
 		}, mwBridgeTTL)
 		if err != nil {
 			http.Error(c.W, "internal server error", http.StatusInternalServerError)

@@ -19,6 +19,9 @@
   let loading = $state(false)
 
   let returnto = $derived(page.url.searchParams.get('returnto')?.trim() ?? '')
+  // MediaWiki's security-sensitive operation (such as BotPasswords) that asked to sign in again.
+  let forceParam = $derived(page.url.searchParams.get('force') ?? '')
+  let force = $derived(/^[A-Za-z0-9_-]{1,64}$/.test(forceParam) ? forceParam : '')
   let errorParam = $derived(page.url.searchParams.get('error')?.trim() ?? '')
 
   function socialErrorMessage(code: string): string {
@@ -48,13 +51,14 @@
   }
 
   function socialHref(provider: 'google' | 'github' | 'facebook') {
-    let href = `/auth/redirect/${provider}`
+    const query = [
+      returnto ? `returnto=${encodeURIComponent(returnto)}` : '',
+      force ? `force=${encodeURIComponent(force)}` : '',
+    ]
+      .filter(Boolean)
+      .join('&')
 
-    if (returnto) {
-      href += `?returnto=${encodeURIComponent(returnto)}`
-    }
-
-    return href
+    return query ? `/auth/redirect/${provider}?${query}` : `/auth/redirect/${provider}`
   }
 
   async function login() {
@@ -96,6 +100,10 @@
 
 <div class="mx-auto w-[75%] max-w-xl pb-20 pt-10">
   <div class="rounded border bg-background p-6">
+    {#if force}
+      <div class="mb-3 rounded bg-a-gray-100 p-2 px-4 text-sm">보안을 위해 다시 로그인해 주세요.</div>
+    {/if}
+
     <div class="py-3">소셜 로그인</div>
 
     <div class="flex flex-col gap-2">

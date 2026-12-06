@@ -57,6 +57,7 @@
     "SpecialSearchNogomatch": "ZetaExtension\\WriteRequest\\SearchHooks::onSpecialSearchNogomatch",
     "ParserFirstCallInit": "ZetaExtension\\Tag\\Tag::onParserFirstCallInit",
     "PostLoginRedirect": "ZetaExtension\\Auth\\Hooks::onPostLoginRedirect",
+    "SecuritySensitiveOperationStatus": "ZetaExtension\\Auth\\SocialReauth::onSecuritySensitiveOperationStatus",
     "SpecialPageBeforeExecute": "ZetaExtension\\Auth\\Hooks::onSpecialPageBeforeExecute",
     "UserLogoutComplete": "ZetaExtension\\Auth\\Hooks::onUserLogoutComplete",
     "VisualEditorBeforeEditor": "ZetaExtension\\VisualEditor\\VisualEditorHooks::onVisualEditorBeforeEditor"
