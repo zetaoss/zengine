@@ -147,6 +147,24 @@
 
   type GscIndexKey = Exclude<keyof GscIndexResp, 'timeslots' | 'sitemap_last_downloaded'>
 
+  // Per bot: <bot>_requests, <bot>_refused_ratio, <bot>_not_found_ratio, <bot>_error_ratio.
+  interface CrawlerResp {
+    timeslots: string[]
+    bots: string[]
+    series: Record<string, Array<unknown>>
+  }
+
+  const EMPTY_CRAWLERS: CrawlerResp = { timeslots: [], bots: [], series: {} }
+
+  const CRAWLER_NAMES: Record<string, string> = {
+    google: 'Google',
+    bing: 'Bing',
+    naver: 'Naver (Yeti)',
+    yandex: 'Yandex',
+    apple: 'Apple',
+    other: 'Other Search',
+  }
+
   const EMPTY_GSC_INDEX: GscIndexResp = {
     timeslots: [],
     inspected: [],
@@ -260,6 +278,7 @@
   let syncedHoverLabel = $state<string | null>(null)
   let gscHoverIndex = $state<number | null>(null)
   let gscIndexData = $state<GscIndexResp>(EMPTY_GSC_INDEX)
+  let crawlerData = $state<CrawlerResp>(EMPTY_CRAWLERS)
   let data = $state<AnalyticsResp>(EMPTY)
   let gaData = $state<GaResp>(EMPTY_GA)
   let gscData = $state<GscResp>(EMPTY_GSC)
@@ -283,6 +302,10 @@
     range === '48h' ? gscIndexData.timeslots : gscIndexData.timeslots.map((v) => normalizeDateKey(v)),
   )
   const gscIndexRows = $derived.by<RowDef[]>(() => buildGscIndexRows(gscIndexData))
+  const labelsCrawlers = $derived.by(() =>
+    range === '48h' ? crawlerData.timeslots : crawlerData.timeslots.map((v) => normalizeDateKey(v)),
+  )
+  const crawlerRows = $derived.by<RowDef[]>(() => buildCrawlerRows(crawlerData))
   const labelsMw = $derived.by(() => (range === '48h' ? mwData.timeslots : mwData.timeslots.map((v) => normalizeDateKey(v))))
   const mwRows = $derived.by<RowDef[]>(() => buildMwRows(mwData))
   const labelsK8s = $derived.by(() => (range === '48h' ? k8sData.timeslots : k8sData.timeslots.map((v) => normalizeDateKey(v))))
@@ -301,6 +324,7 @@
   async function fetchData(selectedRange: '48h' | '240d') {
     const version = ++fetchVersion
     void fetchGscIndex(selectedRange, version)
+    void fetchCrawlers(selectedRange, version)
     loading = true
     failed = null
 
@@ -397,6 +421,54 @@
     const [resp, err] = await httpy.get<GscIndexResp>(selectedRange === '48h' ? '/api/stat/gsc/index/hourly' : '/api/stat/gsc/index/240')
     if (version !== fetchVersion) return
     gscIndexData = err ? EMPTY_GSC_INDEX : normalizeGscIndexResp(resp)
+  }
+
+  // Cloudflare-verified search crawlers. Loads on its own like the Search Index section.
+  async function fetchCrawlers(selectedRange: '48h' | '240d', version: number) {
+    const [resp, err] = await httpy.get<Record<string, unknown>>(
+      selectedRange === '48h' ? '/api/stat/cf-crawlers/hourly' : '/api/stat/cf-crawlers/daily/240',
+    )
+    if (version !== fetchVersion) return
+    crawlerData = err ? EMPTY_CRAWLERS : normalizeCrawlerResp(resp)
+  }
+
+  function normalizeCrawlerResp(input: Record<string, unknown> | null): CrawlerResp {
+    if (!input) return EMPTY_CRAWLERS
+    const arr = (v: unknown) => (Array.isArray(v) ? v : [])
+    const bots = arr(input.bots).map((v) => String(v))
+    const series: Record<string, Array<unknown>> = {}
+    for (const bot of bots) {
+      for (const name of ['requests', 'refused_ratio', 'not_found_ratio', 'error_ratio']) {
+        series[`${bot}_${name}`] = arr(input[`${bot}_${name}`])
+      }
+    }
+    return { timeslots: arr(input.timeslots).map((v) => String(v)), bots, series }
+  }
+
+  // Two rows per crawler that sent requests in the range: requests, and the shares refused
+  // (403, 429), not found (404) and failed (5xx, including Varnish's 503 over the backend cap).
+  function buildCrawlerRows(resp: CrawlerResp): RowDef[] {
+    const of = (key: string) => (resp.series[key] ?? []).map((v) => toNumber(v))
+    const rows: RowDef[] = []
+    for (const bot of resp.bots) {
+      const requests = of(`${bot}_requests`)
+      if (!requests.some((v) => v !== null && v > 0)) continue
+      const name = CRAWLER_NAMES[bot] ?? bot
+      const refused = of(`${bot}_refused_ratio`)
+      rows.push({ key: `crawler-${bot}-requests`, label: `${name} Requests`, value: lastOf(requests), unit: 'count', series: [{ label: 'Requests', values: requests }] })
+      rows.push({
+        key: `crawler-${bot}-ratios`,
+        label: `${name} 403·429 / 404 / 5xx`,
+        value: lastOf(refused),
+        unit: 'percent',
+        series: [
+          { label: '403·429', area: false, values: refused },
+          { label: '404', color: SUB_LINE_COLOR, area: false, values: of(`${bot}_not_found_ratio`) },
+          { label: '5xx', color: '#dc2626', area: false, values: of(`${bot}_error_ratio`) },
+        ],
+      })
+    }
+    return rows
   }
 
   function normalizeGscIndexResp(input: GscIndexResp | null): GscIndexResp {
@@ -1353,6 +1425,8 @@
     </section>
 
     {@render statSection('Search Index (sampled URL inspections)', gscIndexRows, labelsGscIndex)}
+
+    {@render statSection('Search Crawlers (Cloudflare verified)', crawlerRows, labelsCrawlers)}
 
     <section class="mt-8">
       <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">MediaWiki</h3>

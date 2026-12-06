@@ -49,6 +49,7 @@ func New() *Registry {
 	r := &Registry{specs: make(map[string]Spec)}
 	register(r, "stat-cf-daily", 5*time.Minute, cf.NewDailyTask(), cron("5 * * * *"))
 	register(r, "stat-cf-hourly", 5*time.Minute, cf.NewHourlyTask(), cron("5 * * * *"))
+	register(r, "stat-cf-crawler", 5*time.Minute, cf.NewCrawlerTask(), cron("5 * * * *"))
 	register(r, "stat-ga-daily", 5*time.Minute, ga.NewDailyTask(), cron("5 * * * *"))
 	register(r, "stat-ga-hourly", 5*time.Minute, ga.NewHourlyTask(), cron("5 * * * *"))
 	register(r, "stat-gsc-daily", 5*time.Minute, gsc.NewDailyTask(), cron("5 * * * *"))

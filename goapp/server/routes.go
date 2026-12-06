@@ -80,6 +80,8 @@ func RegisterRoutes(mux *http.ServeMux, serverCtx *serverctx.Context, components
 
 	r.GET("/api/stat/cf-analytics/hourly", stat.CFHourly)
 	r.GET("/api/stat/cf-analytics/daily/{days}", stat.CFDaily)
+	r.GET("/api/stat/cf-crawlers/hourly", stat.CFCrawlersHourly)
+	r.GET("/api/stat/cf-crawlers/daily/{days}", stat.CFCrawlersDaily)
 	r.GET("/api/stat/ga/hourly", stat.GAHourly)
 	r.GET("/api/stat/ga/daily/{days}", stat.GADaily)
 	r.GET("/api/stat/gsc/hourly", stat.GSCHourly)
