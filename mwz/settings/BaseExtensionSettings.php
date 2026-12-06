@@ -51,6 +51,7 @@ $wgMWOAuthSharedUserIDs = true;
 $wgMWOAuthSharedUserSource = 'local';
 $wgGroupPermissions['user']['mwoauthproposeconsumer'] = true;
 $wgGroupPermissions['user']['mwoauthupdateownconsumer'] = true;
+$wgGroupPermissions['sysop']['mwoauthmanageconsumer'] = true;
 
 $wgVisualEditorUseSingleEditTab            = true;
 $wgDefaultUserOptions['visualeditor-tabs'] = 'prefer-wt';
