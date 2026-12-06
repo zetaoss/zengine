@@ -32,6 +32,12 @@ class Hooks
     public static function onSpecialPageBeforeExecute($special, $subPage)
     {
         if ($special instanceof \SpecialUserLogin) {
+            // MediaWiki uses `force` for security-sensitive reauthentication. Keep
+            // those requests on the native login page so AuthManager can handle it.
+            if ($special->getRequest()->getVal('force', '') !== '') {
+                return true;
+            }
+
             return self::redirectWithReturnTo($special, '/login');
         }
 
