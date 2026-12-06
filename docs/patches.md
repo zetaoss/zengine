@@ -4,10 +4,11 @@
 
 | Patch | Target | Description |
 | --- | --- | --- |
-| `ko-i18n.patch` | `languages/i18n/ko.json` | Changes Recent Changes markers (`잔글`/`새글`/`봇` to `m`/`N`/`b`) and `skin-action-viewsource` (`원본 보기` to `소스`). |
 | `ready-tooltip-accesskeys.patch` | `resources/src/mediawiki.page.ready/ready.js` | Omits access-key hints from tooltips. |
 | `skin-defaults-css-vars.patch` | `resources/src/mediawiki.less/mediawiki.skin.defaults.less` | Replaces color values with CSS variables (`var(--…)`). `svelte/src/shared/assets/appcolor-mw.css` defines the values for light and dark themes. |
 | `SyntaxHighlight-attributes.patch` | `extensions/SyntaxHighlight_GeSHi/includes/SyntaxHighlight.php` | Allows attributes such as `run`, `fold`, and `notebook` on `<syntaxhighlight>` for code execution and related features. |
+
+Korean core message overrides are registered with MediaWiki's `MessagesPreLoad` hook in `mwz/settings/BaseSettings.php`.
 
 ## Updating a patch
 

@@ -10,6 +10,26 @@ $wgResourceBasePath = '/w';
 $wgLanguageCode  = 'ko';
 $wgLocaltimezone = 'Asia/Seoul';
 
+// Keep the Korean core message overrides with site settings instead of patching MediaWiki's i18n file.
+$wgHooks['MessagesPreLoad'][] = static function ( $title, &$message, $code ) {
+    if ( $code !== 'ko' ) {
+        return true;
+    }
+
+    static $messages = [
+        'Skin-action-viewsource' => '소스',
+        'Minoreditletter' => 'm',
+        'Newpageletter' => 'N',
+        'Boteditletter' => 'b',
+    ];
+
+    if ( array_key_exists( $title, $messages ) ) {
+        $message = $messages[$title];
+    }
+
+    return true;
+};
+
 $wgSecretKey  = getenv('MW_SECRET_KEY');
 $wgUpgradeKey = getenv('MW_UPGRADE_KEY');
 
