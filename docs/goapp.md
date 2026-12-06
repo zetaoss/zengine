@@ -205,6 +205,7 @@ On SIGINT or SIGTERM, active handlers are drained for up to 30 seconds.
 | `runbox` | 2 min | 0 | - | `runbox`, API |
 | `runbox-pruner` | 1 min | 3 | `* * * * *` | `default`, every minute |
 | `stat-{cf,ga,gsc,k8s,mw}-{daily,hourly}` | 5 min | 3 | `5 * * * *` | `default` |
+| `stat-cf-crawler` | 5 min | 3 | `5 * * * *` | `default`, Cloudflare-verified search crawler responses of the last 48 hours (30 days when the table is empty) |
 | `stat-k8s-10m` | 5 min | 3 | `1-59/10 * * * *` | `default`, fills missing 10-minute slots of the last 48 hours |
 
 The `daily` statistics tasks also run at 5 minutes past every hour; each task determines the collection time range internally.
