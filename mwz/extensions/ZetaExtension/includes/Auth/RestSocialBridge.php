@@ -22,6 +22,9 @@ class RestSocialBridge extends SimpleHandler
         if (! $payload) {
             return $this->error('invalid token', 403);
         }
+        if (! SocialBind::matches($this->getRequest(), $payload)) {
+            return $this->error('token was issued to another browser', 403);
+        }
 
         $userId = (int) ($payload['user_id'] ?? 0);
         if ($userId < 1) {
@@ -46,6 +49,7 @@ class RestSocialBridge extends SimpleHandler
         $res = new Response;
         $res->setStatus(303);
         $res->setHeader('Location', $location);
+        SocialBind::clear($res);
 
         return $res;
     }
