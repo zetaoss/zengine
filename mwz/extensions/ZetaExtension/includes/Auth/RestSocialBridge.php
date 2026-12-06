@@ -15,36 +15,25 @@ class RestSocialBridge extends SimpleHandler
         $token = (string) ($qp['token'] ?? '');
 
         if ($token === '') {
-            return $this->getResponseFactory()->createJson([
-                'status' => 'error',
-                'message' => 'missing token',
-            ], 400);
+            return $this->error('missing token', 400);
         }
 
         $payload = $this->popPayload($token);
         if (! $payload) {
-            return $this->getResponseFactory()->createJson([
-                'status' => 'error',
-                'message' => 'invalid token',
-            ], 403);
+            return $this->error('invalid token', 403);
         }
 
         $userId = (int) ($payload['user_id'] ?? 0);
         if ($userId < 1) {
-            return $this->getResponseFactory()->createJson([
-                'status' => 'error',
-                'message' => 'invalid user_id',
-            ], 403);
+            return $this->error('invalid user_id', 403);
         }
 
         $services = MediaWikiServices::getInstance();
-        $user = $services->getUserFactory()->newFromId($userId);
-        if (! $user || ! $user->getId()) {
-            return $this->getResponseFactory()->createJson([
-                'status' => 'error',
-                'message' => 'user not found',
-            ], 404);
+        $identity = $services->getUserIdentityLookup()->getUserIdentityByUserId($userId);
+        if (! $identity) {
+            return $this->error('user not found', 404);
         }
+        $user = $services->getUserFactory()->newFromUserIdentity($identity);
 
         $session = $this->getSession();
         $session->setUser($user);
@@ -57,6 +46,14 @@ class RestSocialBridge extends SimpleHandler
         $res = new Response;
         $res->setStatus(303);
         $res->setHeader('Location', $location);
+
+        return $res;
+    }
+
+    private function error(string $message, int $status): Response
+    {
+        $res = $this->getResponseFactory()->createJson(['status' => 'error', 'message' => $message]);
+        $res->setStatus($status);
 
         return $res;
     }

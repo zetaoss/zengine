@@ -44,7 +44,7 @@ Most variables are read by `BaseSettings.php`. Set all variables without default
 | `APP_URL` | `$wgServer` |
 | `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD` | `$wgDBserver`, `$wgDBuser`, `$wgDBpassword`. The port is fixed as `3306` and the database name as `zetawiki` (goapp also refers to tables as `zetawiki.*`). |
 | `REDIS_VOLATILE_HOST` | Cache `$wgObjectCaches['redis-volatile']`. Port `6379` is fixed. See [redis.md](redis.md). |
-| `REDIS_PERSIST_HOST` | Session cache `$wgObjectCaches['redis-persist']` and job queue `$wgJobTypeConf`. ZetaExtension authentication state (OTP and linked social logins, `includes/Auth/PersistRedis.php`) also reads tokens written by goapp from here. Port `6379` is fixed. |
+| `REDIS_PERSIST_HOST` | Session cache `$wgObjectCaches['redis-persist']` and job queue `$wgJobTypeConf`. ZetaExtension social login state (`includes/Auth/PersistRedis.php`) also reads tokens written by goapp from here. Port `6379` is fixed. |
 | `MW_SECRET_KEY`, `MW_UPGRADE_KEY` | `$wgSecretKey`, `$wgUpgradeKey` (secrets). |
 | `MW_CDN_SERVERS` | `$wgCdnServers` (comma-separated). |
 | `SHELLBOX_SCORE_URL`, `SHELLBOX_SECRET_KEY` | `$wgShellboxUrls['score']`, `$wgShellboxSecretKey` (the key is secret). |
