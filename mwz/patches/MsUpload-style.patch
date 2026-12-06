@@ -3,7 +3,7 @@
 @@ -1,5 +1,6 @@
  @import 'mediawiki.skin.variables.less';
  
-+.dark { .wikiEditor-ui-toolbar .tabs span.tab a::before, #msupload-select { filter: invert(1) hue-rotate(180deg); } }
++.dark { .wikiEditor-ui-toolbar .tabs span.tab a::before { filter: invert(1) hue-rotate(180deg); } }
  #msupload-select {
  	margin: 0;
  }

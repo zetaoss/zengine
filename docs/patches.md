@@ -8,7 +8,7 @@
 | `ready-tooltip-accesskeys.patch` | `resources/src/mediawiki.page.ready/ready.js` | Omits access-key hints from tooltips. |
 | `skin-defaults-css-vars.patch` | `resources/src/mediawiki.less/mediawiki.skin.defaults.less` | Replaces color values with CSS variables (`var(--…)`). `svelte/src/shared/assets/appcolor-mw.css` defines the values for light and dark themes. |
 | `SyntaxHighlight-attributes.patch` | `extensions/SyntaxHighlight_GeSHi/includes/SyntaxHighlight.php` | Allows attributes such as `run`, `fold`, and `notebook` on `<syntaxhighlight>` for code execution and related features. |
-| `MsUpload-style.patch` | `extensions/MsUpload/resources/MsUpload.less` | Inverts the upload button and toolbar tab icon in dark mode. |
+| `MsUpload-style.patch` | `extensions/MsUpload/resources/MsUpload.less` | Inverts the WikiEditor toolbar tab icon in dark mode; the OOUI upload icon uses the skin's shared icon rule. |
 
 ## Updating a patch
 
