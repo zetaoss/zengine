@@ -31,7 +31,7 @@ Both Redis roles use port `6379`. Set the host variables to a hostname or IP add
 | Social-login tokens (write) | persist | `goapp/server/handlers/auth/social` → `OpenPersist` |
 | Rate limiting | persist | `goapp/server/throttle` → `OpenPersist` |
 | MediaWiki user cache | volatile | `goapp/server/auth` → `OpenVolatile` |
-| OTP and linked-login tokens (read) | persist | ZetaExtension `includes/Auth/PersistRedis.php` |
+| Social login tokens (read) | persist | ZetaExtension `includes/Auth/PersistRedis.php`: one connection per request, 2-second connect and read timeouts; a missing `REDIS_PERSIST_HOST` or an unreachable server is an error |
 | `ping-redis` health-check task | both | `goapp/tasks/pingredis` |
 
 ## MediaWiki
