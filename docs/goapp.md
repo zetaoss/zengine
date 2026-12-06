@@ -87,6 +87,13 @@ Use the `Router` middleware factory to keep `routes.go` declarative.
 - Frontend: `svelte/src/routes/user/[user_name]/UserProfile.svelte`
 - The Activity tab calls the MediaWiki API directly through `mwapi` in Svelte. Contribution flags can be array values such as `"new"` and `"top"`.
 
+### Social login
+
+- Frontend: `svelte/src/routes/login/LoginView.svelte`, `svelte/src/routes/social-join/**`
+- Handlers: `goapp/server/handlers/auth/social/social.go` (OAuth), ZetaExtension `includes/Auth/RestSocialBridge.php` and `RestSocialCreate.php` (MediaWiki session and account)
+- Flow: `/auth/redirect/{provider}` stores the OAuth state in the `social_oauth` cookie and sends the browser to the provider. The callback checks the state and finds or creates the `user_social` row. If it is linked to a user, it stores a `mwbridge:<token>` (60 seconds) in the persist Redis and redirects to `/w/rest.php/social/bridge?token=…`, which logs the browser in and redirects to `returnto`. Otherwise it stores a `socialjoin:<token>` (10 minutes) and redirects to `/social-join/<token>`, where `/w/rest.php/social/create` creates the account, links `user_social` and returns a bridge URL. Both tokens can be used once.
+- Browser binding: the callback also sets the `social_bind` cookie to a random nonce (HttpOnly, SameSite=Lax, ends with the browser session) and puts its SHA-256 in both token payloads as `bind`; `social/create` carries it into the bridge token it makes. `social/bridge` and `social/create` reject a token with 403 unless the request's cookie matches (`includes/Auth/SocialBind.php`), and the bridge clears the cookie after logging in. A token taken from the redirect therefore works only in the browser that finished the OAuth flow, so nobody can log another browser in to their account (login CSRF) or have someone else create an account linked to their social identity. A new login replaces the cookie, so of two logins started in parallel only the later one completes.
+
 ### Write Request
 
 - Frontend: `svelte/src/routes/tool/write-request/**`

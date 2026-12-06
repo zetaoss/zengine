@@ -202,8 +202,11 @@ class RestSocialCreate extends SimpleHandler
         $token = (string) ($data['token'] ?? '');
         $dryrun = (bool) ($data['dryrun'] ?? false);
 
-        $payload = $dryrun ? $this->getToken('socialjoin', $token) : $this->popToken('socialjoin', $token);
-        if (! $payload) {
+        $payload = $this->getToken('socialjoin', $token);
+        if (! $payload || ! SocialBind::matches($this->getRequest(), $payload)) {
+            return $this->json(['status' => 'error', 'code' => 'invalid_token', 'message' => 'invalid token'], 403);
+        }
+        if (! $dryrun && ! $this->popToken('socialjoin', $token)) {
             return $this->json(['status' => 'error', 'code' => 'invalid_token', 'message' => 'invalid token'], 403);
         }
 
@@ -272,6 +275,7 @@ class RestSocialCreate extends SimpleHandler
         $bridgeToken = $this->putToken('mwbridge', [
             'user_id' => (int) $user->getId(),
             'returnto' => (string) ($payload['returnto'] ?? ''),
+            'bind' => (string) ($payload['bind'] ?? ''),
         ], self::MWBRIDGE_TTL);
 
         return $this->json([

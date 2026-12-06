@@ -30,6 +30,7 @@ import (
 const (
 	socialJoinTTL = 600
 	mwBridgeTTL   = 60
+	bindCookie    = "social_bind"
 )
 
 var returntoRE = regexp.MustCompile(`^[\pL\pN _:\-/().%]+$`)
@@ -143,10 +144,17 @@ func Callback(c *serverctx.Context) {
 		return
 	}
 
+	bind, err := setBindCookie(c.W)
+	if err != nil {
+		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
 	if row.UserID.Valid && row.UserID.Int64 > 0 {
 		token, err := putToken(c.Cfg, "mwbridge", app.H{
 			"user_id":  row.UserID.Int64,
 			"returnto": st.Returnto,
+			"bind":     bind,
 		}, mwBridgeTTL)
 		if err != nil {
 			http.Error(c.W, "internal server error", http.StatusInternalServerError)
@@ -161,6 +169,7 @@ func Callback(c *serverctx.Context) {
 		"provider":       provider,
 		"social_id":      socialID,
 		"returnto":       st.Returnto,
+		"bind":           bind,
 	}, socialJoinTTL)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
@@ -540,6 +549,30 @@ func putToken(cfg *config.Config, prefix string, payload app.H, ttlSeconds int) 
 
 func redirectLoginError(c *serverctx.Context, code string) {
 	http.Redirect(c.W, c.R, "/login?error="+url.QueryEscape(code), http.StatusFound)
+}
+
+// setBindCookie ties the tokens of this login to the browser that finished the OAuth flow:
+// the browser keeps a random nonce and the token payload keeps its SHA-256, which
+// ZetaExtension's RestSocialBridge and RestSocialCreate compare. Without it, anyone who
+// obtained a token could make another browser open it and be logged in to their account.
+func setBindCookie(w http.ResponseWriter) (string, error) {
+	nonce, err := randomHex(32)
+	if err != nil {
+		return "", err
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     bindCookie,
+		Value:    nonce,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	return bindHash(nonce), nil
+}
+
+func bindHash(nonce string) string {
+	sum := sha256.Sum256([]byte(nonce))
+	return hex.EncodeToString(sum[:])
 }
 
 func clearCookie(w http.ResponseWriter) {
