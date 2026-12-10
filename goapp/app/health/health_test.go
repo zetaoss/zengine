@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHandler(t *testing.T) {
@@ -40,6 +42,8 @@ func TestHandler(t *testing.T) {
 }
 
 func TestReadyzTimesOutSlowCheck(t *testing.T) {
+	defer func(d time.Duration) { checkTimeout = d }(checkTimeout)
+	checkTimeout = 50 * time.Millisecond
 	release := make(chan struct{})
 	defer close(release)
 	h := Handler(func(context.Context) error { <-release; return nil })
@@ -52,10 +56,26 @@ func TestReadyzTimesOutSlowCheck(t *testing.T) {
 
 func TestStartStopsWithContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	if err := Start(ctx, "127.0.0.1:0", func(context.Context) error { return nil }); err != nil {
+	addr, err := Start(ctx, "127.0.0.1:0", func(context.Context) error { return nil })
+	if err != nil {
 		t.Fatal(err)
 	}
+	resp, err := http.Get("http://" + addr + "/livez")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
 	cancel()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		ln, err := net.Listen("tcp", addr)
+		if err == nil {
+			_ = ln.Close()
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s is still taken after cancel: %v", addr, err)
+		}
+	}
 }
 
 func TestStartFailsWhenAddrIsTaken(t *testing.T) {
@@ -64,7 +84,7 @@ func TestStartFailsWhenAddrIsTaken(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
 	addr := strings.TrimPrefix(srv.URL, "http://")
-	if err := Start(ctx, addr, func(context.Context) error { return nil }); err == nil {
+	if _, err := Start(ctx, addr, func(context.Context) error { return nil }); err == nil {
 		t.Fatalf("Start on taken %s succeeded", addr)
 	}
 }

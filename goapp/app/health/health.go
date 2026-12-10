@@ -18,7 +18,8 @@ const (
 	SchedulerAddr = ":8082"
 )
 
-const checkTimeout = 3 * time.Second
+// checkTimeout is a variable so tests can shorten it.
+var checkTimeout = 3 * time.Second
 
 // Check reports nil when the process can do its work.
 type Check func(ctx context.Context) error
@@ -38,11 +39,12 @@ func Handler(ready Check) http.Handler {
 	return mux
 }
 
-// Start listens on addr and serves the health endpoints in the background until ctx is done.
-func Start(ctx context.Context, addr string, ready Check) error {
+// Start listens on addr and serves the health endpoints in the background until ctx is done. It returns the
+// address it listens on.
+func Start(ctx context.Context, addr string, ready Check) (string, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		return err
+		return "", err
 	}
 	srv := &http.Server{Handler: Handler(ready), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
@@ -56,7 +58,7 @@ func Start(ctx context.Context, addr string, ready Check) error {
 			slog.Error("health server stopped", "addr", addr, "err", err)
 		}
 	}()
-	return nil
+	return ln.Addr().String(), nil
 }
 
 // runCheck gives up after checkTimeout even when the check ignores ctx (asynq's Ping takes none).

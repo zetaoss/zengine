@@ -40,7 +40,7 @@ func buildMySQLDSN(cfg *config.Config) string {
 
 	addr := fmt.Sprintf("tcp(%s:3306)", host)
 	return fmt.Sprintf(
-		"%s:%s@%s/%s?parseTime=true&loc=UTC&charset=utf8mb4&collation=utf8mb4_unicode_ci",
+		"%s:%s@%s/%s?parseTime=true&loc=UTC&charset=utf8mb4&collation=utf8mb4_unicode_ci&timeout=5s",
 		user,
 		pass,
 		addr,

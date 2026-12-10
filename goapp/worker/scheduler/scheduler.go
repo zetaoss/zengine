@@ -63,7 +63,10 @@ func (s *Scheduler) register() error {
 }
 
 func (s *Scheduler) Run(ctx context.Context) error {
-	if err := health.Start(ctx, health.SchedulerAddr, s.Ready); err != nil {
+	// Stops the health server also when the start below fails.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if _, err := health.Start(ctx, health.SchedulerAddr, s.Ready); err != nil {
 		return fmt.Errorf("start health server: %w", err)
 	}
 	if err := s.scheduler.Start(); err != nil {
