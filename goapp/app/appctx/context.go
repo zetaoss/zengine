@@ -16,9 +16,8 @@ import (
 type AppContext struct {
 	Cfg          *config.Config
 	TaskEnqueuer taskctx.Enqueuer
+	dbMu         sync.Mutex
 	db           *gorm.DB
-	dbOnce       sync.Once
-	dbErr        error
 }
 
 func NewAppContext(cfg *config.Config) (*AppContext, error) {
@@ -38,16 +37,21 @@ func (c *AppContext) EnqueueTask(ctx context.Context, task *asynq.Task, opts ...
 	return c.TaskEnqueuer.EnqueueContext(ctx, task, opts...)
 }
 
+// GetDB opens the database on first use and keeps the connection pool. A failed open is not kept: a process
+// that starts before the database is up (a node restart) would otherwise return the same dial error forever.
 func (c *AppContext) GetDB() (*gorm.DB, error) {
+	c.dbMu.Lock()
+	defer c.dbMu.Unlock()
 	if c.db != nil {
 		return c.db, nil
 	}
-	c.dbOnce.Do(func() {
-		if c.Cfg == nil {
-			c.dbErr = gorm.ErrInvalidDB
-			return
-		}
-		c.db, c.dbErr = database.Open(c.Cfg)
-	})
-	return c.db, c.dbErr
+	if c.Cfg == nil {
+		return nil, gorm.ErrInvalidDB
+	}
+	db, err := database.Open(c.Cfg)
+	if err != nil {
+		return nil, err
+	}
+	c.db = db
+	return db, nil
 }
