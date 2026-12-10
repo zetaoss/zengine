@@ -38,6 +38,22 @@ go run ./cmd/scheduler
 - Running multiple schedulers enqueues the same cron tasks from each instance. Keep the deployed scheduler at exactly one replica, and do not combine it with the worker deployment.
 - If the scheduler stops, already-enqueued tasks continue to run, but no cron tasks are created while it is down.
 
+### Health endpoints
+
+The server answers `GET /healthz` on its HTTP port. The worker and scheduler have no HTTP server of their own, so each starts a small one (`goapp/app/health`):
+
+| Process | Address | `/livez` | `/readyz` |
+| --- | --- | --- | --- |
+| worker | `:8081` | 200 while the process runs | Redis (asynq) and database ping |
+| scheduler | `:8082` | 200 while the process runs | Redis (asynq) ping |
+
+- The ports differ because development runs all three processes in one container.
+- `/readyz` returns 503 with the error (`not ready: database: ...`) and gives up after 3 seconds. Use it as a readiness probe so a worker that cannot reach its dependencies shows as not ready instead of failing every task unnoticed.
+- The worker and scheduler are not behind a Service, so not ready blocks no traffic and the worker keeps taking tasks. What readiness gives is visibility (the pod shows `0/1`) and a rolling update that stops when the new pod never becomes ready. Set the probe's `timeoutSeconds` above 3 so a failure records the 503 body rather than a probe timeout.
+- Use `/livez` for the liveness probe. It does not check dependencies, so a Redis or database outage does not restart the processes in a loop; they reconnect on their own.
+- If the health server cannot listen, the process exits with an error.
+- The database DSN sets `timeout=5s`, so opening a connection to a host that does not answer fails in 5 seconds instead of the OS TCP timeout.
+
 The Dockerfile builds `server`, `worker`, `scheduler`, and `tool` binaries into `/app/bin` in the image. Kubernetes selects the process with each container's `command`. The scheduler deployment must run exactly one replica of `/app/bin/scheduler`.
 
 ## Development runtime
