@@ -8,6 +8,7 @@ import (
 
 	"github.com/zetaoss/zengine/goapp/app/appctx"
 	"github.com/zetaoss/zengine/goapp/app/config"
+	"github.com/zetaoss/zengine/goapp/app/health"
 	appredis "github.com/zetaoss/zengine/goapp/app/redis"
 	"github.com/zetaoss/zengine/goapp/worker/registry"
 
@@ -66,11 +67,33 @@ func (w *Worker) registerHandlers() {
 }
 
 func (w *Worker) Run(ctx context.Context) error {
+	if err := health.Start(ctx, health.WorkerAddr, w.Ready); err != nil {
+		return fmt.Errorf("start health server: %w", err)
+	}
 	if err := w.server.Start(w.mux); err != nil {
 		return fmt.Errorf("start asynq server: %w", err)
 	}
 	<-ctx.Done()
 	w.Shutdown()
+	return nil
+}
+
+// Ready reports whether the worker reaches redis, where it takes tasks, and the database most tasks use.
+func (w *Worker) Ready(ctx context.Context) error {
+	if err := w.server.Ping(); err != nil {
+		return fmt.Errorf("redis: %w", err)
+	}
+	db, err := w.appCtx.GetDB()
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	if err := sqlDB.PingContext(ctx); err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
 	return nil
 }
 

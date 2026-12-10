@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/zetaoss/zengine/goapp/app/config"
+	"github.com/zetaoss/zengine/goapp/app/health"
 	appredis "github.com/zetaoss/zengine/goapp/app/redis"
 	"github.com/zetaoss/zengine/goapp/worker/registry"
 
@@ -62,10 +63,21 @@ func (s *Scheduler) register() error {
 }
 
 func (s *Scheduler) Run(ctx context.Context) error {
+	if err := health.Start(ctx, health.SchedulerAddr, s.Ready); err != nil {
+		return fmt.Errorf("start health server: %w", err)
+	}
 	if err := s.scheduler.Start(); err != nil {
 		return err
 	}
 	<-ctx.Done()
 	s.scheduler.Shutdown()
+	return nil
+}
+
+// Ready reports whether the scheduler reaches redis, where it enqueues tasks.
+func (s *Scheduler) Ready(context.Context) error {
+	if err := s.scheduler.Ping(); err != nil {
+		return fmt.Errorf("redis: %w", err)
+	}
 	return nil
 }
