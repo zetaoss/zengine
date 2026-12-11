@@ -236,7 +236,7 @@ final class DisambigService
             return null;
         }
 
-        $html = $parserOutput->getText();
+        $html = $parserOutput->getContentHolderText();
         libxml_use_internal_errors(true);
         $dom = new \DOMDocument;
         $dom->loadHTML('<?xml encoding="utf-8" ?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
