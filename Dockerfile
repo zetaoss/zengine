@@ -49,7 +49,7 @@ RUN --mount=type=bind,from=mlocati/php-extension-installer:2.12.1,source=/usr/bi
     curl -fsSL https://nginx.org/keys/nginx_signing.key | gpg --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg; \
     echo 'deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/mainline/debian trixie nginx' > /etc/apt/sources.list.d/nginx.list; \
     apt-get update; \
-    apt-get install -y --no-install-recommends nginx=1.31.9-1~trixie; \
+    apt-get install -y --no-install-recommends nginx=1.31.11-1~trixie; \
     rm -rf /var/lib/apt/lists/*; \
     ## php extensions
     ## PECL extensions are built from their GitHub tags because pecl.php.net often fails. The redis
