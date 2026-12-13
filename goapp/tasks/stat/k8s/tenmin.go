@@ -8,6 +8,7 @@ import (
 	"github.com/zetaoss/zengine/goapp/app"
 	"github.com/zetaoss/zengine/goapp/app/taskctx"
 	statmodels "github.com/zetaoss/zengine/goapp/models/stat"
+	"github.com/zetaoss/zengine/goapp/tasks/stat/bobapi"
 
 	"gorm.io/gorm/clause"
 )
@@ -64,6 +65,13 @@ func (j *TenMinTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any
 		return FetchMetrics(ctx, bobEndpoint, &at, hourlyMetrics...)
 	}
 	rows, err := missingTenMinRows(end, have, fetch)
+	if len(rows) > 0 && rows[0].Timeslot == end.Format(timeslotLayout) {
+		var dockerStatus dockerStatusResponse
+		if statusErr := bobapi.Get(ctx, bobEndpoint, "/runbox/docker", nil, &dockerStatus); statusErr == nil && dockerStatus.DockerSystemSize != nil {
+			size := float64(*dockerStatus.DockerSystemSize)
+			rows[0].DockerSystemSize = &size
+		}
+	}
 	if len(rows) > 0 {
 		if dbErr := db.Table("stat_k8s_10m").Clauses(clause.OnConflict{UpdateAll: true}).Create(&rows).Error; dbErr != nil {
 			return nil, dbErr

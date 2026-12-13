@@ -50,6 +50,10 @@ type Sample struct {
 // behind them (node pool, namespace, PVC) is configured in bob.
 type Metrics map[string][]Sample
 
+type dockerStatusResponse struct {
+	DockerSystemSize *int64 `json:"docker_system_size"`
+}
+
 // FetchMetrics gets the named metrics (all when names is empty) from bob at the given time
 // (nil: now). bob answers 404 when a name is not configured.
 func FetchMetrics(ctx context.Context, bobEndpoint string, at *time.Time, names ...string) (Metrics, error) {
@@ -221,6 +225,11 @@ func (j *HourlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input
 	}
 
 	row := rowFromMetrics(ts, m)
+	var dockerStatus dockerStatusResponse
+	if err := bobapi.Get(ctx, bobEndpoint, "/runbox/docker", nil, &dockerStatus); err == nil && dockerStatus.DockerSystemSize != nil {
+		size := float64(*dockerStatus.DockerSystemSize)
+		row.DockerSystemSize = &size
+	}
 
 	if err := db.Table("stat_k8s_hourly").AutoMigrate(&statmodels.K8sHourly{}); err != nil {
 		return nil, err

@@ -31,6 +31,7 @@ var StatK8sMetricNames = []string{
 	"crawler_shed",
 	"anon_conn_limit",
 	"crawler_conn_limit",
+	"docker_system_size",
 }
 
 type K8sHourly struct {
@@ -65,6 +66,7 @@ type K8sHourly struct {
 	CrawlerShed           *float64 `gorm:"column:crawler_shed"`
 	AnonConnLimit         *float64 `gorm:"column:anon_conn_limit"`
 	CrawlerConnLimit      *float64 `gorm:"column:crawler_conn_limit"`
+	DockerSystemSize      *float64 `gorm:"column:docker_system_size"`
 }
 
 type K8sDaily struct {
@@ -99,4 +101,5 @@ type K8sDaily struct {
 	CrawlerShed           *float64 `gorm:"column:crawler_shed"`
 	AnonConnLimit         *float64 `gorm:"column:anon_conn_limit"`
 	CrawlerConnLimit      *float64 `gorm:"column:crawler_conn_limit"`
+	DockerSystemSize      *float64 `gorm:"column:docker_system_size"`
 }

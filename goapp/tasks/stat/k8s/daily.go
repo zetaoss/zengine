@@ -49,6 +49,7 @@ type dailyGroup struct {
 	crawlerShed     *float64
 	anonLimit       *float64
 	crawlerLimit    *float64
+	dockerSizes     []float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -94,6 +95,9 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			g.pvcCapacities = append(g.pvcCapacities, h.PVCStorageCapacity)
 		}
 		g.podCounts = append(g.podCounts, h.PodCount)
+		if h.DockerSystemSize != nil {
+			g.dockerSizes = append(g.dockerSizes, *h.DockerSystemSize)
+		}
 		g.zengineGen = max(g.zengineGen, h.ZengineGeneration)
 		// Limits are config snapshots; the day keeps its highest, like the peaks they are drawn with.
 		g.anonLimit = maxMeasured(g.anonLimit, h.AnonConnLimit)
@@ -167,6 +171,7 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			CrawlerShed:           g.crawlerShed,
 			AnonConnLimit:         g.anonLimit,
 			CrawlerConnLimit:      g.crawlerLimit,
+			DockerSystemSize:      medianPointer(g.dockerSizes),
 		}
 		rows = append(rows, d)
 	}
@@ -231,6 +236,14 @@ func medianFloat64(vals []float64) float64 {
 		return sorted[n/2]
 	}
 	return (sorted[(n-1)/2] + sorted[n/2]) / 2.0
+}
+
+func medianPointer(vals []float64) *float64 {
+	if len(vals) == 0 {
+		return nil
+	}
+	median := medianFloat64(vals)
+	return &median
 }
 
 func medianInt(vals []int) int {

@@ -99,6 +99,7 @@
     | 'crawler_shed'
     | 'anon_conn_limit'
     | 'crawler_conn_limit'
+    | 'docker_system_size'
 
   interface K8sResp {
     timeslots: string[]
@@ -132,6 +133,7 @@
     crawler_shed: Array<unknown>
     anon_conn_limit: Array<unknown>
     crawler_conn_limit: Array<unknown>
+    docker_system_size: Array<unknown>
   }
 
   interface GscIndexResp {
@@ -255,6 +257,7 @@
     crawler_shed: [],
     anon_conn_limit: [],
     crawler_conn_limit: [],
+    docker_system_size: [],
   }
   const DEFAULT_LINE_COLOR = '#0891b2'
   const SUB_LINE_COLOR = 'var(--color-a-gray-300)'
@@ -599,6 +602,7 @@
       crawler_shed: Array.isArray(input.crawler_shed) ? input.crawler_shed : [],
       anon_conn_limit: Array.isArray(input.anon_conn_limit) ? input.anon_conn_limit : [],
       crawler_conn_limit: Array.isArray(input.crawler_conn_limit) ? input.crawler_conn_limit : [],
+      docker_system_size: Array.isArray(input.docker_system_size) ? input.docker_system_size : [],
     }
   }
 
@@ -956,6 +960,13 @@
             values: seriesOfK8s(resp, 'pvc_storage_capacity'),
           },
         ],
+      },
+      {
+        key: 'docker-system-size',
+        label: 'Docker System Size',
+        value: lastK8sMetric(resp, 'docker_system_size'),
+        unit: 'bytes',
+        series: [{ label: 'Docker System Size', area: true, values: seriesOfK8s(resp, 'docker_system_size') }],
       },
     ]
   }
