@@ -82,7 +82,7 @@ class RestSocialBridge extends SimpleHandler
         if (str_starts_with($returnto, ':')) {
             $route = substr($returnto, 1);
             if ($route !== '' && $route[0] === '/' && ! str_starts_with($route, '//')) {
-                return $route;
+                return preg_replace_callback('/[^\x21-\x7E]+/', static fn ($m) => rawurlencode($m[0]), $route);
             }
         }
 

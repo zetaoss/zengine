@@ -33,7 +33,11 @@ const (
 	bindCookie    = "social_bind"
 )
 
-var returntoRE = regexp.MustCompile(`^[\pL\pN _:\-/().%]+$`)
+var (
+	returntoRE = regexp.MustCompile(`^[\pL\pN _:\-/().%]+$`)
+	// ":/path?query" is a route on this site, such as a page's history.
+	returntoRouteRE = regexp.MustCompile(`^:/[\pL\pN _:\-/().%?=&+,~!'*;@]*$`)
+)
 
 type oauthCookie struct {
 	Provider string `json:"provider"`
@@ -511,7 +515,7 @@ func sanitizeReturnto(returnto string) string {
 	if strings.Contains(returnto, "://") || strings.Contains(returnto, `\\`) || strings.Contains(returnto, "..") {
 		return ""
 	}
-	if !returntoRE.MatchString(returnto) {
+	if !returntoRE.MatchString(returnto) && !returntoRouteRE.MatchString(returnto) {
 		return ""
 	}
 	return returnto
