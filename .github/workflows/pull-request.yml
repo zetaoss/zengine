@@ -130,8 +130,11 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           push: false
+          load: true
           context: .
           cache-from: type=gha
           cache-to: type=gha,mode=max
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+      - name: Check menus against MediaWiki
+        run: make check-menu IMAGE="${{ steps.meta.outputs.tags }}"

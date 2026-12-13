@@ -18,13 +18,16 @@
     ['usermenu.watchlist', { accesskey: 'l' }],
     ['usermenu.mycontris', { accesskey: 'y' }],
     ['toolbox.upload', { text: '업로드' }],
-    ['toolbox.specialpages', { text: '특수문서' }],
-    'usermenu.logout',
   )
 
   const { wgUserId, wgUserName } = getRLCONF()
   if (wgUserId > 0 && wgUserName) {
-    links = [{ href: `/user/${wgUserName}`, text: '프로필', title: '프로필' }, ...links]
+    links = [
+      { href: `/user/${wgUserName}`, text: '프로필', title: '프로필' },
+      ...links,
+      { href: '/wiki/특수:특수문서', text: '특수문서', title: '특수문서' },
+      ...getLinks('usermenu.logout'),
+    ]
   }
 
   let root: HTMLElement | null = null

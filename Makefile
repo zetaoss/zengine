@@ -54,6 +54,11 @@ check-extension:
 check-skin:
 	node hack/checks.mjs check-skin
 
+# Checks the skin and main user menus against the MediaWiki in a zengine image, e.g. the latest release or a local build.
+.PHONY: check-menu
+check-menu:
+	node hack/check-menu.mjs "$(IMAGE)"
+
 .PHONY: check-svelte
 check-svelte:
 	node hack/checks.mjs check-svelte

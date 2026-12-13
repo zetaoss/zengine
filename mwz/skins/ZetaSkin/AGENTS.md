@@ -18,6 +18,9 @@
 - `SkinZetaSkin::onSkinTemplateNavigation__Universal` copies the page menus into the `menu` JS variable, which the Svelte app renders. The subject and talk links come from `associated-pages` (in MediaWiki 1.43 and later; 1.47 no longer has `namespaces`), stored under the `namespaces` key that `getPageButtons` reads.
 - `skin.json` declares the menus the skin renders (`menus`: `associated-pages`, `views`, `actions`, `user-menu`). Without it MediaWiki 1.47 warns that skins must pass `menus` and builds the deprecated `personal` menu. The template itself renders only the category portlets.
 
+- `getLinks` skips a link MediaWiki does not provide, without an error. MediaWiki moves links between menus (1.44 took `specialpages` out of the toolbox), so `make check-menu IMAGE=<zengine image>` compares the links in `UserMenu.svelte` and `PageMenu.svelte` with the menus of the MediaWiki in the image. CI runs it in the `docker-build` job on the image it just built. It needs no site or account: `hack/check-menu/dump.php` installs MediaWiki on SQLite in a throwaway container and reads the menus as a logged-out user, as an administrator, and on a protected and watched page.
+- A link to the whole site rather than to the page or the user, such as 특수문서, is written as a path in `UserMenu.svelte`, as in the main app's `UserMenu.svelte`. `make check-menu` also checks that the special pages in both files exist.
+
 ## Shared Code
 
 - `mwz/skins/ZetaSkin/svelte/src/shared/` is a symlink to `svelte/src/shared/`.
