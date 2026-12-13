@@ -66,17 +66,6 @@ func (j *TenMinTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any
 		return FetchMetrics(ctx, bobEndpoint, &at, hourlyMetrics...)
 	}
 	rows, err := missingTenMinRows(end, have, fetch)
-	if len(rows) > 0 && rows[0].Timeslot == end.Format(timeslotLayout) {
-		var dockerStatus dockerStatusResponse
-		if statusErr := bobapi.GetRaw(ctx, bobEndpoint, "/runbox/docker", nil, &dockerStatus); statusErr == nil && dockerStatus.DockerSystemSize != nil {
-			size := float64(*dockerStatus.DockerSystemSize)
-			rows[0].DockerSystemSize = &size
-		} else if statusErr != nil {
-			slog.Warn("fetch Bob Docker system size", "err", statusErr)
-		} else if dockerStatus.DiskUsageError != "" {
-			slog.Warn("Bob Docker system size unavailable", "err", dockerStatus.DiskUsageError)
-		}
-	}
 	if len(rows) > 0 {
 		if dbErr := db.Table("stat_k8s_10m").Clauses(clause.OnConflict{UpdateAll: true}).Create(&rows).Error; dbErr != nil {
 			return nil, dbErr
@@ -84,6 +73,17 @@ func (j *TenMinTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch k8s metrics after %d slot(s): %w", len(rows), err)
+	}
+	var dockerStatus dockerStatusResponse
+	if statusErr := bobapi.GetRaw(ctx, bobEndpoint, "/runbox/docker", nil, &dockerStatus); statusErr != nil {
+		slog.Warn("fetch Bob Docker system size", "err", statusErr)
+	} else if dockerStatus.DockerSystemSize != nil {
+		size := float64(*dockerStatus.DockerSystemSize)
+		if updateErr := db.Table("stat_k8s_10m").Where("timeslot = ? AND docker_system_size IS NULL", end.Format(timeslotLayout)).Update("docker_system_size", size).Error; updateErr != nil {
+			return nil, updateErr
+		}
+	} else if dockerStatus.DiskUsageError != "" {
+		slog.Warn("Bob Docker system size unavailable", "err", dockerStatus.DiskUsageError)
 	}
 
 	pruned := db.Table("stat_k8s_10m").Where("timeslot < ?", end.Add(-tenMinKeep).Format(timeslotLayout)).Delete(&statmodels.K8sHourly{})
