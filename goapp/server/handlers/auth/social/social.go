@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -512,7 +513,9 @@ func sanitizeReturnto(returnto string) string {
 	if returnto == "" || len(returnto) > 200 {
 		return ""
 	}
-	if strings.Contains(returnto, "://") || strings.Contains(returnto, `\\`) || strings.Contains(returnto, "..") {
+	// Only the path decides where the browser goes; a query value may hold "..", as in a title, or a URL.
+	path, _, _ := strings.Cut(returnto, "?")
+	if strings.Contains(path, "://") || slices.Contains(strings.Split(path, "/"), "..") {
 		return ""
 	}
 	if !returntoRE.MatchString(returnto) && !returntoRouteRE.MatchString(returnto) {
