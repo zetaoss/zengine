@@ -3,7 +3,8 @@
 // The skin builds its menus from links MediaWiki provides ("toolbox.upload") and skips a missing one without
 // an error, so a link that a MediaWiki upgrade moves or renames just disappears. This installs the image's
 // MediaWiki on SQLite in a throwaway container, with ZetaSkin from the working tree, and fails when
-//   - MediaWiki provides a link the skin asks for in none of the states dump.php sets up, or
+//   - MediaWiki does not provide a link in a state that expects it (EXPECTED),
+//   - the skin asks for a link no state expects, or
 //   - a special page linked by path (/wiki/특수:...) in either user menu does not exist.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -14,6 +15,18 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SKIN = "mwz/skins/ZetaSkin";
 const SKIN_MENUS = [`${SKIN}/svelte/src/components/UserMenu.svelte`, `${SKIN}/svelte/src/components/PageMenu.svelte`];
 const STATIC_MENUS = [SKIN_MENUS[0], "svelte/src/lib/components/navbar/UserMenu.svelte"];
+
+// The links each state set up by dump.php must have. Every link the skin asks for belongs in the states whose
+// readers should see it, so that one lost for ordinary users does not pass because administrators still have it.
+const PAGE = ["views.history", "toolbox.print", "toolbox.permalink", "toolbox.info"];
+const USER = ["userpage", "mytalk", "preferences", "watchlist", "mycontris", "logout"].map((key) => `usermenu.${key}`);
+const EXPECTED = {
+  anon: [...PAGE, "usermenu.login", "usermenu.createaccount"],
+  user: [...PAGE, ...USER, "toolbox.upload", "actions.watch"],
+  "user, watched page": [...PAGE, ...USER, "toolbox.upload", "actions.unwatch"],
+  admin: [...PAGE, ...USER, "toolbox.upload", "actions.watch", "actions.delete", "actions.move", "actions.protect"],
+  "admin, protected page": ["actions.unprotect"],
+};
 
 // find returns { match: [files] } for the first group of every match of re in the files.
 function find(files, re) {
@@ -62,20 +75,29 @@ try {
   process.exit(1);
 }
 
-const provided = new Set(
-  Object.values(dump.menus).flatMap((menu) => Object.entries(menu).flatMap(([group, keys]) => keys.map((key) => `${group}.${key}`))),
+const provided = Object.fromEntries(
+  Object.entries(dump.menus).map(([state, menu]) => [
+    state,
+    Object.entries(menu).flatMap(([group, keys]) => keys.map((key) => `${group}.${key}`)),
+  ]),
 );
+const expected = new Set(Object.values(EXPECTED).flat());
 const problems = [
+  ...Object.entries(EXPECTED).flatMap(([state, keys]) =>
+    keys.filter((link) => !provided[state]?.includes(link)).map((link) => `${state}: MediaWiki does not provide ${link}`),
+  ),
   ...Object.keys(links)
-    .filter((link) => !provided.has(link))
-    .map((link) => `MediaWiki does not provide ${link} (${[...links[link]].join(", ")})`),
+    .filter((link) => !expected.has(link))
+    .map((link) => `${link} (${[...links[link]].join(", ")}) is in no state of EXPECTED in hack/check-menu.mjs`),
+  ...[...expected].filter((link) => !links[link]).map((link) => `EXPECTED in hack/check-menu.mjs has ${link}, but the skin does not ask for it`),
   ...Object.keys(specialPages)
     .filter((page) => !dump.specialPages[page])
     .map((page) => `no such special page: ${page} (${[...specialPages[page]].join(", ")})`),
 ];
 if (problems.length) {
   for (const problem of problems) console.error(`❌ ${problem}`);
-  console.error(`\nMediaWiki provides: ${[...provided].sort().join(", ")}`);
+  console.error("\nMediaWiki provides:");
+  for (const [state, keys] of Object.entries(provided)) console.error(`  ${state}: ${keys.join(", ")}`);
   process.exit(1);
 }
-console.log(`✅ menus: ${Object.keys(links).length} links and ${Object.keys(specialPages).length} special pages match MediaWiki`);
+console.log(`✅ menus: ${Object.keys(links).length} links and ${Object.keys(specialPages).length} special pages match MediaWiki in ${Object.keys(EXPECTED).length} states`);
