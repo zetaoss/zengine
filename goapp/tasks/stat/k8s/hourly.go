@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"sort"
 	"time"
@@ -225,14 +226,26 @@ func (j *HourlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input
 	}
 
 	row := rowFromMetrics(ts, m)
-	var dockerStatus dockerStatusResponse
-	if err := bobapi.Get(ctx, bobEndpoint, "/runbox/docker", nil, &dockerStatus); err == nil && dockerStatus.DockerSystemSize != nil {
-		size := float64(*dockerStatus.DockerSystemSize)
-		row.DockerSystemSize = &size
-	}
 
 	if err := db.Table("stat_k8s_hourly").AutoMigrate(&statmodels.K8sHourly{}); err != nil {
 		return nil, err
+	}
+	liveSlot := timeutil.HourlyEndUTC(time.Now().UTC(), 0)
+	if evaluationTime.Equal(liveSlot) {
+		var dockerStatus dockerStatusResponse
+		if err := bobapi.GetRaw(ctx, bobEndpoint, "/runbox/docker", nil, &dockerStatus); err != nil {
+			slog.Warn("fetch Bob Docker system size", "err", err)
+		} else if dockerStatus.DockerSystemSize != nil {
+			size := float64(*dockerStatus.DockerSystemSize)
+			row.DockerSystemSize = &size
+		}
+	} else {
+		var existing struct {
+			DockerSystemSize *float64 `gorm:"column:docker_system_size"`
+		}
+		if err := db.Table("stat_k8s_hourly").Select("docker_system_size").Where("timeslot = ?", ts).Take(&existing).Error; err == nil {
+			row.DockerSystemSize = existing.DockerSystemSize
+		}
 	}
 
 	if err := db.Table("stat_k8s_hourly").Clauses(clause.OnConflict{

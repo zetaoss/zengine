@@ -41,3 +41,20 @@ func TestGetErrors(t *testing.T) {
 		t.Errorf("bob error: %v", err)
 	}
 }
+
+func TestGetRaw(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"name":"docker2","docker_system_size":20577288630}`)
+	}))
+	defer srv.Close()
+	var out struct {
+		Name string `json:"name"`
+		Size int64  `json:"docker_system_size"`
+	}
+	if err := GetRaw(context.Background(), srv.URL, "/runbox/docker", nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Name != "docker2" || out.Size != 20577288630 {
+		t.Fatalf("unexpected response: %+v", out)
+	}
+}

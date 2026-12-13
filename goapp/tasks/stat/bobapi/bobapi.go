@@ -56,3 +56,27 @@ func Get(ctx context.Context, bobEndpoint, path string, params url.Values, out a
 	}
 	return json.Unmarshal(body.Result, out)
 }
+
+// GetRaw requests a JSON endpoint that does not use bob's status/result envelope.
+func GetRaw(ctx context.Context, bobEndpoint, path string, params url.Values, out any) error {
+	if bobEndpoint == "" {
+		return fmt.Errorf("BOB_ENDPOINT is required")
+	}
+	u := bobEndpoint + path
+	if len(params) > 0 {
+		u += "?" + params.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return &StatusError{Path: path, Status: resp.StatusCode}
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}

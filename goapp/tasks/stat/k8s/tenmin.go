@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/zetaoss/zengine/goapp/app"
@@ -67,9 +68,11 @@ func (j *TenMinTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any
 	rows, err := missingTenMinRows(end, have, fetch)
 	if len(rows) > 0 && rows[0].Timeslot == end.Format(timeslotLayout) {
 		var dockerStatus dockerStatusResponse
-		if statusErr := bobapi.Get(ctx, bobEndpoint, "/runbox/docker", nil, &dockerStatus); statusErr == nil && dockerStatus.DockerSystemSize != nil {
+		if statusErr := bobapi.GetRaw(ctx, bobEndpoint, "/runbox/docker", nil, &dockerStatus); statusErr == nil && dockerStatus.DockerSystemSize != nil {
 			size := float64(*dockerStatus.DockerSystemSize)
 			rows[0].DockerSystemSize = &size
+		} else if statusErr != nil {
+			slog.Warn("fetch Bob Docker system size", "err", statusErr)
 		}
 	}
 	if len(rows) > 0 {
