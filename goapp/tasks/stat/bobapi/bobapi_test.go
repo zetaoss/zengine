@@ -58,3 +58,16 @@ func TestGetRaw(t *testing.T) {
 		t.Fatalf("unexpected response: %+v", out)
 	}
 }
+
+func TestGetRawError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = io.WriteString(w, `{"error":"disk scan failed"}`)
+	}))
+	defer srv.Close()
+	var out map[string]any
+	err := GetRaw(context.Background(), srv.URL, "/runbox/docker", nil, &out)
+	if err == nil || !strings.Contains(err.Error(), "disk scan failed") {
+		t.Fatalf("GetRaw error = %v", err)
+	}
+}

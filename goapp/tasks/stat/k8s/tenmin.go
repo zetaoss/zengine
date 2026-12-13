@@ -73,6 +73,8 @@ func (j *TenMinTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any
 			rows[0].DockerSystemSize = &size
 		} else if statusErr != nil {
 			slog.Warn("fetch Bob Docker system size", "err", statusErr)
+		} else if dockerStatus.DiskUsageError != "" {
+			slog.Warn("Bob Docker system size unavailable", "err", dockerStatus.DiskUsageError)
 		}
 	}
 	if len(rows) > 0 {

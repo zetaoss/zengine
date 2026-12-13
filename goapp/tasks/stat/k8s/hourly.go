@@ -53,6 +53,7 @@ type Metrics map[string][]Sample
 
 type dockerStatusResponse struct {
 	DockerSystemSize *int64 `json:"docker_system_size"`
+	DiskUsageError   string `json:"disk_usage_error"`
 }
 
 // FetchMetrics gets the named metrics (all when names is empty) from bob at the given time
@@ -219,6 +220,7 @@ func (j *HourlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input
 	if err != nil {
 		return nil, fmt.Errorf("invalid timeslot %q: %w", ts, err)
 	}
+	liveSlot := timeutil.HourlyEndUTC(time.Now().UTC(), 0)
 
 	m, err := FetchMetrics(ctx, bobEndpoint, &evaluationTime, hourlyMetrics...)
 	if err != nil {
@@ -230,7 +232,6 @@ func (j *HourlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input
 	if err := db.Table("stat_k8s_hourly").AutoMigrate(&statmodels.K8sHourly{}); err != nil {
 		return nil, err
 	}
-	liveSlot := timeutil.HourlyEndUTC(time.Now().UTC(), 0)
 	if evaluationTime.Equal(liveSlot) {
 		var dockerStatus dockerStatusResponse
 		if err := bobapi.GetRaw(ctx, bobEndpoint, "/runbox/docker", nil, &dockerStatus); err != nil {
@@ -238,8 +239,11 @@ func (j *HourlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input
 		} else if dockerStatus.DockerSystemSize != nil {
 			size := float64(*dockerStatus.DockerSystemSize)
 			row.DockerSystemSize = &size
+		} else if dockerStatus.DiskUsageError != "" {
+			slog.Warn("Bob Docker system size unavailable", "err", dockerStatus.DiskUsageError)
 		}
-	} else {
+	}
+	if row.DockerSystemSize == nil {
 		var existing struct {
 			DockerSystemSize *float64 `gorm:"column:docker_system_size"`
 		}

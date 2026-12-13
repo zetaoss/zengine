@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"time"
@@ -76,7 +77,16 @@ func GetRaw(ctx context.Context, bobEndpoint, path string, params url.Values, ou
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return &StatusError{Path: path, Status: resp.StatusCode}
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		var body struct {
+			Error   string `json:"error"`
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(data, &body)
+		if body.Error == "" {
+			body.Error = body.Message
+		}
+		return &StatusError{Path: path, Status: resp.StatusCode, Message: body.Error}
 	}
 	return json.NewDecoder(resp.Body).Decode(out)
 }
