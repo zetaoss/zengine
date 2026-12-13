@@ -2,6 +2,7 @@
 
 namespace ZetaSkin;
 
+use MediaWiki\SpecialPage\SpecialPage;
 use SkinMustache;
 use ZetaExtension\Disambig\DisambigHooks;
 
@@ -85,6 +86,13 @@ class SkinZetaSkin extends SkinMustache
     public static function onSidebarBeforeOutput($skin, &$sidebar)
     {
         self::$menu['toolbox'] = $sidebar['TOOLBOX'];
+        if ($skin->getUser()->isRegistered()) {
+            self::$menu['toolbox']['specialpages'] = [
+                'id' => 't-specialpages',
+                'href' => SpecialPage::getTitleFor('Specialpages')->getLocalURL(),
+                'text' => $skin->msg('specialpages')->text(),
+            ];
+        }
     }
 
     public static function onMakeGlobalVariablesScript(array &$vars, $out)
