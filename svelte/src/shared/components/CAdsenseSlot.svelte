@@ -80,7 +80,7 @@
   <div class="mx-auto w-full max-w-180">
     <ins
       bind:this={adInsEl}
-      class="adsbygoogle block w-full!"
+      class="adsbygoogle block"
       data-ad-client={adClient}
       data-ad-slot={adSlot}
       data-ad-format="horizontal"
