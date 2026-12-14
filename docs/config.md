@@ -49,6 +49,7 @@ Most variables are read by `BaseSettings.php`. Set all variables without default
 | `MW_CDN_SERVERS` | `$wgCdnServers` (comma-separated). |
 | `SHELLBOX_SCORE_URL`, `SHELLBOX_SECRET_KEY` | `$wgShellboxUrls['score']`, `$wgShellboxSecretKey` (the key is secret). |
 | `AVATAR_BASE_URL`, `GA_MEASUREMENT_ID`, `AD_CLIENT`, `AD_SLOTS` | Skin constants (see below). |
+| `YOUTUBE_API_KEY` | Optional YouTube Data API v3 key for interactive playlist panels (the key is secret). |
 | `MW_INSTALL_PATH` | ZetaExtension maintenance scripts. The image sets this to the MediaWiki directory (`dev`: `/var/www/html`, `prod`: `/app/w`). |
 
 ## MediaWiki settings files
@@ -71,6 +72,7 @@ PHP settings files carry no comments; the reasons behind non-obvious values are 
 
 - **Localisation cache**: `$wgLocalisationCacheConf['store'] = 'files'` with `$wgCacheDirectory = "$IP/cache"` keeps the cache in container-local CDB files instead of the `l10n_cache` table. Each container fills it on first use and rebuilds it when message files change. Not `'array'`: OPcache does not revalidate timestamps in production, so rebuilt PHP files would not be picked up.
 - **`$wgAuthenticationTokenVersion`**: mixed into every session and "keep me logged in" token. Bumping it (for example `'1'` → `'2'`) logs every user out, e.g. after a session or `$wgSecretKey` leak. Removing it would also log everyone out once, since the default is `null`.
+- **`$wgEmbedVideoRequireConsent`**: Set to `false` to render the standard player directly for standalone videos and playlists. Visible players can contact their providers before a visitor starts playback.
 - **`$wgUseParsoidParser`**: MediaWiki 1.47 enables Parsoid by default; set to `false` during the 1.43 → 1.47 upgrade to keep the legacy parser until ZetaSkin, ZetaExtension, and extension compatibility with Parsoid rendering is verified in a separate migration.
 - **Sitemap** (`$wgSitemapApiConfig`, `$wgSitemapNamespaces`): MediaWiki serves the sitemap at `/w/rest.php/site/v1/sitemap/0`. It lists only articles (`NS_MAIN`) and skips redirects, so search engines see only real pages. `lastmod` is the page's `page_touched` time, which also changes when a template the page uses changes. robots.txt must allow this path and give it as `Sitemap:`, because `/w/` is otherwise disallowed.
 

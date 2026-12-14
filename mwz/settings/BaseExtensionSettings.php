@@ -45,6 +45,8 @@ wfLoadExtension('SimpleMermaid');
 wfLoadExtension('TemplateStyles');
 wfLoadExtension('ZetaExtension');
 
+$wgEmbedVideoRequireConsent = false;
+
 $wgOAuth2PrivateKey = '/run/secrets/oauth2/private.key';
 $wgOAuth2PublicKey = '/run/secrets/oauth2/public.key';
 $wgMWOAuthSharedUserIDs = true;
