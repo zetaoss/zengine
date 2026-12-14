@@ -62,6 +62,11 @@
   },
   "RestRoutes": [
     {
+      "path": "/youtube/playlist/{id}",
+      "method": "GET",
+      "class": "ZetaExtension\\YouTube\\RestPlaylist"
+    },
+    {
       "path": "/binder/{pageid}",
       "method": "GET",
       "class": "ZetaExtension\\Binder\\RestBinder"

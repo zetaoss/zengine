@@ -42,7 +42,7 @@ MediaWiki reads its Redis connection settings from the environment variables abo
 | --- | --- |
 | `$wgObjectCaches['redis-volatile']` (main, message, and language-converter caches) | volatile |
 | `$wgParserCacheType` (`CACHE_DB`, `$wgParserCacheExpireTime = 86400 * 30`) | MariaDB `objectcache` |
-| `$wgObjectCaches['redis-persist']` (`$wgSessionCacheType`) | persist |
+| `$wgObjectCaches['redis-persist']` (`$wgSessionCacheType`, YouTube playlist rate limits) | persist |
 | `$wgJobTypeConf['default']` (`JobQueueRedis`) | persist |
 
 `redis-volatile` and `redis-persist` are cache configuration IDs in MediaWiki; each reads its host from the corresponding environment variable.

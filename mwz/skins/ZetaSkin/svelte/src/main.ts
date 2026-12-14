@@ -16,6 +16,7 @@ import '#shared/ui/toast/ToastHost.svelte'
 
 import shortcutForPageButtons from '#lib/utils/shortcutForPageButtons.ts'
 import wikitableScroll from '#lib/utils/wikitableScroll.ts'
+import { mountYouTubeEmbeds } from '#lib/utils/youtubePlaylist.ts'
 import setupWikiCompatibility from './utils/wikiCompatibility'
 import { setTrackingGate } from '#shared/stores/trackingStore.ts'
 import { runVisibleHeightsUpdater } from '#lib/utils/runVisibleHeightsUpdater.ts'
@@ -26,6 +27,7 @@ setTrackingGate(() => window.RLCONF?.wgAction === 'view' && (window.RLCONF?.wgUs
 
 runVisibleHeightsUpdater()
 mountRunbox()
+mountYouTubeEmbeds()
 shortcutForPageButtons()
 wikitableScroll()
 setupWikiCompatibility()
