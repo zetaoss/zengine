@@ -120,21 +120,25 @@ jobs:
           BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" node -e "const fs = require('node:fs'); fs.writeFileSync('svelte/src/shared/version.json', JSON.stringify({ gitVersion: process.env.APP_VERSION, gitCommit: process.env.GIT_COMMIT, buildDate: process.env.BUILD_DATE }, null, 2) + '\n')"
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build
         uses: docker/build-push-action@v7
         with:
           push: false
-          load: true
+          load: false
+          target: prod
           context: .
           cache-from: type=gha
-          cache-to: type=gha,mode=max
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+      - name: Collect special pages for menu check
+        id: menu-special-pages
+        run: echo "json=$(node hack/check-menu.mjs --special-pages)" >> "$GITHUB_OUTPUT"
+      - name: Dump menus from MediaWiki
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: check-menu
+          outputs: type=local,dest=/tmp/check-menu-out
+          cache-from: type=gha
+          build-args: |
+            CHECK_MENU_SPECIAL_PAGES=${{ steps.menu-special-pages.outputs.json }}
       - name: Check menus against MediaWiki
-        run: make check-menu IMAGE="${{ steps.meta.outputs.tags }}"
+        run: node hack/check-menu.mjs --dump /tmp/check-menu-out/dump.json

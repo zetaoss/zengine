@@ -38,16 +38,35 @@ function find(files, re) {
   return found;
 }
 
-const image = process.argv[2];
-if (!image) {
-  console.error("usage: node hack/check-menu.mjs <image>");
-  process.exit(2);
-}
-
 const links = find(SKIN_MENUS, /'((?:actions|namespaces|toolbox|usermenu|views)\.[\w-]+)'/g);
 const specialPages = find(STATIC_MENUS, /['"`]\/wiki\/(특수:[^'"`?#]+)/g);
 
-const script = `
+const [arg1, arg2] = process.argv.slice(2);
+if (arg1 === "--special-pages") {
+  console.log(JSON.stringify(Object.keys(specialPages)));
+  process.exit(0);
+}
+
+let dump;
+if (arg1 === "--dump") {
+  if (!arg2) {
+    console.error("usage: node hack/check-menu.mjs --dump <path>");
+    process.exit(2);
+  }
+  try {
+    dump = JSON.parse(readFileSync(arg2, "utf8"));
+  } catch (err) {
+    console.error(`❌ cannot read the menus from ${arg2}: ${err.message}`);
+    process.exit(1);
+  }
+} else {
+  const image = arg1;
+  if (!image) {
+    console.error("usage: node hack/check-menu.mjs <image> | --special-pages | --dump <path>");
+    process.exit(2);
+  }
+
+  const script = `
 export MW_CONFIG_FILE=/tmp/check-menu/LocalSettings.php
 mkdir /tmp/check-menu
 cd "$MW_INSTALL_PATH"
@@ -56,23 +75,23 @@ php maintenance/run.php install --dbtype sqlite --dbname menu --dbpath /tmp/chec
 cp /check-menu/LocalSettings.php "$MW_CONFIG_FILE"
 php /check-menu/dump.php
 `;
-const result = spawnSync(
-  "docker",
-  [
-    "run", "--rm", "-i", "--network", "none", "--entrypoint", "bash",
-    "-v", `${ROOT}/hack/check-menu:/check-menu:ro`,
-    "-v", `${ROOT}/${SKIN}:/app/${SKIN}:ro`,
-    image, "-euo", "pipefail", "-c", script,
-  ],
-  { input: JSON.stringify(Object.keys(specialPages)), encoding: "utf8" },
-);
-let dump;
-try {
-  if (result.status !== 0) throw new Error(result.error?.message ?? `docker run exited with ${result.status}`);
-  dump = JSON.parse(result.stdout);
-} catch (err) {
-  console.error(`${result.stderr ?? ""}${result.stdout ?? ""}\n❌ cannot read the menus from MediaWiki: ${err.message}`);
-  process.exit(1);
+  const result = spawnSync(
+    "docker",
+    [
+      "run", "--rm", "-i", "--network", "none", "--entrypoint", "bash",
+      "-v", `${ROOT}/hack/check-menu:/check-menu:ro`,
+      "-v", `${ROOT}/${SKIN}:/app/${SKIN}:ro`,
+      image, "-euo", "pipefail", "-c", script,
+    ],
+    { input: JSON.stringify(Object.keys(specialPages)), encoding: "utf8" },
+  );
+  try {
+    if (result.status !== 0) throw new Error(result.error?.message ?? `docker run exited with ${result.status}`);
+    dump = JSON.parse(result.stdout);
+  } catch (err) {
+    console.error(`${result.stderr ?? ""}${result.stdout ?? ""}\n❌ cannot read the menus from MediaWiki: ${err.message}`);
+    process.exit(1);
+  }
 }
 
 const provided = Object.fromEntries(

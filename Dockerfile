@@ -183,14 +183,19 @@ RUN apt-get update \
     && corepack prepare pnpm@11 --activate
 
 WORKDIR /app
-COPY . .
-RUN pnpm -C svelte                    install --frozen-lockfile
-RUN pnpm -C mwz/skins/ZetaSkin/svelte install --frozen-lockfile
-RUN node hack/version-sync.mjs
-RUN pnpm -C svelte                    run build
-RUN pnpm -C mwz/skins/ZetaSkin/svelte run build
-# The runtime needs only the build output, not the build dependencies.
-RUN rm -rf svelte/node_modules mwz/skins/ZetaSkin/svelte/node_modules
+COPY svelte/package.json svelte/pnpm-lock.yaml svelte/pnpm-workspace.yaml svelte/
+COPY mwz/skins/ZetaSkin/svelte/package.json mwz/skins/ZetaSkin/svelte/pnpm-lock.yaml mwz/skins/ZetaSkin/svelte/pnpm-workspace.yaml mwz/skins/ZetaSkin/svelte/
+RUN pnpm -C svelte                    install --frozen-lockfile \
+    && pnpm -C mwz/skins/ZetaSkin/svelte install --frozen-lockfile
+
+COPY hack/version-sync.mjs hack/
+COPY svelte/ svelte/
+COPY mwz/extensions/ZetaExtension/ mwz/extensions/ZetaExtension/
+COPY mwz/skins/ZetaSkin/ mwz/skins/ZetaSkin/
+RUN node hack/version-sync.mjs \
+    && pnpm -C svelte                    run build \
+    && pnpm -C mwz/skins/ZetaSkin/svelte run build-only \
+    && rm -rf mwz/skins/ZetaSkin/svelte
 
 FROM --platform=$BUILDPLATFORM golang:1.25-trixie AS gobuild
 
@@ -206,6 +211,27 @@ RUN mkdir -p /out/bin \
         ./cmd/scheduler \
         ./cmd/tool
 
+FROM base AS check-menu-dump
+
+ARG CHECK_MENU_SPECIAL_PAGES='[]'
+ENV MW_INSTALL_PATH=/var/www/html
+
+COPY mwz/settings/LocalSettings.php mwz/settings/BaseSettings.php mwz/settings/BaseExtensionSettings.php /var/www/html/
+COPY mwz/skins/ZetaSkin/ /app/mwz/skins/ZetaSkin/
+RUN --mount=type=bind,source=hack/check-menu,target=/check-menu \
+    set -eu; \
+    ln -s /app/mwz/skins/ZetaSkin /var/www/html/skins/ZetaSkin; \
+    export MW_CONFIG_FILE=/tmp/check-menu/LocalSettings.php; \
+    mkdir /tmp/check-menu; \
+    cd "$MW_INSTALL_PATH"; \
+    php maintenance/run.php install --dbtype sqlite --dbname menu --dbpath /tmp/check-menu --confpath /tmp/check-menu \
+      --server http://localhost --pass "$(head -c 16 /dev/urandom | base64)" check-menu Admin >&2; \
+    cp /check-menu/LocalSettings.php "$MW_CONFIG_FILE"; \
+    printf '%s' "$CHECK_MENU_SPECIAL_PAGES" | php /check-menu/dump.php > /tmp/menu-dump.json
+
+FROM scratch AS check-menu
+COPY --from=check-menu-dump /tmp/menu-dump.json /dump.json
+
 FROM base AS prod
 
 ENV MW_INSTALL_PATH=/app/w
@@ -214,8 +240,10 @@ ENV MW_INSTALL_PATH=/app/w
 # changes. Done after the application COPY, it rewrote MediaWiki and the extensions into a new
 # layer on every release.
 RUN set -eux \
-    && mkdir /app \
+    && mkdir -p /app/mwz/extensions /app/mwz/skins \
     && mv /var/www/html /app/w \
+    && ln -s ../../mwz/extensions/ZetaExtension /app/w/extensions/ZetaExtension \
+    && ln -s ../../mwz/skins/ZetaSkin           /app/w/skins/ZetaSkin \
     && chown www-data:www-data -R /app/w
 
 # MediaWiki settings (docs/config.md). The deployment provides SiteSettings.php and SiteExtensionSettings.php.
@@ -223,9 +251,7 @@ RUN set -eux \
 COPY --chown=www-data:www-data mwz/settings/LocalSettings.php mwz/settings/BaseSettings.php mwz/settings/BaseExtensionSettings.php /app/w/
 
 # Go binaries before the application: goapp changes less often, so this layer is often reused too.
-COPY --from=gobuild   --chown=www-data:www-data /out/bin/ /app/bin/
-COPY --from=nodebuild --chown=www-data:www-data /app      /app
-
-RUN set -eux \
-    && ln -rs /app/mwz/extensions/ZetaExtension /app/w/extensions/ \
-    && ln -rs /app/mwz/skins/ZetaSkin           /app/w/skins/
+COPY --from=gobuild   --chown=www-data:www-data /out/bin/                         /app/bin/
+COPY --from=nodebuild --chown=www-data:www-data /app/svelte/dist/                 /app/svelte/dist/
+COPY --from=nodebuild --chown=www-data:www-data /app/mwz/extensions/ZetaExtension /app/mwz/extensions/ZetaExtension
+COPY --from=nodebuild --chown=www-data:www-data /app/mwz/skins/ZetaSkin           /app/mwz/skins/ZetaSkin
