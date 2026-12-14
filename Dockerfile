@@ -213,7 +213,7 @@ RUN mkdir -p /out/bin \
 
 FROM base AS check-menu-dump
 
-ARG CHECK_MENU_SPECIAL_PAGES='[]'
+ARG CHECK_MENU_SPECIAL_PAGES_B64=W10=
 ENV MW_INSTALL_PATH=/var/www/html
 
 COPY mwz/settings/LocalSettings.php mwz/settings/BaseSettings.php mwz/settings/BaseExtensionSettings.php /var/www/html/
@@ -227,7 +227,7 @@ RUN --mount=type=bind,source=hack/check-menu,target=/check-menu \
     php maintenance/run.php install --dbtype sqlite --dbname menu --dbpath /tmp/check-menu --confpath /tmp/check-menu \
       --server http://localhost --pass "$(head -c 16 /dev/urandom | base64)" check-menu Admin >&2; \
     cp /check-menu/LocalSettings.php "$MW_CONFIG_FILE"; \
-    printf '%s' "$CHECK_MENU_SPECIAL_PAGES" | php /check-menu/dump.php > /tmp/menu-dump.json
+    printf '%s' "$CHECK_MENU_SPECIAL_PAGES_B64" | base64 -d | php /check-menu/dump.php > /tmp/menu-dump.json
 
 FROM scratch AS check-menu
 COPY --from=check-menu-dump /tmp/menu-dump.json /dump.json
