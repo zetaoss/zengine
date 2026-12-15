@@ -41,7 +41,7 @@
 </a>
 
 {#if children?.length > 0}
-  <ul class="p-0 list-none" role="list">
+  <ul class="p-0 list-none" role="list" data-toc-level={depth + 2}>
     {#each children as s (s.index ?? s.anchor)}
       <li class="m-0">
         <TocNode section={s} {targetIds} depth={depth + 1} {showRail} {onNavigate} />

@@ -1,7 +1,15 @@
 <script lang="ts">
   import ZModal from '#shared/ui/ZModal.svelte'
   import ZToggle from '#shared/ui/ZToggle.svelte'
-  import { setHeadingNumbers, setTheme, siteSettings, type Theme } from '#shared/utils/siteSettings.ts'
+  import {
+    setHeadingNumbers,
+    setTheme,
+    setTocDepth,
+    siteSettings,
+    type Theme,
+    TOC_DEPTHS,
+    type TocDepth,
+  } from '#shared/utils/siteSettings.ts'
 
   export let show = false
   export let onClose: () => void
@@ -29,6 +37,19 @@
     <div class="flex items-center justify-between gap-4">
       <span>문단 번호 표시</span>
       <ZToggle label="문단 번호 표시" checked={$siteSettings.headingNumbers} onchange={({ checked }) => setHeadingNumbers(checked)} />
+    </div>
+    <div class="flex items-center justify-between gap-4">
+      <label for="site-toc-depth">목차 깊이</label>
+      <select
+        id="site-toc-depth"
+        class="z-select w-auto!"
+        value={$siteSettings.tocDepth}
+        onchange={(e) => setTocDepth(Number(e.currentTarget.value) as TocDepth)}
+      >
+        {#each TOC_DEPTHS as depth (depth)}
+          <option value={depth}>{depth === 6 ? '6단계 (기본)' : `${depth}단계`}</option>
+        {/each}
+      </select>
     </div>
   </div>
 </ZModal>

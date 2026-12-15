@@ -35,7 +35,7 @@ class StaticMarkup
 
         $children = $s['array-sections'] ?? [];
         if ($children) {
-            $html .= ' <ul class="p-0 list-none" role="list">';
+            $html .= ' <ul class="p-0 list-none" role="list" data-toc-level="'.($depth + 2).'">';
             foreach ($children as $c) {
                 $html .= '<li class="m-0">'.self::tocNode($c, $depth + 1).'</li>';
             }
