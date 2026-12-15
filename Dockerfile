@@ -46,6 +46,7 @@ RUN --mount=type=bind,from=mlocati/php-extension-installer:2.12.1,source=/usr/bi
     rm -rf /tmp/redis
 
 RUN set -eux; \
+    echo bench-nginx-only >/dev/null; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         ca-certificates \
