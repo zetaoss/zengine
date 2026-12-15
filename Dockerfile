@@ -195,14 +195,14 @@ RUN set -eux \
 
 # MediaWiki settings (docs/config.md). The deployment provides SiteSettings.php and SiteExtensionSettings.php.
 # Copied after the move, so a settings change does not rebuild the MediaWiki layer.
-COPY --link --chown=www-data:www-data mwz/settings/LocalSettings.php mwz/settings/BaseSettings.php mwz/settings/BaseExtensionSettings.php /app/w/
+COPY --link --chown=33:33 mwz/settings/LocalSettings.php mwz/settings/BaseSettings.php mwz/settings/BaseExtensionSettings.php /app/w/
 
 # Go binaries before the application: goapp changes less often, so this layer is often reused too.
-COPY --link --from=gobuild   --chown=www-data:www-data /out/bin/                                      /app/bin/
-COPY --link --from=nodebuild --chown=www-data:www-data /app/svelte/dist/                              /app/svelte/dist/
-COPY --link --chown=www-data:www-data mwz/extensions/ZetaExtension/                                   /app/mwz/extensions/ZetaExtension/
-COPY --link --from=nodebuild --chown=www-data:www-data /app/mwz/extensions/ZetaExtension/extension.json /app/mwz/extensions/ZetaExtension/extension.json
-COPY --link --chown=www-data:www-data mwz/skins/ZetaSkin/includes/                                    /app/mwz/skins/ZetaSkin/includes/
-COPY --link --chown=www-data:www-data mwz/skins/ZetaSkin/templates/                                   /app/mwz/skins/ZetaSkin/templates/
-COPY --link --from=nodebuild --chown=www-data:www-data /app/mwz/skins/ZetaSkin/dist/                  /app/mwz/skins/ZetaSkin/dist/
-COPY --link --from=nodebuild --chown=www-data:www-data /app/mwz/skins/ZetaSkin/skin.json              /app/mwz/skins/ZetaSkin/skin.json
+COPY --link --from=gobuild   --chown=33:33 /out/bin/                                      /app/bin/
+COPY --link --from=nodebuild --chown=33:33 /app/svelte/dist/                              /app/svelte/dist/
+COPY --link --chown=33:33 mwz/extensions/ZetaExtension/                                   /app/mwz/extensions/ZetaExtension/
+COPY --link --from=nodebuild --chown=33:33 /app/mwz/extensions/ZetaExtension/extension.json /app/mwz/extensions/ZetaExtension/extension.json
+COPY --link --chown=33:33 mwz/skins/ZetaSkin/includes/                                    /app/mwz/skins/ZetaSkin/includes/
+COPY --link --chown=33:33 mwz/skins/ZetaSkin/templates/                                   /app/mwz/skins/ZetaSkin/templates/
+COPY --link --from=nodebuild --chown=33:33 /app/mwz/skins/ZetaSkin/dist/                  /app/mwz/skins/ZetaSkin/dist/
+COPY --link --from=nodebuild --chown=33:33 /app/mwz/skins/ZetaSkin/skin.json              /app/mwz/skins/ZetaSkin/skin.json
