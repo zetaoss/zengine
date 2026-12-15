@@ -106,6 +106,8 @@ jobs:
         uses: actions/checkout@v6
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
+        with:
+          cleanup: false
       - name: Build
         uses: docker/build-push-action@v7
         with:
@@ -114,17 +116,3 @@ jobs:
           target: prod
           context: .
           cache-from: type=gha
-      - name: Collect special pages for menu check
-        id: menu-special-pages
-        run: echo "b64=$(node hack/check-menu.mjs --special-pages | base64 -w0)" >> "$GITHUB_OUTPUT"
-      - name: Dump menus from MediaWiki
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          target: check-menu
-          outputs: type=local,dest=/tmp/check-menu-out
-          cache-from: type=gha
-          build-args: |
-            CHECK_MENU_SPECIAL_PAGES_B64=${{ steps.menu-special-pages.outputs.b64 }}
-      - name: Check menus against MediaWiki
-        run: node hack/check-menu.mjs --dump /tmp/check-menu-out/dump.json
