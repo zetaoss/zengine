@@ -54,10 +54,10 @@ check-extension:
 check-skin:
 	node hack/checks.mjs check-skin
 
-# Checks the skin and main user menus against the MediaWiki in a zengine image, e.g. the latest release or a local build.
+# Checks the skin and main user menus against the committed MediaWiki fixture (hack/check-menu/fixture.json).
 .PHONY: check-menu
 check-menu:
-	node hack/check-menu.mjs "$(IMAGE)"
+	node hack/checks.mjs check-menu
 
 .PHONY: check-svelte
 check-svelte:
@@ -102,3 +102,10 @@ check-goapp:
 composer-lock:
 	docker build --target base --build-arg COMPOSER_MODE=update -t zengine-base:composer-lock .
 	docker run --rm --entrypoint cat zengine-base:composer-lock /var/www/html/composer.lock > hack/mediawiki-composer.lock
+
+# Regenerate hack/check-menu/fixture.json from the base image.
+# Run after changing the mediawiki base image, mwz/patches, mwz/settings/BaseSettings.php, or ZetaSkin PHP.
+.PHONY: menu-fixture
+menu-fixture:
+	docker build --target base -t zengine-base:menu-fixture .
+	node hack/check-menu.mjs --update zengine-base:menu-fixture

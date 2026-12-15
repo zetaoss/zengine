@@ -42,15 +42,28 @@ class DumpMenu extends Maintenance
         }
         $menus['admin, protected page'] = $this->menu($title, $admin);
 
-        $specialPages = [];
-        foreach (json_decode(stream_get_contents(STDIN), true) as $name) {
-            $special = Title::newFromText($name);
-            $specialPages[$name] = $special && $special->isSpecialPage()
-                ? $services->getSpecialPageFactory()->resolveAlias($special->getDBkey())[0]
-                : null;
-        }
+        $contentLang = $services->getContentLanguage();
+        $spf = $services->getSpecialPageFactory();
+        $specialPrefix = $contentLang->getNsText(NS_SPECIAL) . ':';
+        $aliases = $contentLang->getSpecialPageAliases();
 
-        $this->output(json_encode(['menus' => $menus, 'specialPages' => $specialPages], JSON_UNESCAPED_UNICODE));
+        $specialPages = [];
+        foreach (array_unique(array_merge($spf->getNames(), array_keys($aliases))) as $canonical) {
+            $candidates = array_merge([$canonical], $aliases[$canonical] ?? []);
+            foreach ($candidates as $alias) {
+                $key = $specialPrefix . str_replace('_', ' ', $alias);
+                $special = Title::newFromText($key);
+                if ($special && $special->isSpecialPage()) {
+                    $resolved = $spf->resolveAlias($special->getDBkey())[0];
+                    if ($resolved !== null) {
+                        $specialPages[$key] = $resolved;
+                    }
+                }
+            }
+        }
+        ksort($specialPages);
+
+        $this->output(json_encode(['menus' => $menus, 'specialPages' => $specialPages], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . "\n");
     }
 
     private function menu($title, $user)

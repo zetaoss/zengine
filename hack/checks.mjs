@@ -65,9 +65,15 @@ async function checkMwExtensions(run) {
   await run("node", ["hack/extensions.mjs", "check"], { fix: "make extensions-lock" });
 }
 
+// Skin and navbar menus match the committed MediaWiki menu fixture, and the fixture is up to date.
+async function checkMenu(run) {
+  await run("node", ["hack/check-menu.mjs"], { fix: "make menu-fixture" });
+}
+
 // group names the CI job that runs a check (pull-request.yml), so each job sets up only its own tools.
 const cachedChecks = [
   { name: "check-mw-extensions", group: "svelte", paths: ["mwz/extensions.yaml", "mwz/extensions.lock", "hack/extensions.mjs", "hack/package.json", "hack/pnpm-lock.yaml"], action: checkMwExtensions },
+  { name: "check-menu", group: "svelte", paths: ["Dockerfile", "mwz/patches", "mwz/settings/BaseSettings.php", "mwz/skins/ZetaSkin", "svelte/src/lib/components/navbar/UserMenu.svelte", "hack/check-menu", "hack/check-menu.mjs"], action: checkMenu },
   { name: "check-extension", group: "php", paths: ["mwz/extensions/ZetaExtension"], action: (run) => checkExtension(run, "mwz/extensions/ZetaExtension") },
   { name: "check-skin", group: "php", paths: ["mwz/skins/ZetaSkin"], action: (run) => checkExtension(run, "mwz/skins/ZetaSkin") },
   { name: "check-main-svelte", group: "svelte", paths: ["svelte", "mwz/skins/ZetaSkin/svelte/src", "hack/svelte-common-deps.mjs", "hack/check-shared.mjs", "pnpm-lock.yaml", "package.json"], action: checkMainSvelte },

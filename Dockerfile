@@ -27,45 +27,18 @@ COPY hack/extensions.mjs hack/
 COPY mwz/extensions.yaml mwz/extensions.lock mwz/
 RUN EXTENSIONS_DIR=/extensions node hack/extensions.mjs install
 
-# https://github.com/wikimedia/mediawiki-docker/blob/main/1.47/fpm/Dockerfile (PR #176)
-FROM php:8.3.37-fpm AS base
+# Pin by digest so base image updates change the image input hash and require regenerating the menu fixture.
+FROM mediawiki:1.47.0-fpm@sha256:d67421c8572e48dd3f0daee5830446cb0b7b30d18f83bdc1c4a62f7a6baeff83 AS base
 
 # install-php-extensions comes from a pinned image and is mounted only for this step, so builds are
 # reproducible and it does not stay in the image.
+# PECL extensions are built from their GitHub tags because pecl.php.net often fails. The redis
+# clone includes the bundled liblzf submodule, which GitHub source tarballs omit.
 RUN --mount=type=bind,from=mlocati/php-extension-installer:2.12.1,source=/usr/bin/install-php-extensions,target=/usr/local/bin/install-php-extensions \
     set -eux; \
-    ## system packages
-    apt-get update; \
-    apt-get install -y --no-install-recommends \
-        ## mediawiki-docker
-        git \
-        imagemagick \
-        librsvg2-bin \
-        python3 \
-        ## zengine
-        ca-certificates \
-        curl \
-        gnupg; \
-    curl -fsSL https://nginx.org/keys/nginx_signing.key | gpg --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg; \
-    echo 'deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/mainline/debian trixie nginx' > /etc/apt/sources.list.d/nginx.list; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends nginx=1.31.11-1~trixie; \
-    rm -rf /var/lib/apt/lists/*; \
-    ## php extensions
-    ## PECL extensions are built from their GitHub tags because pecl.php.net often fails. The redis
-    ## clone includes the bundled liblzf submodule, which GitHub source tarballs omit.
     git clone --quiet --depth 1 --branch 6.3.0 --recurse-submodules --shallow-submodules \
         https://github.com/phpredis/phpredis.git /tmp/redis; \
     install-php-extensions \
-        ## mediawiki-docker
-        krakjoe/apcu@v5.1.28 \
-        calendar \
-        intl \
-        wikimedia/mediawiki-php-luasandbox@4.1.2 \
-        mbstring \
-        mysqli \
-        opcache \
-        ## zengine
         pcntl \
         pdo_mysql \
         /tmp/redis \
@@ -73,21 +46,17 @@ RUN --mount=type=bind,from=mlocati/php-extension-installer:2.12.1,source=/usr/bi
         zip; \
     rm -rf /tmp/redis
 
-RUN { \
-        echo 'opcache.memory_consumption=128'; \
-        echo 'opcache.interned_strings_buffer=8'; \
-        echo 'opcache.max_accelerated_files=4000'; \
-        echo 'opcache.revalidate_freq=60'; \
-    } > /usr/local/etc/php/conf.d/opcache-recommended.ini
-
-ENV MEDIAWIKI_MAJOR_VERSION=1.47
-ENV MEDIAWIKI_VERSION=1.47.0
 RUN set -eux; \
-    curl -fsSL "https://releases.wikimedia.org/mediawiki/${MEDIAWIKI_MAJOR_VERSION}/mediawiki-${MEDIAWIKI_VERSION}.tar.gz" -o /tmp/mediawiki.tar.gz; \
-    echo '28b4b22324e3104bf066debcd59ca81c7d486644c9aa88e746936a7509722879  /tmp/mediawiki.tar.gz' | sha256sum -c -; \
-    tar -xzf /tmp/mediawiki.tar.gz -C /var/www/html --strip-components=1; \
-    rm /tmp/mediawiki.tar.gz; \
-    chown -R www-data:www-data /var/www/html/extensions /var/www/html/skins /var/www/html/cache /var/www/html/images
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        gnupg; \
+    curl -fsSL https://nginx.org/keys/nginx_signing.key | gpg --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg; \
+    echo 'deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/mainline/debian trixie nginx' > /etc/apt/sources.list.d/nginx.list; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends nginx=1.31.11-1~trixie; \
+    rm -rf /var/lib/apt/lists/*
 
 COPY --from=extensions /extensions/ /var/www/html/extensions/
 
@@ -183,14 +152,19 @@ RUN apt-get update \
     && corepack prepare pnpm@11 --activate
 
 WORKDIR /app
-COPY . .
-RUN pnpm -C svelte                    install --frozen-lockfile
-RUN pnpm -C mwz/skins/ZetaSkin/svelte install --frozen-lockfile
-RUN node hack/version-sync.mjs
-RUN pnpm -C svelte                    run build
-RUN pnpm -C mwz/skins/ZetaSkin/svelte run build
-# The runtime needs only the build output, not the build dependencies.
-RUN rm -rf svelte/node_modules mwz/skins/ZetaSkin/svelte/node_modules
+COPY svelte/package.json svelte/pnpm-lock.yaml svelte/pnpm-workspace.yaml svelte/
+COPY mwz/skins/ZetaSkin/svelte/package.json mwz/skins/ZetaSkin/svelte/pnpm-lock.yaml mwz/skins/ZetaSkin/svelte/pnpm-workspace.yaml mwz/skins/ZetaSkin/svelte/
+RUN pnpm -C svelte                    install --frozen-lockfile \
+    && pnpm -C mwz/skins/ZetaSkin/svelte install --frozen-lockfile
+
+COPY hack/version-sync.mjs hack/
+COPY svelte/ svelte/
+COPY mwz/extensions/ZetaExtension/extension.json mwz/extensions/ZetaExtension/extension.json
+COPY mwz/skins/ZetaSkin/skin.json mwz/skins/ZetaSkin/skin.json
+COPY mwz/skins/ZetaSkin/svelte/ mwz/skins/ZetaSkin/svelte/
+RUN node hack/version-sync.mjs \
+    && pnpm -C svelte                    run build \
+    && pnpm -C mwz/skins/ZetaSkin/svelte run build-only
 
 FROM --platform=$BUILDPLATFORM golang:1.25-trixie AS gobuild
 
@@ -214,18 +188,22 @@ ENV MW_INSTALL_PATH=/app/w
 # changes. Done after the application COPY, it rewrote MediaWiki and the extensions into a new
 # layer on every release.
 RUN set -eux \
-    && mkdir /app \
+    && mkdir -p /app/mwz/extensions /app/mwz/skins \
     && mv /var/www/html /app/w \
+    && ln -s ../../mwz/extensions/ZetaExtension /app/w/extensions/ZetaExtension \
+    && ln -s ../../mwz/skins/ZetaSkin           /app/w/skins/ZetaSkin \
     && chown www-data:www-data -R /app/w
 
 # MediaWiki settings (docs/config.md). The deployment provides SiteSettings.php and SiteExtensionSettings.php.
 # Copied after the move, so a settings change does not rebuild the MediaWiki layer.
-COPY --chown=www-data:www-data mwz/settings/LocalSettings.php mwz/settings/BaseSettings.php mwz/settings/BaseExtensionSettings.php /app/w/
+COPY --link --chown=33:33 mwz/settings/LocalSettings.php mwz/settings/BaseSettings.php mwz/settings/BaseExtensionSettings.php /app/w/
 
 # Go binaries before the application: goapp changes less often, so this layer is often reused too.
-COPY --from=gobuild   --chown=www-data:www-data /out/bin/ /app/bin/
-COPY --from=nodebuild --chown=www-data:www-data /app      /app
-
-RUN set -eux \
-    && ln -rs /app/mwz/extensions/ZetaExtension /app/w/extensions/ \
-    && ln -rs /app/mwz/skins/ZetaSkin           /app/w/skins/
+COPY --link --from=gobuild   --chown=33:33 /out/bin/                                      /app/bin/
+COPY --link --from=nodebuild --chown=33:33 /app/svelte/dist/                              /app/svelte/dist/
+COPY --link --chown=33:33 mwz/extensions/ZetaExtension/                                   /app/mwz/extensions/ZetaExtension/
+COPY --link --from=nodebuild --chown=33:33 /app/mwz/extensions/ZetaExtension/extension.json /app/mwz/extensions/ZetaExtension/extension.json
+COPY --link --chown=33:33 mwz/skins/ZetaSkin/includes/                                    /app/mwz/skins/ZetaSkin/includes/
+COPY --link --chown=33:33 mwz/skins/ZetaSkin/templates/                                   /app/mwz/skins/ZetaSkin/templates/
+COPY --link --from=nodebuild --chown=33:33 /app/mwz/skins/ZetaSkin/dist/                  /app/mwz/skins/ZetaSkin/dist/
+COPY --link --from=nodebuild --chown=33:33 /app/mwz/skins/ZetaSkin/skin.json              /app/mwz/skins/ZetaSkin/skin.json
