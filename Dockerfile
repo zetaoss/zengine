@@ -27,7 +27,8 @@ COPY hack/extensions.mjs hack/
 COPY mwz/extensions.yaml mwz/extensions.lock mwz/
 RUN EXTENSIONS_DIR=/extensions node hack/extensions.mjs install
 
-FROM mediawiki:1.47.0-fpm AS base
+# Pin by digest so base image updates change the image input hash and require regenerating the menu fixture.
+FROM mediawiki:1.47.0-fpm@sha256:d67421c8572e48dd3f0daee5830446cb0b7b30d18f83bdc1c4a62f7a6baeff83 AS base
 
 # install-php-extensions comes from a pinned image and is mounted only for this step, so builds are
 # reproducible and it does not stay in the image.

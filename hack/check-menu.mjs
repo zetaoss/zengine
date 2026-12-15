@@ -52,13 +52,25 @@ function hashFiles(hash, path) {
   }
 }
 
+function normalizeSpecialPage(name) {
+  const [page] = name.split("/");
+  return page.replace(/[\s_]+/g, " ").trim().toLowerCase();
+}
+
 // computeInputHash fingerprints the MediaWiki, skin PHP, settings, and dumper inputs that determine fixture.json,
 // ignoring unrelated Dockerfile lines (e.g. nginx or Go/Node stages).
 function computeInputHash() {
   const hash = createHash("sha256");
-  const baseLines = readFileSync(resolve(ROOT, "Dockerfile"), "utf8")
+  const lines = readFileSync(resolve(ROOT, "Dockerfile"), "utf8")
     .split("\n")
-    .filter((line) => /^FROM\s+.*\s+AS\s+base\b|^ENV\s+MEDIAWIKI_/.test(line.trim()))
+    .map((line) => line.trim());
+  const baseFromLines = lines.filter((line) => /^FROM\s+.*\s+AS\s+base\b/i.test(line));
+  if (!baseFromLines.length || baseFromLines.some((line) => !/@sha256:[0-9a-f]{64}\b/.test(line))) {
+    console.error("❌ Dockerfile base image must be pinned by @sha256 digest so menu fixture staleness is detectable");
+    process.exit(1);
+  }
+  const baseLines = lines
+    .filter((line) => /^FROM\s+.*\s+AS\s+base\b|^ENV\s+MEDIAWIKI_/i.test(line))
     .join("\n");
   hash.update(`Dockerfile:base\0${baseLines}\0`);
   for (const rel of [
@@ -150,6 +162,7 @@ const provided = Object.fromEntries(
   ]),
 );
 const expected = new Set(Object.values(EXPECTED).flat());
+const specialPageSet = new Set(Object.keys(fixture.specialPages).map(normalizeSpecialPage));
 const problems = [
   ...Object.entries(EXPECTED).flatMap(([state, keys]) =>
     keys.filter((link) => !provided[state]?.includes(link)).map((link) => `${state}: MediaWiki does not provide ${link}`),
@@ -159,7 +172,7 @@ const problems = [
     .map((link) => `${link} (${[...links[link]].join(", ")}) is in no state of EXPECTED in hack/check-menu.mjs`),
   ...[...expected].filter((link) => !links[link]).map((link) => `EXPECTED in hack/check-menu.mjs has ${link}, but the skin does not ask for it`),
   ...Object.keys(specialPages)
-    .filter((page) => !fixture.specialPages[page.replaceAll("_", " ")])
+    .filter((page) => !specialPageSet.has(normalizeSpecialPage(page)))
     .map((page) => `no such special page: ${page} (${[...specialPages[page]].join(", ")})`),
 ];
 if (problems.length) {
