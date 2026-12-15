@@ -1,4 +1,5 @@
 package main
+// bench: go opt
 
 import (
 	"context"
