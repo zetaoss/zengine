@@ -34,7 +34,6 @@ FROM php:8.3.37-fpm AS base
 # reproducible and it does not stay in the image.
 RUN --mount=type=bind,from=mlocati/php-extension-installer:2.12.1,source=/usr/bin/install-php-extensions,target=/usr/local/bin/install-php-extensions \
     set -eux; \
-    echo bench-nginx-bump >/dev/null; \
     ## system packages
     apt-get update; \
     apt-get install -y --no-install-recommends \
