@@ -83,65 +83,37 @@ RUN --mount=type=bind,source=mwz/patches,target=/tmp/patches \
 
 FROM golang:${GO_VERSION}-trixie AS go-devtools
 
-# Pinned: @latest moves on and can require a newer Go than GO_VERSION (gopls v0.24.0 needs Go 1.27).
-
+# Pinned: @latest moves on and can require a newer Go than GO_VERSION.
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    set -eux; \
-    GOBIN=/out/bin go install golang.org/x/tools/gopls@v0.23.0; \
     GOBIN=/out/bin go install github.com/air-verse/air@v1.67.4
 
-FROM node:24-bookworm-slim AS cli-tools
-
-ENV PATH=/root/.local/bin:${PATH}
-
-RUN set -eux; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl; \
-    rm -rf /var/lib/apt/lists/*
+FROM node:24-trixie-slim AS cli-tools
 
 # pnpm major is pinned to match the prod build (corepack pnpm@11) and CI.
-RUN set -eux; \
-    npm install --global pnpm@11; \
-    curl -fsSL https://antigravity.google/cli/install.sh | bash; \
-    curl -fsSL https://chatgpt.com/codex/install.sh | sh; \
-    curl -fsSL https://gh.io/copilot-install | bash
+RUN npm install --global pnpm@11
 
 FROM base AS dev
 
 ENV MW_INSTALL_PATH=/var/www/html \
     GOPATH=/go \
-    PATH=/usr/local/go/bin:/go/bin:/root/.local/bin:/root/.local/share/pnpm/bin:${PATH}
+    CGO_ENABLED=0 \
+    PATH=/usr/local/go/bin:/go/bin:/root/.local/share/pnpm/bin:${PATH}
 
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-        bash \
-        coreutils \
-        gcc \
-        gh \
-        inotify-tools \
-        jq \
         mariadb-client \
-        libc6-dev \
-        openssh-server \
         procps \
         psmisc \
-        ripgrep \
         supervisor; \
-    rm -rf /var/lib/apt/lists/*; \
-    printf '%s\n' \
-        'export GOPATH=/go' \
-        'export PATH="/usr/local/go/bin:/go/bin:/root/.local/bin:/root/.local/share/pnpm/bin:$PATH"' \
-        > /etc/profile.d/zdev.sh
+    rm -rf /var/lib/apt/lists/*
 
 COPY --link --from=go-devtools /usr/local/go/ /usr/local/go/
 COPY --link --from=go-devtools /out/bin/ /go/bin/
-COPY --link --from=cli-tools /root/.codex/packages/ /root/.codex/packages/
-COPY --link --from=cli-tools /root/.local/bin/ /root/.local/bin/
 COPY --link --from=cli-tools /usr/local/bin/ /usr/local/bin/
 COPY --link --from=cli-tools /usr/local/lib/node_modules/ /usr/local/lib/node_modules/
-COPY --from=composer:2.10 /usr/bin/composer /usr/bin/composer
+COPY --link --from=composer:2.10 /usr/bin/composer /usr/bin/composer
 
 FROM node:24-trixie-slim AS nodebuild
 
