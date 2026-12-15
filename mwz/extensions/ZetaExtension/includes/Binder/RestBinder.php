@@ -1,4 +1,5 @@
 <?php
+// bench: php change
 
 namespace ZetaExtension\Binder;
 

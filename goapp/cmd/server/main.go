@@ -1,4 +1,3 @@
-// bench: go change
 package main
 
 import (
