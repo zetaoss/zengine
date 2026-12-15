@@ -8,15 +8,17 @@
     <link rel="icon" type="image/svg+xml" href="/zeta.svg" />
     <script>
       ;(() => {
-        let theme, numbers
+        let theme, numbers, depth
         try {
           theme = localStorage.theme
           numbers = localStorage.headingNumbers
+          depth = localStorage.tocDepth
         } catch {}
         const c = document.documentElement.classList
         if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))
           c.add('dark', 'skin-theme-clientpref-night')
         if (numbers === 'off') c.add('no-heading-numbers')
+        if (/^[1-5]$/.test(depth)) c.add('toc-depth-' + depth)
       })()
     </script>
     %sveltekit.head%

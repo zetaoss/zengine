@@ -5,6 +5,7 @@
 
   import type { DataToc, Section } from '#lib/types/toc.ts'
   import getRLCONF from '#lib/utils/rlconf.ts'
+  import { siteSettings } from '#shared/utils/siteSettings.ts'
 
   import TocTree from './TocTree.svelte'
 
@@ -42,8 +43,22 @@
     return out
   }
 
+  const buildChains = (root?: DataToc | null) => {
+    const chains = new Map<string, string[]>()
+    const walk = (n: Section, parent: string[]) => {
+      const chain = n.anchor ? [...parent, n.anchor] : parent
+      if (n.anchor) chains.set(n.anchor, chain)
+      ;(n['array-sections'] ?? []).forEach((c) => walk(c, chain))
+    }
+    ;(root?.['array-sections'] ?? []).forEach((n) => walk(n, []))
+    return chains
+  }
+
   const { dataToc } = getRLCONF()
   const anchors = flattenAnchors(dataToc)
+  const chains = buildChains(dataToc)
+
+  const limitToDepth = (ids: string[], depth: number) => [...new Set(ids.map((id) => chains.get(id)?.[depth - 1] ?? id))]
   $: isDrawerMode = !isSide && isTocPast
   $: enableScrollSpy = isSide || isDrawerMode
 
@@ -119,6 +134,8 @@
     activeIds = []
   }
 
+  $: shownIds = limitToDepth(activeIds, $siteSettings.tocDepth)
+
   $: if (enableScrollSpy) {
     scheduleRecalcForAnchors(anchors)
   }
@@ -186,18 +203,18 @@
 {#if dataToc}
   {#if isSide}
     {#if isContained}
-      <TocTree {dataToc} {activeIds} headerOffset={headerOffsetNum} />
+      <TocTree {dataToc} activeIds={shownIds} headerOffset={headerOffsetNum} />
     {:else}
       <div class="flex-none shrink-0 z-30 transition-[width] sticky" style={stickyStyle}>
         <div class="z-scrollbar h-full w-full overflow-y-auto">
-          <TocTree {dataToc} {activeIds} headerOffset={headerOffsetNum} />
+          <TocTree {dataToc} activeIds={shownIds} headerOffset={headerOffsetNum} />
         </div>
       </div>
     {/if}
   {:else}
     <div bind:this={tocRef}>
       <div class="inline-block rounded w-full border border-[#9995] p-3 my-3">
-        <TocTree {dataToc} {activeIds} headerOffset={headerOffsetNum} showRail={false} />
+        <TocTree {dataToc} activeIds={shownIds} headerOffset={headerOffsetNum} showRail={false} />
       </div>
     </div>
   {/if}
