@@ -15,6 +15,7 @@
   let adInsEl: HTMLElement | null = null
   let pushed = false
   let show = false
+  let fixedMobileHeight = false
 
   function block() {
     show = false
@@ -57,6 +58,7 @@
   }
 
   onMount(() => {
+    fixedMobileHeight = Number(index) === 0 && !window.matchMedia('(min-width: 48rem)').matches
     mounted = true
     void render()
     const onAdsenseReady = () => {
@@ -81,10 +83,11 @@
     <ins
       bind:this={adInsEl}
       class="adsbygoogle block"
+      style={fixedMobileHeight ? 'display:block;width:100%;height:100px' : undefined}
       data-ad-client={adClient}
       data-ad-slot={adSlot}
-      data-ad-format="horizontal"
-      data-full-width-responsive="true"
+      data-ad-format={fixedMobileHeight ? undefined : 'horizontal'}
+      data-full-width-responsive={fixedMobileHeight ? undefined : 'true'}
     ></ins>
   </div>
 {/if}
