@@ -6,7 +6,7 @@
   import { getTrackingState, pushAds } from '#shared/stores/trackingStore.ts'
   import { getZConf } from '#shared/utils/zConf.ts'
 
-  export let index: 0 | 1
+  export let index: 0 | 1 | 2
 
   let mounted = false
   let renderSeq = 0
@@ -16,6 +16,9 @@
   let pushed = false
   let show = false
   let fixedMobileHeight = false
+  let rootEl: HTMLElement | null = null
+
+  $: sidebar = Number(index) === 2
 
   function block() {
     show = false
@@ -28,6 +31,7 @@
     if (!mounted) return
     const seq = ++renderSeq
     if (!getTrackingState().canShowAds) return block()
+    if (sidebar && (!rootEl || rootEl.getBoundingClientRect().width === 0)) return
 
     const zConf = getZConf()
     const client = zConf.adClient || ''
@@ -65,9 +69,14 @@
       void render()
     }
     window.addEventListener('adsense:ready', onAdsenseReady)
+    window.addEventListener('resize', onAdsenseReady)
+    const observer = sidebar && rootEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onAdsenseReady) : null
+    if (observer && rootEl) observer.observe(rootEl)
     return () => {
       mounted = false
       window.removeEventListener('adsense:ready', onAdsenseReady)
+      window.removeEventListener('resize', onAdsenseReady)
+      observer?.disconnect()
       block()
     }
   })
@@ -78,19 +87,21 @@
   }
 </script>
 
-{#if show}
-  <div class="mx-auto w-full max-w-180">
-    <ins
-      bind:this={adInsEl}
-      class="adsbygoogle block"
-      style={fixedMobileHeight ? 'display:block;width:100%;height:100px' : undefined}
-      data-ad-client={adClient}
-      data-ad-slot={adSlot}
-      data-ad-format={fixedMobileHeight ? undefined : 'horizontal'}
-      data-full-width-responsive={fixedMobileHeight ? undefined : 'true'}
-    ></ins>
-  </div>
-{/if}
+<div bind:this={rootEl}>
+  {#if show}
+    <div class="mx-auto w-full max-w-180">
+      <ins
+        bind:this={adInsEl}
+        class="adsbygoogle block"
+        style={fixedMobileHeight ? 'display:block;width:100%;height:100px' : undefined}
+        data-ad-client={adClient}
+        data-ad-slot={adSlot}
+        data-ad-format={fixedMobileHeight ? undefined : sidebar ? 'rectangle' : 'horizontal'}
+        data-full-width-responsive={fixedMobileHeight ? undefined : sidebar ? 'false' : 'true'}
+      ></ins>
+    </div>
+  {/if}
+</div>
 
 <style>
   :global(c-adsense-slot) {
