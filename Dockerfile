@@ -161,6 +161,9 @@ COPY hack/version-sync.mjs hack/
 COPY svelte/ svelte/
 COPY mwz/extensions/ZetaExtension/extension.json mwz/extensions/ZetaExtension/extension.json
 COPY mwz/skins/ZetaSkin/skin.json mwz/skins/ZetaSkin/skin.json
+# ZetaSkin/svelte/src/assets/app.css scans ../templates and ../includes via @source for Tailwind classes.
+COPY mwz/skins/ZetaSkin/templates/ mwz/skins/ZetaSkin/templates/
+COPY mwz/skins/ZetaSkin/includes/ mwz/skins/ZetaSkin/includes/
 COPY mwz/skins/ZetaSkin/svelte/ mwz/skins/ZetaSkin/svelte/
 RUN node hack/version-sync.mjs \
     && pnpm -C svelte                    run build \

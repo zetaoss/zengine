@@ -44,10 +44,11 @@ function hashFiles(hash, path) {
   if (stat.isFile()) {
     hash.update(`${path.slice(ROOT.length + 1)}\0`);
     hash.update(readFileSync(path));
+    hash.update("\0");
     return;
   }
   if (!stat.isDirectory()) return;
-  for (const entry of readdirSync(path, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of readdirSync(path, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     hashFiles(hash, resolve(path, entry.name));
   }
 }
@@ -73,6 +74,7 @@ function computeInputHash() {
     .filter((line) => /^FROM\s+.*\s+AS\s+base\b|^ENV\s+MEDIAWIKI_/i.test(line))
     .join("\n");
   hash.update(`Dockerfile:base\0${baseLines}\0`);
+  hash.update(`dumpFromImage\0${dumpFromImage.toString()}\0`);
   for (const rel of [
     "mwz/patches",
     "mwz/settings/BaseSettings.php",

@@ -67,7 +67,7 @@ async function checkMwExtensions(run) {
 
 // Skin and navbar menus match the committed MediaWiki menu fixture, and the fixture is up to date.
 async function checkMenu(run) {
-  await run("node", ["hack/check-menu.mjs"], { fix: "make menu-fixture" });
+  await run("node", ["hack/check-menu.mjs"]);
 }
 
 // group names the CI job that runs a check (pull-request.yml), so each job sets up only its own tools.
