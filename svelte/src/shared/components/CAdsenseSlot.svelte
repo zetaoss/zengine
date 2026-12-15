@@ -69,13 +69,13 @@
       void render()
     }
     window.addEventListener('adsense:ready', onAdsenseReady)
-    window.addEventListener('resize', onAdsenseReady)
     const observer = sidebar && rootEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onAdsenseReady) : null
     if (observer && rootEl) observer.observe(rootEl)
+    if (sidebar && !observer) window.addEventListener('resize', onAdsenseReady)
     return () => {
       mounted = false
       window.removeEventListener('adsense:ready', onAdsenseReady)
-      window.removeEventListener('resize', onAdsenseReady)
+      if (sidebar && !observer) window.removeEventListener('resize', onAdsenseReady)
       observer?.disconnect()
       block()
     }
@@ -89,7 +89,7 @@
 
 <div bind:this={rootEl}>
   {#if show}
-    <div class="mx-auto w-full max-w-180">
+    <div class={sidebar ? 'w-full pt-4' : 'mx-auto w-full max-w-180'}>
       <ins
         bind:this={adInsEl}
         class="adsbygoogle block"
