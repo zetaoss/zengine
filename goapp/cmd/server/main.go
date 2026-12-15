@@ -1,5 +1,4 @@
 package main
-// bench: go warm
 
 import (
 	"context"
