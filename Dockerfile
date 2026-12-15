@@ -27,8 +27,7 @@ COPY hack/extensions.mjs hack/
 COPY mwz/extensions.yaml mwz/extensions.lock mwz/
 RUN EXTENSIONS_DIR=/extensions node hack/extensions.mjs install
 
-# https://github.com/wikimedia/mediawiki-docker/blob/main/1.47/fpm/Dockerfile (PR #176)
-FROM php:8.3.37-fpm AS base
+FROM mediawiki:1.47.0-fpm AS base
 
 # install-php-extensions comes from a pinned image and is mounted only for this step, so builds are
 # reproducible and it does not stay in the image.
@@ -37,12 +36,6 @@ RUN --mount=type=bind,from=mlocati/php-extension-installer:2.12.1,source=/usr/bi
     ## system packages
     apt-get update; \
     apt-get install -y --no-install-recommends \
-        ## mediawiki-docker
-        git \
-        imagemagick \
-        librsvg2-bin \
-        python3 \
-        ## zengine
         ca-certificates \
         curl \
         gnupg; \
@@ -57,37 +50,12 @@ RUN --mount=type=bind,from=mlocati/php-extension-installer:2.12.1,source=/usr/bi
     git clone --quiet --depth 1 --branch 6.3.0 --recurse-submodules --shallow-submodules \
         https://github.com/phpredis/phpredis.git /tmp/redis; \
     install-php-extensions \
-        ## mediawiki-docker
-        krakjoe/apcu@v5.1.28 \
-        calendar \
-        intl \
-        wikimedia/mediawiki-php-luasandbox@4.1.2 \
-        mbstring \
-        mysqli \
-        opcache \
-        ## zengine
         pcntl \
         pdo_mysql \
         /tmp/redis \
         wikidiff2 \
         zip; \
     rm -rf /tmp/redis
-
-RUN { \
-        echo 'opcache.memory_consumption=128'; \
-        echo 'opcache.interned_strings_buffer=8'; \
-        echo 'opcache.max_accelerated_files=4000'; \
-        echo 'opcache.revalidate_freq=60'; \
-    } > /usr/local/etc/php/conf.d/opcache-recommended.ini
-
-ENV MEDIAWIKI_MAJOR_VERSION=1.47
-ENV MEDIAWIKI_VERSION=1.47.0
-RUN set -eux; \
-    curl -fsSL "https://releases.wikimedia.org/mediawiki/${MEDIAWIKI_MAJOR_VERSION}/mediawiki-${MEDIAWIKI_VERSION}.tar.gz" -o /tmp/mediawiki.tar.gz; \
-    echo '28b4b22324e3104bf066debcd59ca81c7d486644c9aa88e746936a7509722879  /tmp/mediawiki.tar.gz' | sha256sum -c -; \
-    tar -xzf /tmp/mediawiki.tar.gz -C /var/www/html --strip-components=1; \
-    rm /tmp/mediawiki.tar.gz; \
-    chown -R www-data:www-data /var/www/html/extensions /var/www/html/skins /var/www/html/cache /var/www/html/images
 
 COPY --from=extensions /extensions/ /var/www/html/extensions/
 
