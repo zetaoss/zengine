@@ -110,23 +110,10 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           push: false
-          load: true
-          tags: zengine-bench:prod
+          load: false
           target: prod
           context: .
           cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Inspect image
-        run: |
-          docker images zengine-bench:prod --format '{{.Repository}}:{{.Tag}} {{.Size}}'
-          docker run --rm zengine-bench:prod sh -c '
-            echo "=== OS ==="; grep PRETTY_NAME /etc/os-release
-            echo "=== PHP ==="; php -v | head -n1
-            echo "=== MODULES ==="; php -m | sort | tr "\n" " "; echo
-            echo "=== VERSIONS ==="
-            php -r "foreach([\"apcu\",\"luasandbox\",\"redis\",\"wikidiff2\",\"Zend OPcache\"] as \$e) echo \$e.\": \".phpversion(\$e).\"\n\";"
-            nginx -v 2>&1; python3 --version; git --version; convert --version | head -n1; rsvg-convert --version
-          '
       - name: Collect special pages for menu check
         id: menu-special-pages
         run: echo "b64=$(node hack/check-menu.mjs --special-pages | base64 -w0)" >> "$GITHUB_OUTPUT"
