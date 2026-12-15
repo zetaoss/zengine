@@ -113,6 +113,6 @@ jobs:
         with:
           push: false
           load: false
+          no-cache: true
           target: prod
           context: .
-          cache-from: type=gha
