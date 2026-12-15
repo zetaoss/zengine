@@ -1,5 +1,4 @@
 <?php
-// bench: php opt
 
 namespace ZetaExtension\Binder;
 
