@@ -58,7 +58,7 @@
   }
 
   onMount(() => {
-    fixedMobileHeight = index === 0 && window.matchMedia('(max-width: 47.999rem)').matches
+    fixedMobileHeight = Number(index) === 0 && window.matchMedia('(max-width: 47.999rem)').matches
     mounted = true
     void render()
     const onAdsenseReady = () => {
