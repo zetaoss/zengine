@@ -112,24 +112,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           push: false
-          load: true
-          tags: zengine-bench:prod
+          load: false
           target: prod
           context: .
           cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Inspect image
-        run: |
-          docker images zengine-bench:prod --format '{{.Repository}}:{{.Tag}} {{.Size}}'
-          docker run --rm zengine-bench:prod sh -c '
-            set -e
-            echo "=== PERMS ==="
-            stat -c "%U:%G %a %n" /app/w /app/w/cache /app/w/images /app/w/LocalSettings.php /app/bin/server /app/svelte/dist/track.js /app/mwz/extensions/ZetaExtension/extension.json /app/mwz/skins/ZetaSkin/skin.json /app/mwz/skins/ZetaSkin/dist/assets.php
-            echo "=== WRITABLE ==="
-            su -s /bin/sh www-data -c "test -w /app/w/cache && test -w /app/w/images" && echo "www-data writable: OK"
-            echo "=== SYMLINKS ==="
-            ls -la /app/mwz/skins/ZetaSkin /app/w/extensions/ZetaExtension /app/w/skins/ZetaSkin
-            test ! -e /app/mwz/skins/ZetaSkin/svelte && echo "no ZetaSkin/svelte dir: OK"
-            echo "=== VERSIONSYNC ==="
-            grep -n "version" /app/mwz/extensions/ZetaExtension/extension.json /app/mwz/skins/ZetaSkin/skin.json | head -n 6
-          '
