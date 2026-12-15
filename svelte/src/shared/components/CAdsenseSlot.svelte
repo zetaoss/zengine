@@ -95,3 +95,5 @@
     width: 100%;
   }
 </style>
+
+<!-- bench: svelte change -->
