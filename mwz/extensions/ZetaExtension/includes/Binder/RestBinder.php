@@ -1,5 +1,4 @@
 <?php
-// bench: php warm
 
 namespace ZetaExtension\Binder;
 
