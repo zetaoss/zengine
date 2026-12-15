@@ -3,6 +3,10 @@
   line-height: 1.7;
 }
 
+.mw-parser-output > :is(p, ul, ol) + p {
+  margin-top: 0.75em;
+}
+
 .mw-parser-output > dl > dt {
   font-weight: bold;
 }

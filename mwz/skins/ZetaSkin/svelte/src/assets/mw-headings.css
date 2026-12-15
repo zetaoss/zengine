@@ -49,6 +49,10 @@
 }
 
 .mw-parser-output {
+  > .mw-heading + .mw-heading {
+    margin-top: 1rem;
+  }
+
   /* Headings set the one counter made here; a reset on a heading would make a nested one. */
   counter-reset: h2 h3 h4 h5 h6;
 
