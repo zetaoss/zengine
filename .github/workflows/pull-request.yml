@@ -115,3 +115,21 @@ jobs:
           target: prod
           context: .
           cache-from: type=gha
+
+  docker-build-dev:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v4
+      - name: Build dev image
+        uses: docker/build-push-action@v7
+        with:
+          push: false
+          load: true
+          tags: zengine:dev-ci
+          target: dev
+          context: .
+          cache-from: type=gha
+      - name: Check development tools
+        run: docker run --rm --entrypoint sh zengine:dev-ci -c 'command -v mariadb && command -v fuser && command -v air && command -v supervisord'
