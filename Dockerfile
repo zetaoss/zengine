@@ -1,15 +1,5 @@
 # syntax=docker/dockerfile:1
 
-# Stages:
-#   extensions  MediaWiki extensions from mwz/extensions.yaml
-#   base        MediaWiki runtime + PHP extensions + extensions (formerly the zbase image)
-#   dev         base + development tools (formerly the zdev image); `docker build --target dev`
-#   prod        base + application (default target)
-#
-# dev and prod share the base stage, so MediaWiki, PHP extensions and MediaWiki extensions are
-# the same in both.
-ARG GO_VERSION=1.26
-
 FROM node:24-trixie-slim AS extensions
 
 RUN apt-get update \
@@ -81,39 +71,6 @@ RUN --mount=type=bind,source=mwz/patches,target=/tmp/patches \
         patch -d /var/www/html -p1 --forward --fuzz=0 --no-backup-if-mismatch < "$p"; \
     done
 
-FROM golang:${GO_VERSION}-trixie AS go-devtools
-
-# Pinned: @latest moves on and can require a newer Go than GO_VERSION.
-RUN --mount=type=cache,target=/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
-    GOBIN=/out/bin go install github.com/air-verse/air@v1.67.4
-
-FROM node:24-trixie-slim AS cli-tools
-
-# pnpm major is pinned to match the prod build (corepack pnpm@11) and CI.
-RUN npm install --global pnpm@11
-
-FROM base AS dev
-
-ENV MW_INSTALL_PATH=/var/www/html \
-    GOPATH=/go \
-    CGO_ENABLED=0 \
-    PATH=/usr/local/go/bin:/go/bin:/root/.local/share/pnpm/bin:${PATH}
-
-RUN set -eux; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends \
-        mariadb-client \
-        psmisc \
-        supervisor; \
-    rm -rf /var/lib/apt/lists/*
-
-COPY --link --from=go-devtools /usr/local/go/ /usr/local/go/
-COPY --link --from=go-devtools /out/bin/ /go/bin/
-COPY --link --from=cli-tools /usr/local/bin/ /usr/local/bin/
-COPY --link --from=cli-tools /usr/local/lib/node_modules/ /usr/local/lib/node_modules/
-COPY --link --from=composer:2.10 /usr/bin/composer /usr/bin/composer
-
 FROM node:24-trixie-slim AS nodebuild
 
 RUN apt-get update \
@@ -128,17 +85,24 @@ COPY mwz/skins/ZetaSkin/svelte/package.json mwz/skins/ZetaSkin/svelte/pnpm-lock.
 RUN pnpm -C svelte                    install --frozen-lockfile \
     && pnpm -C mwz/skins/ZetaSkin/svelte install --frozen-lockfile
 
-COPY hack/version-sync.mjs hack/
+FROM nodebuild AS mainbuild
 COPY svelte/ svelte/
-COPY mwz/extensions/ZetaExtension/extension.json mwz/extensions/ZetaExtension/extension.json
-COPY mwz/skins/ZetaSkin/skin.json mwz/skins/ZetaSkin/skin.json
-# ZetaSkin/svelte/src/assets/app.css scans ../templates and ../includes via @source for Tailwind classes.
+RUN pnpm -C svelte run build
+
+FROM nodebuild AS skinbuild
+COPY svelte/src/shared/ svelte/src/shared/
 COPY mwz/skins/ZetaSkin/templates/ mwz/skins/ZetaSkin/templates/
 COPY mwz/skins/ZetaSkin/includes/ mwz/skins/ZetaSkin/includes/
 COPY mwz/skins/ZetaSkin/svelte/ mwz/skins/ZetaSkin/svelte/
-RUN node hack/version-sync.mjs \
-    && pnpm -C svelte                    run build \
-    && pnpm -C mwz/skins/ZetaSkin/svelte run build-only
+RUN pnpm -C mwz/skins/ZetaSkin/svelte run build-only
+
+FROM node:24-trixie-slim AS metadata
+WORKDIR /app
+COPY hack/version-sync.mjs hack/
+COPY version.json version.json
+COPY mwz/extensions/ZetaExtension/extension.json mwz/extensions/ZetaExtension/extension.json
+COPY mwz/skins/ZetaSkin/skin.json mwz/skins/ZetaSkin/skin.json
+RUN node hack/version-sync.mjs
 
 FROM --platform=$BUILDPLATFORM golang:1.25-trixie AS gobuild
 
@@ -146,7 +110,7 @@ WORKDIR /src/goapp
 COPY goapp/go.* ./
 RUN go mod download
 COPY goapp/ ./
-RUN mkdir -p /out/bin \
+RUN --mount=type=cache,target=/root/.cache/go-build mkdir -p /out/bin \
     && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
         go build -trimpath -ldflags="-s -w" -o /out/bin/ \
         ./cmd/server \
@@ -174,10 +138,12 @@ COPY --link --chown=33:33 mwz/settings/LocalSettings.php mwz/settings/BaseSettin
 
 # Go binaries before the application: goapp changes less often, so this layer is often reused too.
 COPY --link --from=gobuild   --chown=33:33 /out/bin/                                      /app/bin/
-COPY --link --from=nodebuild --chown=33:33 /app/svelte/dist/                              /app/svelte/dist/
+COPY --link --from=mainbuild --chown=33:33 /app/svelte/dist/                              /app/svelte/dist/
 COPY --link --chown=33:33 mwz/extensions/ZetaExtension/                                   /app/mwz/extensions/ZetaExtension/
-COPY --link --from=nodebuild --chown=33:33 /app/mwz/extensions/ZetaExtension/extension.json /app/mwz/extensions/ZetaExtension/extension.json
+COPY --link --from=metadata --chown=33:33 /app/mwz/extensions/ZetaExtension/extension.json /app/mwz/extensions/ZetaExtension/extension.json
 COPY --link --chown=33:33 mwz/skins/ZetaSkin/includes/                                    /app/mwz/skins/ZetaSkin/includes/
 COPY --link --chown=33:33 mwz/skins/ZetaSkin/templates/                                   /app/mwz/skins/ZetaSkin/templates/
-COPY --link --from=nodebuild --chown=33:33 /app/mwz/skins/ZetaSkin/dist/                  /app/mwz/skins/ZetaSkin/dist/
-COPY --link --from=nodebuild --chown=33:33 /app/mwz/skins/ZetaSkin/skin.json              /app/mwz/skins/ZetaSkin/skin.json
+COPY --link --from=skinbuild --chown=33:33 /app/mwz/skins/ZetaSkin/dist/                  /app/mwz/skins/ZetaSkin/dist/
+COPY --link --from=metadata --chown=33:33 /app/mwz/skins/ZetaSkin/skin.json              /app/mwz/skins/ZetaSkin/skin.json
+
+COPY --link --from=metadata --chown=33:33 /app/version.json /app/svelte/dist/version.json

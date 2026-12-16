@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const VERSION_FILE = resolve(ROOT, "svelte/src/shared/version.json");
+const VERSION_FILE = resolve(ROOT, "version.json");
 const TARGETS = [
   resolve(ROOT, "mwz/skins/ZetaSkin/skin.json"),
   resolve(ROOT, "mwz/extensions/ZetaExtension/extension.json"),

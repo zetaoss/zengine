@@ -47,7 +47,7 @@ The server answers `GET /healthz` on its HTTP port. The worker and scheduler hav
 | worker | `:8081` | 200 while the process runs | Redis (asynq) and database ping |
 | scheduler | `:8082` | 200 while the process runs | Redis (asynq) ping |
 
-- The ports differ because development runs all three processes in one container.
+- The ports differ so that all processes can share a network namespace.
 - `/readyz` returns 503 with the error (`not ready: database: ...`) and gives up after 3 seconds. Use it as a readiness probe so a worker that cannot reach its dependencies shows as not ready instead of failing every task unnoticed.
 - The worker and scheduler are not behind a Service, so not ready blocks no traffic and the worker keeps taking tasks. What readiness gives is visibility (the pod shows `0/1`) and a rolling update that stops when the new pod never becomes ready. Set the probe's `timeoutSeconds` above 3 so a failure records the 503 body rather than a probe timeout.
 - Use `/livez` for the liveness probe. It does not check dependencies, so a Redis or database outage does not restart the processes in a loop; they reconnect on their own.
@@ -58,17 +58,8 @@ The Dockerfile builds `server`, `worker`, `scheduler`, and `tool` binaries into 
 
 ## Development runtime
 
-In development, supervisor manages the three Go processes through Air.
-
-| Process | Air config | Log |
-| --- | --- | --- |
-| `goserver` | `/app/goapp/.air.server.toml` | `/app/tmp/goserver.log` |
-| `goworker` | `/app/goapp/.air.worker.toml` | `/app/tmp/goworker.log` |
-| `goscheduler` | `/app/goapp/.air.scheduler.toml` | `/app/tmp/goscheduler.log` |
-
-- All processes use `/app/goapp` as their working directory.
-- Do not create separate Air configs under `cmd/server`, `cmd/worker`, or `cmd/scheduler`.
-- If a change does not take effect, check the supervisor command, working directory, watched paths in the log, and the latest `building...` entry.
+Build and run server, worker and scheduler separately from goapp.
+Rebuild and restart the affected processes after changes.
 
 Inspect routes with:
 
@@ -81,7 +72,7 @@ go run ./cmd/tool routes
 - Nginx on `:80` is the public entry point.
 - `/`, `/api/*`, and `/auth/*` are forwarded to GoApp.
 - `/wiki/*` and `/w/*` are served by the MediaWiki stack.
-- In dev mode, frontend requests are proxied to Vite at `http://127.0.0.1:5173`.
+- In dev mode, frontend requests are proxied to Vite at `VITE_DEV_HOST` (default `127.0.0.1:5173`).
 - In production, `/app/svelte/dist` is served and runtime settings are injected into `window.ZCONF` in `index.html`.
 
 ## Middleware and access control

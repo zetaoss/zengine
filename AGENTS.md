@@ -84,9 +84,7 @@ This guide helps coding agents quickly understand the monorepo and choose where 
 
 ## Frontend Dev Runtime
 
-- In local dev, `supervisor` program `dev2` automatically rebuilds/reloads skin Svelte changes.
-- `dev2` must run Vite dev server mode (`pnpm run dev:restart`) to preserve HMR in MediaWiki edit/view integration tests.
-- Do not switch `dev2` to watch-build mode (`pnpm run watch`) for routine development.
+- Run both Vite servers with `pnpm run dev` for HMR.
 - For `mwz/skins/ZetaSkin/svelte` edits, do **not** assume manual `vite build` is required before verification.
 - In dev mode, `mwz/skins/ZetaSkin/svelte/vite.config.ts` serves `src/main.ts` through Vite; `dist/app.js` and `dist/app.css` exist mainly as compatibility stubs for MediaWiki asset injection, not as the live source of truth.
 - If browser behavior looks stale in dev, prefer checking the Vite dev server/HMR path and browser cache behavior before rebuilding `dist/`.
@@ -116,13 +114,4 @@ This guide helps coding agents quickly understand the monorepo and choose where 
   ```
 
   The current development environment runs MediaWiki 1.47 LTS. Prefer this command over inferring the runtime version from source files or dependency metadata.
-- Go server, worker, and scheduler in this environment are supervised by `supervisor` and run through `air` when their programs are configured.
-- Canonical Air configs are in `goapp/` root:
-  - `.air.server.toml`
-  - `.air.worker.toml`
-  - `.air.scheduler.toml`
-- Avoid ad-hoc Air configs in `cmd/server`, `cmd/worker`, or `cmd/scheduler` for routine development; they can cause partial watch coverage and stale binaries.
-- If backend code edits appear unapplied, verify:
-  1. `supervisor` program commands point to the canonical `.air.server.toml`, `.air.worker.toml`, and `.air.scheduler.toml` configs for the processes being run.
-  2. `directory` is `/app/goapp`.
-  3. The corresponding `/app/tmp/go*.log` shows the expected watch paths and a fresh `building...` after file edits.
+- Rebuild and restart changed Go processes before testing. Check the logs for each service.

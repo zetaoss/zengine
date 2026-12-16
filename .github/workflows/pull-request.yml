@@ -111,25 +111,18 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           push: false
-          load: false
+          load: true
+          tags: zengine:prod-ci
           target: prod
           context: .
           cache-from: type=gha
-
-  docker-build-dev:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: docker/setup-buildx-action@v4
-      - name: Build dev image
-        uses: docker/build-push-action@v7
-        with:
-          push: false
-          load: true
-          tags: zengine:dev-ci
-          target: dev
-          context: .
-          cache-from: type=gha
-      - name: Check development tools
-        run: docker run --rm --entrypoint sh zengine:dev-ci -c 'command -v mariadb && command -v fuser && command -v air && command -v supervisord'
+      - name: Check runtime artifacts
+        run: |
+          docker run --rm --entrypoint sh zengine:prod-ci -ec '
+            for binary in server worker scheduler tool; do test -x /app/bin/$binary; done
+            test -s /app/svelte/dist/index.html
+            test -s /app/svelte/dist/version.json
+            test -s /app/w/skins/ZetaSkin/dist/assets.php
+            php-fpm -v
+            nginx -v
+          '

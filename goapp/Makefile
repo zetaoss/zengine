@@ -7,11 +7,11 @@ GOLANGCI_LINT := $(BIN_DIR)/golangci-lint
 
 .PHONY: dev
 dev:
-	@fuser -k 8080/tcp || true && go run ./cmd/server --dev=true
+	@go run ./cmd/server --dev=true
 
 .PHONY: run
 run:
-	@fuser -k 8080/tcp || true && go run ./cmd/server
+	@go run ./cmd/server
 
 .PHONY: lint
 lint:
