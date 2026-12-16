@@ -90,6 +90,8 @@ RUN pnpm -C svelte run build
 FROM nodebuild AS skinbuild
 COPY mwz/skins/ZetaSkin/svelte/package.json mwz/skins/ZetaSkin/svelte/pnpm-lock.yaml mwz/skins/ZetaSkin/svelte/pnpm-workspace.yaml mwz/skins/ZetaSkin/svelte/
 RUN pnpm -C mwz/skins/ZetaSkin/svelte install --frozen-lockfile
+# Shared CSS resolves imports from /app/svelte, using only the skin dependencies.
+RUN ln -s /app/mwz/skins/ZetaSkin/svelte/node_modules /app/node_modules
 COPY svelte/src/shared/ svelte/src/shared/
 COPY mwz/skins/ZetaSkin/templates/ mwz/skins/ZetaSkin/templates/
 COPY mwz/skins/ZetaSkin/includes/ mwz/skins/ZetaSkin/includes/
