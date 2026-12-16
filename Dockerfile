@@ -103,8 +103,6 @@ ENV MW_INSTALL_PATH=/var/www/html \
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-        mariadb-client \
-        procps \
         psmisc \
         supervisor; \
     rm -rf /var/lib/apt/lists/*
