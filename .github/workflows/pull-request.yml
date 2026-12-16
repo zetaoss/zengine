@@ -120,11 +120,7 @@ jobs:
         run: |
           docker run --rm --entrypoint sh zengine:prod-ci -ec '
             for binary in server worker scheduler tool; do test -x /app/bin/$binary; done
-            test -s /app/svelte/dist/index.html
-            test -s /app/svelte/dist/version.json
-            test -s /app/w/skins/ZetaSkin/dist/assets.php
-            hash=$(sha256sum /app/svelte/dist/track.js | cut -c1-8)
-            grep -F "$hash" /app/w/skins/ZetaSkin/dist/assets.php
             php-fpm -v
             nginx -v
           '
+          docker run --rm -i --entrypoint php zengine:prod-ci < hack/check-runtime.php

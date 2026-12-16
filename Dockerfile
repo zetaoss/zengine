@@ -80,16 +80,16 @@ RUN apt-get update \
     && corepack prepare pnpm@11 --activate
 
 WORKDIR /app
-COPY svelte/package.json svelte/pnpm-lock.yaml svelte/pnpm-workspace.yaml svelte/
-COPY mwz/skins/ZetaSkin/svelte/package.json mwz/skins/ZetaSkin/svelte/pnpm-lock.yaml mwz/skins/ZetaSkin/svelte/pnpm-workspace.yaml mwz/skins/ZetaSkin/svelte/
-RUN pnpm -C svelte                    install --frozen-lockfile \
-    && pnpm -C mwz/skins/ZetaSkin/svelte install --frozen-lockfile
 
 FROM nodebuild AS mainbuild
+COPY svelte/package.json svelte/pnpm-lock.yaml svelte/pnpm-workspace.yaml svelte/
+RUN pnpm -C svelte install --frozen-lockfile
 COPY svelte/ svelte/
 RUN pnpm -C svelte run build
 
 FROM nodebuild AS skinbuild
+COPY mwz/skins/ZetaSkin/svelte/package.json mwz/skins/ZetaSkin/svelte/pnpm-lock.yaml mwz/skins/ZetaSkin/svelte/pnpm-workspace.yaml mwz/skins/ZetaSkin/svelte/
+RUN pnpm -C mwz/skins/ZetaSkin/svelte install --frozen-lockfile
 COPY svelte/src/shared/ svelte/src/shared/
 COPY mwz/skins/ZetaSkin/templates/ mwz/skins/ZetaSkin/templates/
 COPY mwz/skins/ZetaSkin/includes/ mwz/skins/ZetaSkin/includes/
