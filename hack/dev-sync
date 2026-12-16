@@ -44,5 +44,5 @@ check_link "$repo_root/w/skins/ZetaSkin" "$repo_root/mwz/skins/ZetaSkin"
 cat <<'EOF'
 dependency sync complete
 Database migrations are not run automatically.
-Review pending migrations and run `ctl migrate` when appropriate.
+Review pending migrations and run `go run ./cmd/tool migrate` from goapp when appropriate.
 EOF

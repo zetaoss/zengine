@@ -8,13 +8,13 @@
   import PoweredByMediaWikiIcon from '#shared/components/footer/PoweredByMediaWikiIcon.svelte'
   import { getTrackingState } from '#shared/stores/trackingStore.ts'
 
-  let versionData = { gitVersion: 'unknown', buildDate: '' }
+  let versionData = { gitVersion: '', buildDate: '' }
 
   let consentOpen = false
   let showCookieSettings = false
 
   onMount(() => {
-    void fetch('/version.json', { cache: 'no-store' })
+    void fetch('/version.json')
       .then(response => response.ok ? response.json() : null)
       .then(data => {
         if (typeof data?.gitVersion === 'string' && typeof data.buildDate === 'string') {

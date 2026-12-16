@@ -107,7 +107,6 @@ MediaWiki patches are included in the image ([patches.md](patches.md)).
 | --- | --- | --- | --- |
 | Container startup script | Maintained here (dev/prod-specific) | Provided externally | Place configuration files and start services. |
 | `nginx.conf`, `php-fpm.conf`, `php.ini` | Maintained here (dev/prod-specific) | Provided externally | Web server and PHP configuration. |
-| `supervisord.conf` | Maintained here (dev) | Provided externally | Process configuration for the development image. |
 | `dist_ads.txt`, `dist_robots.txt` | Maintained here | Provided externally | Static files (`/app/svelte/dist/`). |
 
 After moving to the target structure, the only externally provided files will be `SiteSettings.php` and `SiteExtensionSettings.php`.

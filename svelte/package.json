@@ -8,7 +8,6 @@
   },
   "scripts": {
     "dev": "vite",
-    "dev:restart": "vite",
     "build": "svelte-kit sync && vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --compiler-warnings \"options_missing_custom_element:ignore\"",

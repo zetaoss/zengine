@@ -30,7 +30,8 @@ func newRootHandler(injector *common.Injector) (http.Handler, error) {
 
 		cleanPath := path.Clean("/" + r.URL.Path)
 		if cleanPath == "/version.json" {
-			w.Header().Set("Cache-Control", "no-store")
+			// Every page footer requests it, so let browsers and shared caches absorb the traffic.
+			w.Header().Set("Cache-Control", "public, max-age=300")
 		}
 		if cleanPath != "/" && distPathExists(cleanPath) {
 			fs.ServeHTTP(w, r)
