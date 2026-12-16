@@ -123,6 +123,8 @@ jobs:
             test -s /app/svelte/dist/index.html
             test -s /app/svelte/dist/version.json
             test -s /app/w/skins/ZetaSkin/dist/assets.php
+            hash=$(sha256sum /app/svelte/dist/track.js | cut -c1-8)
+            grep -F "$hash" /app/w/skins/ZetaSkin/dist/assets.php
             php-fpm -v
             nginx -v
           '

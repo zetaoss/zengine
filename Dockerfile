@@ -96,6 +96,15 @@ COPY mwz/skins/ZetaSkin/includes/ mwz/skins/ZetaSkin/includes/
 COPY mwz/skins/ZetaSkin/svelte/ mwz/skins/ZetaSkin/svelte/
 RUN pnpm -C mwz/skins/ZetaSkin/svelte run build-only
 
+# Only the manifest needs the minified main tracking script. Keep both Vite builds parallel.
+FROM skinbuild AS skinassets
+COPY --from=mainbuild /app/svelte/dist/track.js /tmp/track.js
+RUN set -eu; \
+    hash=$(sha256sum /tmp/track.js | cut -c1-8); \
+    manifest=mwz/skins/ZetaSkin/dist/assets.php; \
+    sed -i "s/'track' => '[0-9a-f]*'/'track' => '$hash'/" "$manifest"; \
+    grep -F "'track' => '$hash'" "$manifest"
+
 FROM node:24-trixie-slim AS metadata
 WORKDIR /app
 COPY hack/version-sync.mjs hack/
@@ -143,7 +152,7 @@ COPY --link --chown=33:33 mwz/extensions/ZetaExtension/                         
 COPY --link --from=metadata --chown=33:33 /app/mwz/extensions/ZetaExtension/extension.json /app/mwz/extensions/ZetaExtension/extension.json
 COPY --link --chown=33:33 mwz/skins/ZetaSkin/includes/                                    /app/mwz/skins/ZetaSkin/includes/
 COPY --link --chown=33:33 mwz/skins/ZetaSkin/templates/                                   /app/mwz/skins/ZetaSkin/templates/
-COPY --link --from=skinbuild --chown=33:33 /app/mwz/skins/ZetaSkin/dist/                  /app/mwz/skins/ZetaSkin/dist/
+COPY --link --from=skinassets --chown=33:33 /app/mwz/skins/ZetaSkin/dist/                  /app/mwz/skins/ZetaSkin/dist/
 COPY --link --from=metadata --chown=33:33 /app/mwz/skins/ZetaSkin/skin.json              /app/mwz/skins/ZetaSkin/skin.json
 
 COPY --link --from=metadata --chown=33:33 /app/version.json /app/svelte/dist/version.json
