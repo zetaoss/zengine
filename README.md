@@ -25,25 +25,12 @@ Monorepo for ZetaWiki services.
 - Redis roles (persist / volatile): `docs/redis.md`
 - Frontend apps, skin islands and linking user text (linkify, linkifyText): `docs/front.md`
 
-## Development Container
+## Development
 
-The development image is the `dev` stage of the Dockerfile:
-
-```sh
-docker build --target dev -t zengine-dev .
-```
-
-Inside the container, after cloning, switching branches, or changing
-dependencies, synchronize the checkout-specific dependencies without changing
-Git state:
-
-```sh
-./hack/dev-sync
-```
-
-The command reuses pnpm and Go caches under `tmp/` (`tmp/.pnpm-store`,
-`tmp/.runtime-cache/`). Database migrations are not run automatically; review
-pending migrations and run `ctl migrate` when appropriate.
+Build the MediaWiki runtime with `docker build --target base .`. The default
+target is the production image. Use Go 1.25 and Node 24 with pnpm 11 for
+local builds. Run `./hack/dev-sync` to install dependencies. In development
+mode set `VITE_DEV_HOST` to the main Vite host and port (default `127.0.0.1:5173`).
 
 ## MediaWiki Extensions
 

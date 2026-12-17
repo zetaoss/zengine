@@ -9,8 +9,6 @@ const APPS = {
   main: { src: join(ROOT, "svelte/src"), lib: join(ROOT, "svelte/src/lib") },
   skin: { src: join(ROOT, "mwz/skins/ZetaSkin/svelte/src"), lib: join(ROOT, "mwz/skins/ZetaSkin/svelte/src/lib") },
 };
-// Written by CI before the build.
-const EXEMPT = new Set(["version.json"]);
 const EXTENSIONS = ["", ".ts", ".js", ".svelte", ".css", ".json", "/index.ts", "/index.js"];
 const SPECIFIERS = [
   /\bfrom\s*['"]([^'"]+)['"]/g,
@@ -77,7 +75,7 @@ const used = Object.fromEntries(Object.entries(APPS).map(([name, app]) => [name,
 const problems = [];
 for (const file of walk(SHARED)) {
   const path = relative(SHARED, file);
-  if (EXEMPT.has(path) || isTest(file)) continue;
+  if (isTest(file)) continue;
   const users = Object.keys(APPS).filter((name) => used[name].has(file));
   if (users.length === 2) continue;
   problems.push(users.length === 0 ? `${path}: not used; delete it` : `${path}: used only by ${users[0]}; move it to ${relative(ROOT, APPS[users[0]].lib)}/`);

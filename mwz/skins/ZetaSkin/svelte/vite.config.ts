@@ -56,7 +56,7 @@ function hashedAssets(): Plugin {
   return {
     name: 'hashed-assets',
     apply: 'build',
-    closeBundle() {
+    writeBundle() {
       for (const f of fs.readdirSync(distDir)) {
         if (/^app\.[0-9a-f]{8}\.(js|css)$/.test(f)) fs.rmSync(path.join(distDir, f))
       }

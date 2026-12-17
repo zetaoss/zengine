@@ -5,5 +5,11 @@
 **/node_modules
 **/.svelte-kit
 **/vendor
+**/.pnpm-store
+**/dist
+**/test-results
+**/playwright-report
+goapp/bin
+goapp/tmp
 
 /tmp

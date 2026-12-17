@@ -7,12 +7,21 @@
   import CcBySaIcon from '#shared/components/footer/CcBySaIcon.svelte'
   import PoweredByMediaWikiIcon from '#shared/components/footer/PoweredByMediaWikiIcon.svelte'
   import { getTrackingState } from '#shared/stores/trackingStore.ts'
-  import versionData from '#shared/version.json'
+
+  let versionData = { gitVersion: '', buildDate: '' }
 
   let consentOpen = false
   let showCookieSettings = false
 
   onMount(() => {
+    void fetch('/version.json')
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (typeof data?.gitVersion === 'string' && typeof data.buildDate === 'string') {
+          versionData = data
+        }
+      })
+      .catch(() => undefined)
     const state = getTrackingState()
     const isStrict = state.policy === 'strict'
     showCookieSettings = isStrict

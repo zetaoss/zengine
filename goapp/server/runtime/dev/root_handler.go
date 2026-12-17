@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 
@@ -16,7 +17,11 @@ import (
 )
 
 func newRootHandler(injector *common.Injector) http.Handler {
-	target := url.URL{Scheme: "http", Host: "127.0.0.1:5173"}
+	host := os.Getenv("VITE_DEV_HOST")
+	if host == "" {
+		host = "127.0.0.1:5173"
+	}
+	target := url.URL{Scheme: "http", Host: host}
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			slog.Debug("dev request", "path", pr.In.URL.Path, "headers", formatHeaders(pr.In.Header))
