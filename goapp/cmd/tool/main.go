@@ -46,6 +46,14 @@ func run(cfg *config.Config, reg *registry.Registry, args []string) error {
 		return withInspector(cfg, func(inspector *asynq.Inspector) error {
 			return runFlush(registry.ConsumeQueues(reg.AllSpecs()), inspector, args[1:])
 		})
+	case "archived":
+		return withInspector(cfg, func(inspector *asynq.Inspector) error {
+			return runArchived(reg, inspector, args[1:])
+		})
+	case "scheduler-entries":
+		return withInspector(cfg, func(inspector *asynq.Inspector) error {
+			return runSchedulerEntries(os.Stdout, inspector)
+		})
 	case "routes":
 		return runRoutes(cfg)
 	case "metrics":

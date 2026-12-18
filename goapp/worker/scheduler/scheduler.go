@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -33,6 +34,10 @@ func New(cfg *config.Config) (*Scheduler, error) {
 		scheduler: asynq.NewScheduler(conn, &asynq.SchedulerOpts{
 			Location: loc,
 			PostEnqueueFunc: func(info *asynq.TaskInfo, err error) {
+				if errors.Is(err, asynq.ErrDuplicateTask) {
+					slog.Info("scheduled task already queued; skipping duplicate", "err", err)
+					return
+				}
 				if err != nil {
 					slog.Error("scheduled task enqueue failed", "err", err)
 				}
