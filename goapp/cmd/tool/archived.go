@@ -49,6 +49,7 @@ func runArchivedWithWriter(out io.Writer, reg *registry.Registry, inspector arch
 	apply := fs.Bool("apply", false, "delete allowlisted archived tasks (default is dry-run)")
 	queueFlag := fs.String("queue", "", "comma-separated queues to inspect (default: all registered consume queues)")
 	typesFlag := fs.String("types", "", "comma-separated task types allowed for deletion (default: revocable periodic tasks)")
+	allowUnregistered := fs.Bool("allow-unregistered", false, "allow explicitly named unregistered legacy task types in --types (requires --types)")
 	pageSize := fs.Int("page-size", 100, "page size when scanning archived tasks")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -74,7 +75,7 @@ func runArchivedWithWriter(out io.Writer, reg *registry.Registry, inspector arch
 	if err != nil {
 		return err
 	}
-	allowSet, err := resolveArchivedAllowlist(reg, *typesFlag, typesSet)
+	allowSet, err := resolveArchivedAllowlist(reg, *typesFlag, typesSet, *allowUnregistered)
 	if err != nil {
 		return err
 	}
@@ -170,15 +171,28 @@ func resolveArchivedQueues(reg *registry.Registry, inspector archiveInspector, q
 	return result, nil
 }
 
-func resolveArchivedAllowlist(reg *registry.Registry, typesFlag string, typesSet bool) (map[string]bool, error) {
-	revocable := registry.DefaultRevocableTypes(reg.AllSpecs())
+func resolveArchivedAllowlist(reg *registry.Registry, typesFlag string, typesSet bool, allowUnregistered bool) (map[string]bool, error) {
+	specs := reg.AllSpecs()
+	registered := make(map[string]bool, len(specs))
+	for _, spec := range specs {
+		registered[spec.Type] = true
+	}
+
+	revocable := registry.DefaultRevocableTypes(specs)
 	maxAllowed := make(map[string]bool, len(revocable))
 	for _, t := range revocable {
 		maxAllowed[t] = true
 	}
 
+	if allowUnregistered && !typesSet {
+		return nil, fmt.Errorf("--allow-unregistered requires explicit --types")
+	}
+
 	types := splitCSV(typesFlag)
 	if typesSet && len(types) == 0 {
+		if allowUnregistered {
+			return nil, fmt.Errorf("--types must specify at least one task type")
+		}
 		return nil, fmt.Errorf("--types must specify at least one revocable task type")
 	}
 	if !typesSet {
@@ -187,10 +201,18 @@ func resolveArchivedAllowlist(reg *registry.Registry, typesFlag string, typesSet
 
 	set := make(map[string]bool, len(types))
 	for _, t := range types {
-		if !maxAllowed[t] {
-			return nil, fmt.Errorf("task type %q is not in the revocable allowlist (%s)", t, strings.Join(revocable, ", "))
+		if maxAllowed[t] {
+			set[t] = true
+			continue
 		}
-		set[t] = true
+		if allowUnregistered && !registered[t] {
+			set[t] = true
+			continue
+		}
+		if registered[t] {
+			return nil, fmt.Errorf("task type %q is a registered preserved type and cannot be deleted", t)
+		}
+		return nil, fmt.Errorf("task type %q is not in the revocable allowlist (%s); pass --allow-unregistered to delete retired legacy types", t, strings.Join(revocable, ", "))
 	}
 	return set, nil
 }

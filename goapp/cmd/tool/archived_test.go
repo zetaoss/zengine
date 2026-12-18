@@ -230,8 +230,10 @@ func TestArchivedRejectsExplicitEmptyFilters(t *testing.T) {
 	cases := [][]string{
 		{"--apply", "--types="},
 		{"--apply", "--types=,"},
+		{"--apply", "--types=   "},
 		{"--apply", "--queue="},
 		{"--apply", "--queue=,"},
+		{"--apply", "--queue= , , "},
 	}
 	for _, args := range cases {
 		ins := newFakeArchiveInspector([]string{"default", "runbox"})
@@ -244,6 +246,84 @@ func TestArchivedRejectsExplicitEmptyFilters(t *testing.T) {
 		}
 		if len(ins.deleted) != 0 {
 			t.Fatalf("expected 0 deletions for %v, got %d", args, len(ins.deleted))
+		}
+	}
+}
+
+func TestArchivedAllowUnregisteredLegacyTypes(t *testing.T) {
+	reg := registry.New()
+
+	newFixtures := func() *fakeArchiveInspector {
+		ins := newFakeArchiveInspector([]string{"default", "runbox"})
+		ins.add("default", "leg-1", "ai-edit", asynq.TaskStateArchived, "retired")
+		ins.add("default", "leg-2", "ai-edit-nanny", asynq.TaskStateArchived, "retired")
+		ins.add("default", "rev-1", "runbox-pruner", asynq.TaskStateArchived, "db down")
+		ins.add("default", "cr-1", "common-report", asynq.TaskStateArchived, "timeout")
+		ins.add("runbox", "rb-1", "runbox", asynq.TaskStateArchived, "oom")
+		return ins
+	}
+
+	// 1-3: invalid flag combinations fail and delete nothing.
+	rejectCases := [][]string{
+		{"--allow-unregistered"},
+		{"--allow-unregistered", "--apply"},
+		{"--allow-unregistered", "--types="},
+		{"--allow-unregistered", "--types= , "},
+		{"--allow-unregistered", "--apply", "--types=runbox"},
+		{"--allow-unregistered", "--apply", "--types=common-report"},
+	}
+	for _, args := range rejectCases {
+		ins := newFixtures()
+		var out bytes.Buffer
+		if err := runArchivedWithWriter(&out, reg, ins, args); err == nil {
+			t.Fatalf("expected error for %v", args)
+		}
+		if len(ins.deleted) != 0 {
+			t.Fatalf("expected 0 deletions for %v, got %d", args, len(ins.deleted))
+		}
+	}
+
+	// 4: dry-run marks legacy types allow-delete and registered preserved types preserve.
+	ins := newFixtures()
+	var out bytes.Buffer
+	if err := runArchivedWithWriter(&out, reg, ins, []string{"--allow-unregistered", "--types=ai-edit,ai-edit-nanny"}); err != nil {
+		t.Fatalf("dry-run failed: %v", err)
+	}
+	if len(ins.deleted) != 0 {
+		t.Fatalf("expected 0 deletions in dry-run, got %d", len(ins.deleted))
+	}
+	got := out.String()
+	for _, want := range []string{
+		"queue=default type=ai-edit count=1 action=allow-delete",
+		"queue=default type=ai-edit-nanny count=1 action=allow-delete",
+		"queue=default type=common-report count=1 action=preserve",
+		"queue=runbox type=runbox count=1 action=preserve",
+		"[dry-run] total=5 allowlisted=2 preserved=3",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("expected %q in output:\n%s", want, got)
+		}
+	}
+
+	// 5: --apply deletes only explicitly named unregistered legacy types.
+	out.Reset()
+	if err := runArchivedWithWriter(&out, reg, ins, []string{"--allow-unregistered", "--apply", "--types=ai-edit,ai-edit-nanny"}); err != nil {
+		t.Fatalf("--apply failed: %v", err)
+	}
+	sort.Strings(ins.deleted)
+	if strings.Join(ins.deleted, ",") != "default/leg-1,default/leg-2" {
+		t.Fatalf("unexpected deleted tasks: %v", ins.deleted)
+	}
+	if !strings.Contains(out.String(), "archived applied: deleted=2 skipped_changed=0 skipped_not_found=0 preserved=3") {
+		t.Fatalf("unexpected apply summary: %s", out.String())
+	}
+	for _, keep := range []struct{ q, id string }{
+		{"default", "rev-1"},
+		{"default", "cr-1"},
+		{"runbox", "rb-1"},
+	} {
+		if _, ok := ins.tasks[keep.q][keep.id]; !ok {
+			t.Fatalf("expected %s/%s to remain intact", keep.q, keep.id)
 		}
 	}
 }
