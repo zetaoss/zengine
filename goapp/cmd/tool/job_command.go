@@ -62,6 +62,8 @@ func printUsage(reg *registry.Registry) {
 	_, _ = fmt.Printf("  %-30s %s\n", "stat-interpolate-daily [--dry-run]", "fill missing daily stat rows with linear interpolation")
 	_, _ = fmt.Printf("  %-30s %s\n", "tasks [--watch|-w]", "show task specs and queue state")
 	_, _ = fmt.Printf("  %-30s %s\n", "flush (all|active|pending|scheduled|retry)", "cancel or archive tasks by Asynq state")
+	_, _ = fmt.Printf("  %-30s %s\n", "archived [--apply] [--queue ...] [--types ...]", "inspect or selectively delete allowlisted archived tasks (default: dry-run)")
+	_, _ = fmt.Printf("  %-30s %s\n", "scheduler-entries", "list active Asynq scheduler entries")
 	_, _ = fmt.Printf("  %-30s %s\n", "routes", "show api routes")
 	_, _ = fmt.Printf("  %-30s %s\n", "metrics [--watch|-w]", "show node resource metrics")
 	_, _ = fmt.Printf("  %-30s %s\n", "help", "show this help message")

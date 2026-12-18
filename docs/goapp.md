@@ -159,7 +159,7 @@ func (t *ExampleTask) Execute(
 ) (app.H, error)
 ```
 
-The registry's generic adapter decodes the Asynq JSON payload into its concrete type. Invalid JSON is archived with `asynq.SkipRetry`. Execution errors, panics, and timeouts follow the Asynq retry policy. The returned `app.H` is not stored for asynchronous execution; it is used only as output for direct `tool` execution.
+The registry's generic adapter decodes the Asynq JSON payload into its concrete type. For user-facing and non-periodic tasks (`runbox`, `common-report`, etc.), invalid JSON is archived with `asynq.SkipRetry`, and execution errors, panics, and timeouts follow the Asynq retry policy. For replaceable periodic cron tasks (`stat-*`, `runbox-pruner`, `common-report-nanny`, `request-pruner`, `request-matcher`), final failures (retry exhaustion, `asynq.SkipRetry`, or invalid payload) wrap `asynq.RevokeTask` so `ErrorHandler` still logs `"revoked": true` and Asynq deletes the task without archiving it (timeouts/lease expirations still archive per Asynq internals). All cron specs also set `asynq.Unique(ttl)` at 2–3× their actual `Cron` schedule without fixed `TaskID`s, and the scheduler logs `asynq.ErrDuplicateTask` at info level. The returned `app.H` is not stored for asynchronous execution; it is used only as output for direct `tool` execution.
 
 To add a task:
 
@@ -235,6 +235,9 @@ go run ./cmd/tool flush pending
 go run ./cmd/tool flush scheduled
 go run ./cmd/tool flush retry
 go run ./cmd/tool flush all
+go run ./cmd/tool archived
+go run ./cmd/tool archived --apply
+go run ./cmd/tool scheduler-entries
 ```
 
-`flush active` sends cancellation to active tasks. `flush pending`, `flush scheduled`, and `flush retry` archive tasks only in the named state; `flush all` handles all four states. Do not modify Asynq Redis keys directly in application code; use `asynq.Inspector` or an official tool.
+`flush active` sends cancellation to active tasks. `flush pending`, `flush scheduled`, and `flush retry` archive tasks only in the named state; `flush all` handles all four states and never deletes archived tasks. `archived` defaults to dry-run and `--apply` deletes only allowlisted archived tasks after collecting all pages and re-checking task state/type via `GetTaskInfo`. Do not modify Asynq Redis keys directly in application code; use `asynq.Inspector` or an official tool.

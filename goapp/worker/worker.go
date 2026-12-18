@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -51,7 +52,13 @@ func New(cfg *config.Config) (*Worker, error) {
 		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, task *asynq.Task, err error) {
 			retried, _ := asynq.GetRetryCount(ctx)
 			maxRetry, _ := asynq.GetMaxRetry(ctx)
-			slog.Error("task failed", "task", task.Type(), "retry", retried, "max_retry", maxRetry, "err", err)
+			slog.Error("task failed",
+				"task", task.Type(),
+				"retry", retried,
+				"max_retry", maxRetry,
+				"revoked", errors.Is(err, asynq.RevokeTask),
+				"err", err,
+			)
 		}),
 	})
 	return w, nil
