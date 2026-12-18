@@ -42,6 +42,8 @@ class RestSocialBridge extends SimpleHandler
         $session->setUser($user);
         $session->setRememberUser(true);
         $session->persist();
+        $user->invalidateCache();
+        $user->debouncedDBTouch();
 
         $returnto = (string) ($payload['returnto'] ?? '');
         $location = $this->buildReturntoLocation($returnto);

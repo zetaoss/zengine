@@ -53,6 +53,12 @@ class Hooks
         return self::returnTo();
     }
 
+    public static function onUserLoggedIn($user): void
+    {
+        $user->touch();
+        $user->debouncedDBTouch();
+    }
+
     public static function onUserLogoutComplete($user, $inject_html, $old_name)
     {
         return self::returnTo();
