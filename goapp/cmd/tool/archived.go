@@ -64,7 +64,10 @@ func runArchivedWithWriter(out io.Writer, reg *registry.Registry, inspector arch
 	if err != nil {
 		return err
 	}
-	allowSet := resolveArchivedAllowlist(reg, *typesFlag)
+	allowSet, err := resolveArchivedAllowlist(reg, *typesFlag)
+	if err != nil {
+		return err
+	}
 	if len(allowSet) == 0 {
 		return fmt.Errorf("no allowlisted task types specified")
 	}
@@ -90,6 +93,9 @@ func runArchivedWithWriter(out io.Writer, reg *registry.Registry, inspector arch
 		return nil
 	}
 
+	// GetTaskInfo and DeleteTask are separate non-atomic calls in Asynq v0.26.0, and DeleteTask
+	// allows deleting pending/scheduled/retry tasks. Do not run --apply concurrently with manual
+	// archive re-runs.
 	deleted, skippedChanged, skippedNotFound := 0, 0, 0
 	for _, c := range candidates {
 		if !allowSet[c.expectedType] {
@@ -151,16 +157,26 @@ func resolveArchivedQueues(reg *registry.Registry, inspector archiveInspector, q
 	return result, nil
 }
 
-func resolveArchivedAllowlist(reg *registry.Registry, typesFlag string) map[string]bool {
+func resolveArchivedAllowlist(reg *registry.Registry, typesFlag string) (map[string]bool, error) {
+	revocable := registry.DefaultRevocableTypes(reg.AllSpecs())
+	maxAllowed := make(map[string]bool, len(revocable))
+	for _, t := range revocable {
+		maxAllowed[t] = true
+	}
+
 	types := splitCSV(typesFlag)
 	if len(types) == 0 {
-		types = registry.DefaultRevocableTypes(reg.AllSpecs())
+		return maxAllowed, nil
 	}
+
 	set := make(map[string]bool, len(types))
 	for _, t := range types {
+		if !maxAllowed[t] {
+			return nil, fmt.Errorf("task type %q is not in the revocable allowlist (%s)", t, strings.Join(revocable, ", "))
+		}
 		set[t] = true
 	}
-	return set
+	return set, nil
 }
 
 // collectAllArchivedTasks gathers every archived task across all pages before any deletion

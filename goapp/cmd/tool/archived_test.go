@@ -182,6 +182,49 @@ func TestArchivedSkipsStateChangedBetweenListAndDelete(t *testing.T) {
 	}
 }
 
+func TestArchivedRejectsDisallowedTypes(t *testing.T) {
+	reg := registry.New()
+	ins := newFakeArchiveInspector([]string{"default", "runbox"})
+	ins.add("default", "d-01", "runbox-pruner", asynq.TaskStateArchived, "err")
+	ins.add("default", "d-02", "stat-mw-daily", asynq.TaskStateArchived, "err")
+	ins.add("default", "cr-01", "common-report", asynq.TaskStateArchived, "err")
+	ins.add("runbox", "rb-01", "runbox", asynq.TaskStateArchived, "err")
+
+	var out bytes.Buffer
+	if err := runArchivedWithWriter(&out, reg, ins, []string{"--apply", "--types", "runbox,common-report"}); err == nil {
+		t.Fatalf("expected error for protected types runbox,common-report")
+	}
+	if len(ins.deleted) != 0 {
+		t.Fatalf("expected 0 deletions on rejected --types, got %d", len(ins.deleted))
+	}
+
+	out.Reset()
+	if err := runArchivedWithWriter(&out, reg, ins, []string{"--apply", "--types", "unknown-legacy-type"}); err == nil {
+		t.Fatalf("expected error for unknown-legacy-type")
+	}
+	if len(ins.deleted) != 0 {
+		t.Fatalf("expected 0 deletions on unknown --types, got %d", len(ins.deleted))
+	}
+
+	// Subsetting within DefaultRevocableTypes succeeds and deletes only the requested revocable type.
+	out.Reset()
+	if err := runArchivedWithWriter(&out, reg, ins, []string{"--apply", "--types", "runbox-pruner"}); err != nil {
+		t.Fatalf("expected valid revocable subset to succeed, got %v", err)
+	}
+	if len(ins.deleted) != 1 || ins.deleted[0] != "default/d-01" {
+		t.Fatalf("expected only default/d-01 deleted, got %v", ins.deleted)
+	}
+	if _, ok := ins.tasks["default"]["d-02"]; !ok {
+		t.Fatalf("expected non-selected revocable task d-02 to be preserved")
+	}
+	if _, ok := ins.tasks["default"]["cr-01"]; !ok {
+		t.Fatalf("expected protected task cr-01 to be preserved")
+	}
+	if _, ok := ins.tasks["runbox"]["rb-01"]; !ok {
+		t.Fatalf("expected protected task rb-01 to be preserved")
+	}
+}
+
 type raceMutatingInspector struct {
 	*fakeArchiveInspector
 	mutated    bool
