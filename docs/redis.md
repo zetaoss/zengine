@@ -4,10 +4,10 @@ zengine uses Redis for two roles, based on whether losing or evicting the data w
 
 | Role | Requirements | Environment variable | Data |
 | --- | --- | --- | --- |
-| persist | Must not be evicted or lost. Use a `noeviction` policy and persistence (such as AOF). | `REDIS_PERSIST_HOST` | goapp task queues (Asynq: server, worker, scheduler, tool), OTP and social-login tokens, rate-limit counters, MediaWiki sessions, MediaWiki job queue |
+| persist | Must not be evicted or lost. Use a `noeviction` policy and persistence (such as AOF). | `REDIS_PERSIST_HOST` | goapp task queues (Asynq: server, worker, scheduler, tool), OTP and social-login tokens, rate-limit counters, MediaWiki sessions |
 | volatile | Data may be evicted at any time. Policies such as `allkeys-lru` are suitable; persistence is unnecessary. | `REDIS_VOLATILE_HOST` | goapp MediaWiki user cache (1-minute TTL), MediaWiki caches (main, message, language converter) |
 
-The MediaWiki parser cache is stored in MariaDB's `objectcache` table with a 30-day TTL, rather than in either Redis role. Because this cache is disposable, deployment environments should consider excluding its rows from database backups.
+The MediaWiki parser cache is stored in MariaDB's `objectcache` table with a 30-day TTL, rather than in either Redis role. Because this cache is disposable, deployment environments should consider excluding its rows from database backups. MediaWiki's job queue uses MariaDB's `job` table (`JobQueueDB`, default) with `rootjob` deduplication cached in `redis-volatile` (`$wgMainCacheType`).
 
 - Persist data has a TTL or is deleted after processing, so it does not grow indefinitely. If `noeviction` Redis runs out of memory, writes fail visibly instead of silently losing data.
 - If persist data were operated like a cache (for example, with `allkeys-lru`), queued jobs could disappear before execution and login tokens could disappear, causing login failures.
@@ -43,6 +43,6 @@ MediaWiki reads its Redis connection settings from the environment variables abo
 | `$wgObjectCaches['redis-volatile']` (main, message, and language-converter caches) | volatile |
 | `$wgParserCacheType` (`CACHE_DB`, `$wgParserCacheExpireTime = 86400 * 30`) | MariaDB `objectcache` |
 | `$wgObjectCaches['redis-persist']` (`$wgSessionCacheType`, YouTube playlist rate limits) | persist |
-| `$wgJobTypeConf['default']` (`JobQueueRedis`) | persist |
+| `$wgJobTypeConf['default']` (MediaWiki default `JobQueueDB`) | MariaDB `job` table (`rootjob` deduplication in `redis-volatile`) |
 
 `redis-volatile` and `redis-persist` are cache configuration IDs in MediaWiki; each reads its host from the corresponding environment variable.

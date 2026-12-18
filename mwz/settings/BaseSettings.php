@@ -69,7 +69,6 @@ $wgMemCachedServers      = [];
 $wgCacheDirectory                 = "$IP/cache";
 $wgLocalisationCacheConf['store'] = 'files';
 
-$wgJobTypeConf['default'] = ['class' => 'JobQueueRedis', 'redisServer' => getenv('REDIS_PERSIST_HOST') . ':6379', 'redisConfig' => [], 'claimTTL' => 3600, 'daemonized' => true];
 $wgJobRunRate             = 0;
 
 // ---- CDN ----
