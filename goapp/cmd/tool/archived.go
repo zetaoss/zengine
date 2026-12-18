@@ -60,11 +60,21 @@ func runArchivedWithWriter(out io.Writer, reg *registry.Registry, inspector arch
 		return fmt.Errorf("--page-size must be >= 1")
 	}
 
-	queues, err := resolveArchivedQueues(reg, inspector, *queueFlag)
+	queueSet, typesSet := false, false
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "queue":
+			queueSet = true
+		case "types":
+			typesSet = true
+		}
+	})
+
+	queues, err := resolveArchivedQueues(reg, inspector, *queueFlag, queueSet)
 	if err != nil {
 		return err
 	}
-	allowSet, err := resolveArchivedAllowlist(reg, *typesFlag)
+	allowSet, err := resolveArchivedAllowlist(reg, *typesFlag, typesSet)
 	if err != nil {
 		return err
 	}
@@ -132,7 +142,7 @@ func runArchivedWithWriter(out io.Writer, reg *registry.Registry, inspector arch
 	return nil
 }
 
-func resolveArchivedQueues(reg *registry.Registry, inspector archiveInspector, queueFlag string) ([]string, error) {
+func resolveArchivedQueues(reg *registry.Registry, inspector archiveInspector, queueFlag string, queueSet bool) ([]string, error) {
 	allQueues, err := inspector.Queues()
 	if err != nil {
 		return nil, err
@@ -143,7 +153,10 @@ func resolveArchivedQueues(reg *registry.Registry, inspector archiveInspector, q
 	}
 
 	requested := splitCSV(queueFlag)
-	if len(requested) == 0 {
+	if queueSet && len(requested) == 0 {
+		return nil, fmt.Errorf("--queue must specify at least one queue")
+	}
+	if !queueSet {
 		requested = registry.ConsumeQueues(reg.AllSpecs())
 	}
 
@@ -157,7 +170,7 @@ func resolveArchivedQueues(reg *registry.Registry, inspector archiveInspector, q
 	return result, nil
 }
 
-func resolveArchivedAllowlist(reg *registry.Registry, typesFlag string) (map[string]bool, error) {
+func resolveArchivedAllowlist(reg *registry.Registry, typesFlag string, typesSet bool) (map[string]bool, error) {
 	revocable := registry.DefaultRevocableTypes(reg.AllSpecs())
 	maxAllowed := make(map[string]bool, len(revocable))
 	for _, t := range revocable {
@@ -165,7 +178,10 @@ func resolveArchivedAllowlist(reg *registry.Registry, typesFlag string) (map[str
 	}
 
 	types := splitCSV(typesFlag)
-	if len(types) == 0 {
+	if typesSet && len(types) == 0 {
+		return nil, fmt.Errorf("--types must specify at least one revocable task type")
+	}
+	if !typesSet {
 		return maxAllowed, nil
 	}
 

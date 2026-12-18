@@ -225,6 +225,29 @@ func TestArchivedRejectsDisallowedTypes(t *testing.T) {
 	}
 }
 
+func TestArchivedRejectsExplicitEmptyFilters(t *testing.T) {
+	reg := registry.New()
+	cases := [][]string{
+		{"--apply", "--types="},
+		{"--apply", "--types=,"},
+		{"--apply", "--queue="},
+		{"--apply", "--queue=,"},
+	}
+	for _, args := range cases {
+		ins := newFakeArchiveInspector([]string{"default", "runbox"})
+		ins.add("default", "d-01", "runbox-pruner", asynq.TaskStateArchived, "err")
+		ins.add("default", "d-02", "stat-mw-daily", asynq.TaskStateArchived, "err")
+
+		var out bytes.Buffer
+		if err := runArchivedWithWriter(&out, reg, ins, args); err == nil {
+			t.Fatalf("expected error for explicit empty filter args %v", args)
+		}
+		if len(ins.deleted) != 0 {
+			t.Fatalf("expected 0 deletions for %v, got %d", args, len(ins.deleted))
+		}
+	}
+}
+
 type raceMutatingInspector struct {
 	*fakeArchiveInspector
 	mutated    bool
