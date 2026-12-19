@@ -49,6 +49,7 @@ An item title must either equal the base title or append a parenthetical suffix 
 | Base-title and registration data | `mwz/extensions/ZetaExtension/includes/Disambig/DisambigHooks.php` |
 | Parsing, caching, and relationship synchronization | `mwz/extensions/ZetaExtension/includes/Disambig/DisambigService.php` |
 | Save, delete, undelete, and move hooks | `mwz/extensions/ZetaExtension/includes/Collection/CollectionHooks.php` |
+| Member and redirect HTML cache invalidation | `mwz/extensions/ZetaExtension/includes/Collection/CollectionCachePurger.php` |
 | Legacy template and base-title cleanup | `mwz/extensions/ZetaExtension/includes/Disambig/CleanupLegacyDisambigJob.php` |
 | Full cache rebuild | `mwz/extensions/ZetaExtension/maintenance/RebuildDisambigs.php` |
 | Page data lookup | `mwz/skins/ZetaSkin/includes/PageDataProvider.php` |
@@ -185,6 +186,8 @@ Consider a full rebuild:
 - After changing the parser or cache format.
 - After disambiguation pages changed while the hooks were disabled.
 - If `disambig_pages.page_id` may not match the actual MediaWiki page ID.
+
+Both `RebuildBinders.php` and `RebuildDisambigs.php` skip per-collection cache invalidation (`purge: false`) to avoid mass purge storms. Live Binder and Disambig updates enqueue `HTMLCacheUpdateJob` for affected member pages (updating `page_touched` and purging CDN cache so `If-Modified-Since` revalidation returns `200`) and for their `redirect` backlinks; if a full rebuild changes output, clear the HTML cache separately.
 
 ## Troubleshooting
 

@@ -3,6 +3,7 @@
 namespace ZetaExtension\Binder;
 
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Title\Title;
 use Wikimedia\Rdbms\IDatabase;
 use ZetaExtension\Collection\CollectionCachePurger;
 
@@ -278,7 +279,7 @@ final class BinderService
         return $page;
     }
 
-    private static function resolveRedirects(\Title $t, int $maxHops = self::MAX_REDIRECT_HOPS): ?\Title
+    private static function resolveRedirects(Title $t, int $maxHops = self::MAX_REDIRECT_HOPS): ?Title
     {
         $svc = MediaWikiServices::getInstance();
         $tf = $svc->getTitleFactory();
@@ -351,7 +352,11 @@ final class BinderService
         }
 
         $title = str_replace('_', ' ', $targetTitle->getText());
-        $html = $parsePage->getParserOutput()->getText();
+        $parserOutput = $parsePage->getParserOutput();
+        if (! $parserOutput) {
+            return null;
+        }
+        $html = $parserOutput->getContentHolderText();
         libxml_use_internal_errors(true);
         $dom = new \DOMDocument;
         $dom->loadHTML('<?xml encoding="utf-8" ?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
