@@ -32,7 +32,7 @@ class RebuildDisambigs extends Maintenance
             $id = (int) $row->page_id;
             $title = str_replace('_', ' ', (string) $row->page_title);
             try {
-                if (! is_array(DisambigService::ensureDisambig($id))) {
+                if (! is_array(DisambigService::ensureDisambig($id, false))) {
                     throw new RuntimeException('Disambig rebuild returned no data.');
                 }
                 $successes++;

@@ -5,6 +5,7 @@ namespace ZetaExtension\Disambig;
 use JobSpecification;
 use MediaWiki\MediaWikiServices;
 use Wikimedia\Rdbms\IDatabase;
+use ZetaExtension\Collection\CollectionCachePurger;
 
 final class DisambigService
 {
@@ -13,7 +14,7 @@ final class DisambigService
         return MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
     }
 
-    public static function ensureDisambig(int $disambigId): ?array
+    public static function ensureDisambig(int $disambigId, bool $purge = true): ?array
     {
         if ($disambigId < 1) {
             return null;
@@ -24,11 +25,32 @@ final class DisambigService
             return null;
         }
 
+        $references = $list['references'];
+        unset($list['references']);
+        $oldCache = null;
+        $oldPageIds = [];
+
         $dbw = self::dbw();
         $dbw->startAtomic(__METHOD__);
         try {
-            self::syncRelations($disambigId, $list['references']);
-            unset($list['references']);
+            $rawOldCache = $dbw->newSelectQueryBuilder()
+                ->select('cache')
+                ->from('ldb.disambigs')
+                ->where(['id' => $disambigId])
+                ->caller(__METHOD__)
+                ->fetchField();
+            $oldCache = is_string($rawOldCache) ? $rawOldCache : null;
+            $oldPageIds = $dbw->newSelectQueryBuilder()
+                ->select('page_id')
+                ->distinct()
+                ->from('ldb.disambig_pages')
+                ->where([
+                    'disambig_id' => $disambigId,
+                    'page_id IS NOT NULL',
+                ])
+                ->caller(__METHOD__)
+                ->fetchFieldValues();
+            self::syncRelations($disambigId, $references);
             $row = self::storeDisambig($disambigId, $list);
             $dbw->endAtomic(__METHOD__);
         } catch (\Throwable $e) {
@@ -36,20 +58,51 @@ final class DisambigService
             throw $e;
         }
 
+        if ($purge) {
+            $newPageIds = [];
+            foreach ($references as $reference) {
+                if (isset($reference['page_id']) && $reference['page_id'] !== null) {
+                    $newPageIds[] = $reference['page_id'];
+                }
+            }
+            $affectedPageIds = CollectionCachePurger::affectedPageIds(
+                $oldPageIds,
+                $newPageIds,
+                $oldCache,
+                $row['cache']
+            );
+            CollectionCachePurger::purgePageIds($affectedPageIds);
+        }
+
         return $row;
     }
 
-    public static function deleteDisambig(int $disambigId): void
+    public static function deleteDisambig(int $disambigId, bool $purge = true): void
     {
         $dbw = self::dbw();
+        $oldPageIds = [];
         $dbw->startAtomic(__METHOD__);
         try {
+            $oldPageIds = $dbw->newSelectQueryBuilder()
+                ->select('page_id')
+                ->distinct()
+                ->from('ldb.disambig_pages')
+                ->where([
+                    'disambig_id' => $disambigId,
+                    'page_id IS NOT NULL',
+                ])
+                ->caller(__METHOD__)
+                ->fetchFieldValues();
             $dbw->delete('ldb.disambig_pages', ['disambig_id' => $disambigId], __METHOD__);
             $dbw->delete('ldb.disambigs', ['id' => $disambigId], __METHOD__);
             $dbw->endAtomic(__METHOD__);
         } catch (\Throwable $e) {
             $dbw->cancelAtomic(__METHOD__);
             throw $e;
+        }
+
+        if ($purge && $oldPageIds !== []) {
+            CollectionCachePurger::purgePageIds($oldPageIds);
         }
     }
 
