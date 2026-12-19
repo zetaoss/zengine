@@ -111,7 +111,7 @@ $wgGroupPermissions['autoconfirmed']['move']          = true;
 $wgGroupPermissions['autoconfirmed']['movefile']      = true;
 $wgGroupPermissions['autoconfirmed']['move-subpages'] = true;
 $wgGroupPermissions['autoconfirmed']['move-rootuserpages'] = true;
-$wgGroupPermissions['deleter']['delete']               = true;
+$wgGroupPermissions['deleter']['delete']              = true;
 
 $wgDefaultUserOptions['usenewrc']       = 0;
 $wgDefaultUserOptions['numberheadings'] = 1;
