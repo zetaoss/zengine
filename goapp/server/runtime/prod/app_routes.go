@@ -24,6 +24,8 @@ var appRoutes = []string{
 	"/tool/common-report/[id]",
 	"/tool/disambig",
 	"/tool/frontplay",
+	"/tool/metric",
+	"/tool/metric/[range]",
 	"/tool/stat",
 	"/tool/stat/[range]",
 	"/tool/write-request",

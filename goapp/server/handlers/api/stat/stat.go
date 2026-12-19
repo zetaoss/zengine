@@ -358,6 +358,13 @@ func buildK8sPayload(from time.Time, to time.Time, step time.Duration, rows []st
 			setMeasured(series, idx, "anon_conn_limit", r.AnonConnLimit)
 			setMeasured(series, idx, "crawler_conn_limit", r.CrawlerConnLimit)
 			setMeasured(series, idx, "docker_system_size", r.DockerSystemSize)
+			setMeasured(series, idx, "redis_persist_memory_used", r.RedisPersistMemoryUsed)
+			setMeasured(series, idx, "redis_persist_memory_max", r.RedisPersistMemoryMax)
+			setMeasured(series, idx, "redis_volatile_memory_used", r.RedisVolatileMemoryUsed)
+			setMeasured(series, idx, "redis_volatile_memory_max", r.RedisVolatileMemoryMax)
+			setMeasured(series, idx, "redis_volatile_evicted_keys", r.RedisVolatileEvictedKeys)
+			setMeasured(series, idx, "redis_volatile_hits", r.RedisVolatileHits)
+			setMeasured(series, idx, "redis_volatile_misses", r.RedisVolatileMisses)
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)
@@ -426,6 +433,13 @@ func buildK8sDailyPayload(from time.Time, to time.Time, rows []statmodels.K8sDai
 			setMeasured(series, idx, "anon_conn_limit", r.AnonConnLimit)
 			setMeasured(series, idx, "crawler_conn_limit", r.CrawlerConnLimit)
 			setMeasured(series, idx, "docker_system_size", r.DockerSystemSize)
+			setMeasured(series, idx, "redis_persist_memory_used", r.RedisPersistMemoryUsed)
+			setMeasured(series, idx, "redis_persist_memory_max", r.RedisPersistMemoryMax)
+			setMeasured(series, idx, "redis_volatile_memory_used", r.RedisVolatileMemoryUsed)
+			setMeasured(series, idx, "redis_volatile_memory_max", r.RedisVolatileMemoryMax)
+			setMeasured(series, idx, "redis_volatile_evicted_keys", r.RedisVolatileEvictedKeys)
+			setMeasured(series, idx, "redis_volatile_hits", r.RedisVolatileHits)
+			setMeasured(series, idx, "redis_volatile_misses", r.RedisVolatileMisses)
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)

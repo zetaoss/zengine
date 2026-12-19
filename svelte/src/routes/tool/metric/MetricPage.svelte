@@ -100,6 +100,13 @@
     | 'anon_conn_limit'
     | 'crawler_conn_limit'
     | 'docker_system_size'
+    | 'redis_persist_memory_used'
+    | 'redis_persist_memory_max'
+    | 'redis_volatile_memory_used'
+    | 'redis_volatile_memory_max'
+    | 'redis_volatile_evicted_keys'
+    | 'redis_volatile_hits'
+    | 'redis_volatile_misses'
 
   interface K8sResp {
     timeslots: string[]
@@ -134,6 +141,13 @@
     anon_conn_limit: Array<unknown>
     crawler_conn_limit: Array<unknown>
     docker_system_size: Array<unknown>
+    redis_persist_memory_used: Array<unknown>
+    redis_persist_memory_max: Array<unknown>
+    redis_volatile_memory_used: Array<unknown>
+    redis_volatile_memory_max: Array<unknown>
+    redis_volatile_evicted_keys: Array<unknown>
+    redis_volatile_hits: Array<unknown>
+    redis_volatile_misses: Array<unknown>
   }
 
   interface GscIndexResp {
@@ -258,6 +272,13 @@
     anon_conn_limit: [],
     crawler_conn_limit: [],
     docker_system_size: [],
+    redis_persist_memory_used: [],
+    redis_persist_memory_max: [],
+    redis_volatile_memory_used: [],
+    redis_volatile_memory_max: [],
+    redis_volatile_evicted_keys: [],
+    redis_volatile_hits: [],
+    redis_volatile_misses: [],
   }
   const DEFAULT_LINE_COLOR = '#0891b2'
   const SUB_LINE_COLOR = 'var(--color-a-gray-300)'
@@ -290,8 +311,8 @@
   let fetchVersion = 0
 
   const rangeTabs = $derived.by(() => [
-    { value: '48h', label: '48 Hours', href: resolve('/tool/stat/[range]', { range: '48h' }) },
-    { value: '240d', label: '240 Days', href: resolve('/tool/stat/[range]', { range: '240d' }) },
+    { value: '48h', label: '48 Hours', href: resolve('/tool/metric/[range]', { range: '48h' }) },
+    { value: '240d', label: '240 Days', href: resolve('/tool/metric/[range]', { range: '240d' }) },
   ])
 
   const labels = $derived.by(() => (range === '48h' ? data.timeslots : data.timeslots.map((v) => normalizeDateKey(v))))
@@ -316,6 +337,7 @@
   const changes = $derived.by(() => buildChanges(k8sData, labelsK8s, range === '48h'))
   const ingressRows = $derived.by<RowDef[]>(() => buildIngressRows(k8sData, range === '48h'))
   const varnishRows = $derived.by<RowDef[]>(() => buildVarnishRows(k8sData, range === '48h'))
+  const redisRows = $derived.by<RowDef[]>(() => buildRedisRows(k8sData, range === '48h'))
   const visibleTimeslots = $derived.by(() => {
     if (data.timeslots.length > 0) return data.timeslots
     if (gaData.timeslots.length > 0) return gaData.timeslots
@@ -512,7 +534,7 @@
   }
 
   function setRange(nextRange: string) {
-    void goto(`${resolve('/tool/stat/[range]', { range: nextRange })}${page.url.search}`, { replace: true, reset: false })
+    void goto(`${resolve('/tool/metric/[range]', { range: nextRange })}${page.url.search}`, { replace: true, reset: false })
   }
 
   function normalizeResp(input: AnalyticsResp | null): AnalyticsResp {
@@ -603,6 +625,13 @@
       anon_conn_limit: Array.isArray(input.anon_conn_limit) ? input.anon_conn_limit : [],
       crawler_conn_limit: Array.isArray(input.crawler_conn_limit) ? input.crawler_conn_limit : [],
       docker_system_size: Array.isArray(input.docker_system_size) ? input.docker_system_size : [],
+      redis_persist_memory_used: Array.isArray(input.redis_persist_memory_used) ? input.redis_persist_memory_used : [],
+      redis_persist_memory_max: Array.isArray(input.redis_persist_memory_max) ? input.redis_persist_memory_max : [],
+      redis_volatile_memory_used: Array.isArray(input.redis_volatile_memory_used) ? input.redis_volatile_memory_used : [],
+      redis_volatile_memory_max: Array.isArray(input.redis_volatile_memory_max) ? input.redis_volatile_memory_max : [],
+      redis_volatile_evicted_keys: Array.isArray(input.redis_volatile_evicted_keys) ? input.redis_volatile_evicted_keys : [],
+      redis_volatile_hits: Array.isArray(input.redis_volatile_hits) ? input.redis_volatile_hits : [],
+      redis_volatile_misses: Array.isArray(input.redis_volatile_misses) ? input.redis_volatile_misses : [],
     }
   }
 
@@ -1022,6 +1051,57 @@
     ]
   }
 
+  function buildRedisRows(resp: K8sResp, hourly: boolean): RowDef[] {
+    const hits = seriesOfK8s(resp, 'redis_volatile_hits')
+    const misses = seriesOfK8s(resp, 'redis_volatile_misses')
+    const evicted = seriesOfK8s(resp, 'redis_volatile_evicted_keys').map((v) => (v == null ? null : Math.round(v)))
+    const per = hourly ? '/ h' : '/ day'
+    return [
+      {
+        key: 'redis-persist-memory',
+        label: 'Persist Memory',
+        value: lastK8sMetric(resp, 'redis_persist_memory_used'),
+        secondaryValue: lastK8sMetric(resp, 'redis_persist_memory_max'),
+        unit: 'bytes',
+        series: [
+          { label: 'Persist Used', area: true, layer: 'main', values: seriesOfK8s(resp, 'redis_persist_memory_used') },
+          {
+            label: 'Persist Max',
+            color: SUB_LINE_COLOR,
+            area: true,
+            layer: 'sub',
+            values: seriesOfK8s(resp, 'redis_persist_memory_max'),
+          },
+        ],
+      },
+      {
+        key: 'redis-volatile-memory',
+        label: 'Volatile Memory',
+        value: lastK8sMetric(resp, 'redis_volatile_memory_used'),
+        secondaryValue: lastK8sMetric(resp, 'redis_volatile_memory_max'),
+        unit: 'bytes',
+        series: [
+          { label: 'Volatile Used', area: true, layer: 'main', values: seriesOfK8s(resp, 'redis_volatile_memory_used') },
+          {
+            label: 'Volatile Max',
+            color: SUB_LINE_COLOR,
+            area: true,
+            layer: 'sub',
+            values: seriesOfK8s(resp, 'redis_volatile_memory_max'),
+          },
+        ],
+      },
+      ratioRow('redis-volatile-hit', 'Volatile Cache Hit Ratio', percentOf(hits, sumOf(hits, misses))),
+      {
+        key: 'redis-volatile-evicted',
+        label: `Volatile Evicted Keys ${per}`,
+        value: lastOf(evicted),
+        unit: 'count',
+        series: [{ label: `Evicted Keys ${per}`, values: evicted }],
+      },
+    ]
+  }
+
   // The limit is each backend's .max_connections, read from the VCL by varnish-config-exporter.
   function connRow(key: string, label: string, peak: Array<number | null>, limit: Array<number | null>): RowDef {
     return {
@@ -1339,7 +1419,7 @@
 </script>
 
 <div class="px-2 py-5">
-  <h2 class="m-0 text-2xl font-bold">통계</h2>
+  <h2 class="m-0 text-2xl font-bold">메트릭</h2>
 
   <div class="mb-4 mt-3 flex flex-wrap items-center justify-between gap-3">
     <ZTabs tabs={rangeTabs} selected={range} onChange={setRange} />
@@ -1401,6 +1481,7 @@
     {@render statSection('Cloudflare', rows, labels, true)}
     {@render statSection('Ingress', ingressRows, labelsK8s)}
     {@render statSection('Varnish', varnishRows, labelsK8s)}
+    {@render statSection('Redis', redisRows, labelsK8s)}
     {@render statSection('Kubernetes', k8sRows, labelsK8s)}
     {@render statSection('Google Analytics', gaRows, labelsGa)}
 

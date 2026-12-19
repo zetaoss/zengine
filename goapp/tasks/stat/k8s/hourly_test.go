@@ -39,7 +39,13 @@ const bobBody = `{"status":"ok","time":"2026-08-15T12:00:00Z","result":{
 "anon_conn_peak":[{"labels":{},"value":5}],
 "crawler_requests":[{"labels":{},"value":1647}],
 "crawler_shed":[{"labels":{},"value":7}],
-"anon_conn_limit":[{"labels":{},"value":5}]}}`
+"anon_conn_limit":[{"labels":{},"value":5}],
+"redis_persist_memory_used":[{"labels":{},"value":3390760}],
+"redis_persist_memory_max":[{"labels":{},"value":268435456}],
+"redis_volatile_memory_used":[{"labels":{},"value":212874928}],
+"redis_volatile_memory_max":[{"labels":{},"value":838860800}],
+"redis_volatile_evicted_keys":[{"labels":{},"value":12}],
+"redis_volatile_hits":[{"labels":{},"value":26285}]}}`
 
 func fakeBob(t *testing.T, status int, body string, gotURL *string) string {
 	t.Helper()
@@ -97,6 +103,15 @@ func TestFetchMetrics(t *testing.T) {
 	}
 	if row.AnonConnLimit == nil || *row.AnonConnLimit != 5 || row.CrawlerConnLimit != nil {
 		t.Errorf("limits: anon=%v crawler=%v", row.AnonConnLimit, row.CrawlerConnLimit)
+	}
+	if row.RedisPersistMemoryUsed == nil || *row.RedisPersistMemoryUsed != 3390760 || row.RedisPersistMemoryMax == nil || *row.RedisPersistMemoryMax != 268435456 {
+		t.Errorf("redis persist: used=%v max=%v", row.RedisPersistMemoryUsed, row.RedisPersistMemoryMax)
+	}
+	if row.RedisVolatileMemoryUsed == nil || *row.RedisVolatileMemoryUsed != 212874928 || row.RedisVolatileMemoryMax == nil || *row.RedisVolatileMemoryMax != 838860800 {
+		t.Errorf("redis volatile: used=%v max=%v", row.RedisVolatileMemoryUsed, row.RedisVolatileMemoryMax)
+	}
+	if row.RedisVolatileEvictedKeys == nil || *row.RedisVolatileEvictedKeys != 12 || row.RedisVolatileHits == nil || *row.RedisVolatileHits != 26285 || row.RedisVolatileMisses != nil {
+		t.Errorf("redis counters: evicted=%v hits=%v misses=%v", row.RedisVolatileEvictedKeys, row.RedisVolatileHits, row.RedisVolatileMisses)
 	}
 	if row.CrawlerConnPeak != nil {
 		t.Errorf("crawler peak not returned by bob should be nil, got %v", *row.CrawlerConnPeak)
