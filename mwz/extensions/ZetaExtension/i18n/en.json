@@ -1,0 +1,9 @@
+{
+  "@metadata": {
+    "authors": [
+      "jmnote"
+    ]
+  },
+  "group-deleter": "Deleters",
+  "group-deleter-member": "deleter"
+}
