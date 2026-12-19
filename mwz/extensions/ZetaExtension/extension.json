@@ -36,6 +36,9 @@
       "name": "Disambig_talk"
     }
   ],
+  "MessagesDirs": {
+    "ZetaExtension": ["i18n"]
+  },
   "ExtensionMessagesFiles": {
     "TagMagic": "magic/TagMagic.php"
   },
