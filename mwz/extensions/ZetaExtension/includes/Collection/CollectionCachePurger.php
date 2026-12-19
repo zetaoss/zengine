@@ -2,20 +2,14 @@
 
 namespace ZetaExtension\Collection;
 
-use MediaWiki\Cache\HTMLCacheUpdater;
+use MediaWiki\JobQueue\Jobs\HTMLCacheUpdateJob;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Title\Title;
 
 final class CollectionCachePurger
 {
     private const BATCH_SIZE = 500;
 
-    /**
-     * Return member page IDs whose cached HTML should be purged after a collection update.
-     *
-     * @param array<int|string|null> $oldPageIds
-     * @param array<int|string|null> $newPageIds
-     * @return int[]
-     */
     public static function affectedPageIds(
         array $oldPageIds,
         array $newPageIds,
@@ -32,11 +26,6 @@ final class CollectionCachePurger
         return self::normalizeIds(array_merge($oldNorm, $newNorm));
     }
 
-    /**
-     * Purge CDN cache URLs for the given page IDs.
-     *
-     * @param array<int|string|null> $pageIds
-     */
     public static function purgePageIds(array $pageIds): void
     {
         $ids = self::normalizeIds($pageIds);
@@ -46,29 +35,46 @@ final class CollectionCachePurger
 
         $services = MediaWikiServices::getInstance();
         $pageStore = $services->getPageStore();
-        $cacheUpdater = $services->getHTMLCacheUpdater();
-        $flags = HTMLCacheUpdater::PURGE_INTENT_TXROUND_REFLECTED
-            | HTMLCacheUpdater::PURGE_URLS_LINKSUPDATE_ONLY;
+        $jobQueueGroup = $services->getJobQueueGroup();
 
         foreach (array_chunk($ids, self::BATCH_SIZE) as $chunk) {
-            $pages = [];
             $records = $pageStore->newSelectQueryBuilder()
                 ->wherePageIds($chunk)
                 ->caller(__METHOD__)
                 ->fetchPageRecords();
+
+            $pagesMap = [];
+            $firstTitle = null;
+            $jobs = [];
             foreach ($records as $record) {
-                $pages[] = $record;
+                $title = Title::newFromPageReference($record);
+                if ($firstTitle === null) {
+                    $firstTitle = $title;
+                }
+                $pagesMap[$record->getId()] = [$record->getNamespace(), $record->getDBkey()];
+                $jobs[] = HTMLCacheUpdateJob::newForBacklinks(
+                    $record,
+                    'redirect',
+                    ['causeAction' => 'collection-update']
+                );
             }
-            if ($pages !== []) {
-                $cacheUpdater->purgeTitleUrls($pages, $flags);
+
+            if ($firstTitle !== null && $pagesMap !== []) {
+                array_unshift(
+                    $jobs,
+                    new HTMLCacheUpdateJob(
+                        $firstTitle,
+                        [
+                            'pages' => $pagesMap,
+                            'causeAction' => 'collection-update',
+                        ]
+                    )
+                );
+                $jobQueueGroup->lazyPush($jobs);
             }
         }
     }
 
-    /**
-     * @param array<int|string|null> $pageIds
-     * @return int[]
-     */
     private static function normalizeIds(array $pageIds): array
     {
         $seen = [];
