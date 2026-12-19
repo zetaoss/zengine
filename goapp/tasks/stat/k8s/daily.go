@@ -19,34 +19,34 @@ func NewDailyTask() *DailyTask {
 }
 
 type dailyGroup struct {
-	nodeCPUUsages   []float64
-	nodeCPUAllocs   []float64
-	nodeMemUsages   []float64
-	nodeMemAllocs   []float64
-	podCPUUsages    []float64
-	podMemUsages    []float64
-	pvcStorages     []float64
-	pvcCapacities   []float64
-	podCounts       []int
-	originReqs      float64
-	origin5xx       float64
-	originP95s      []float64
-	originRejected  float64
-	originShed      float64
-	cacheHits       float64
-	cacheMisses     float64
-	backendReqs     float64
-	backendErrors   float64
-	backendP95s     []float64
-	anonReqs        float64
-	anonBackendReqs *float64
-	anonShed        *float64
-	zengineGen      float64
-	varnishGen      float64
-	anonConnPeak    *float64
-	crawlerPeak     *float64
-	crawlerReqs     *float64
-	crawlerShed     *float64
+	nodeCPUUsages            []float64
+	nodeCPUAllocs            []float64
+	nodeMemUsages            []float64
+	nodeMemAllocs            []float64
+	podCPUUsages             []float64
+	podMemUsages             []float64
+	pvcStorages              []float64
+	pvcCapacities            []float64
+	podCounts                []int
+	originReqs               float64
+	origin5xx                float64
+	originP95s               []float64
+	originRejected           float64
+	originShed               float64
+	cacheHits                float64
+	cacheMisses              float64
+	backendReqs              float64
+	backendErrors            float64
+	backendP95s              []float64
+	anonReqs                 float64
+	anonBackendReqs          *float64
+	anonShed                 *float64
+	zengineGen               float64
+	varnishGen               float64
+	anonConnPeak             *float64
+	crawlerPeak              *float64
+	crawlerReqs              *float64
+	crawlerShed              *float64
 	anonLimit                *float64
 	crawlerLimit             *float64
 	dockerSizes              []float64
@@ -75,6 +75,24 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		return app.H{"rows": 0}, nil
 	}
 
+	rows := aggregateDaily(hourlyRows)
+
+	if err := db.Table("stat_k8s_daily").AutoMigrate(&statmodels.K8sDaily{}); err != nil {
+		return nil, err
+	}
+
+	if len(rows) > 0 {
+		if err := db.Table("stat_k8s_daily").Clauses(clause.OnConflict{
+			UpdateAll: true,
+		}).Create(&rows).Error; err != nil {
+			return nil, err
+		}
+	}
+
+	return app.H{"rows": len(rows)}, nil
+}
+
+func aggregateDaily(hourlyRows []statmodels.K8sHourly) []statmodels.K8sDaily {
 	grouped := make(map[string]*dailyGroup)
 
 	for _, h := range hourlyRows {
@@ -151,38 +169,45 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		}
 	}
 
-	rows := make([]statmodels.K8sDaily, 0, len(grouped))
-	for date, g := range grouped {
+	dates := make([]string, 0, len(grouped))
+	for date := range grouped {
+		dates = append(dates, date)
+	}
+	sort.Strings(dates)
+
+	rows := make([]statmodels.K8sDaily, 0, len(dates))
+	for _, date := range dates {
+		g := grouped[date]
 		d := statmodels.K8sDaily{
-			Timeslot:              date,
-			NodeCPUUsage:          medianFloat64(g.nodeCPUUsages),
-			NodeCPUAllocatable:    medianFloat64(g.nodeCPUAllocs),
-			NodeMemoryUsage:       medianFloat64(g.nodeMemUsages),
-			NodeMemoryAllocatable: medianFloat64(g.nodeMemAllocs),
-			PodCPUUsage:           medianFloat64(g.podCPUUsages),
-			PodMemoryUsage:        medianFloat64(g.podMemUsages),
-			PVCStorageUsage:       medianFloat64(g.pvcStorages),
-			PVCStorageCapacity:    medianFloat64(g.pvcCapacities),
-			PodCount:              medianInt(g.podCounts),
-			OriginRequests:        g.originReqs,
-			Origin5xx:             g.origin5xx,
-			OriginP95Ms:           medianFloat64(g.originP95s),
-			OriginRejected:        g.originRejected,
-			OriginShed:            g.originShed,
-			CacheHits:             g.cacheHits,
-			CacheMisses:           g.cacheMisses,
-			BackendRequests:       g.backendReqs,
-			BackendErrors:         g.backendErrors,
-			BackendP95Ms:          medianFloat64(g.backendP95s),
-			AnonRequests:          g.anonReqs,
-			AnonBackendRequests:   g.anonBackendReqs,
-			AnonShed:              g.anonShed,
-			ZengineGeneration:     g.zengineGen,
-			VarnishGeneration:     g.varnishGen,
-			AnonConnPeak:          g.anonConnPeak,
-			CrawlerConnPeak:       g.crawlerPeak,
-			CrawlerRequests:       g.crawlerReqs,
-			CrawlerShed:           g.crawlerShed,
+			Timeslot:                 date,
+			NodeCPUUsage:             medianFloat64(g.nodeCPUUsages),
+			NodeCPUAllocatable:       medianFloat64(g.nodeCPUAllocs),
+			NodeMemoryUsage:          medianFloat64(g.nodeMemUsages),
+			NodeMemoryAllocatable:    medianFloat64(g.nodeMemAllocs),
+			PodCPUUsage:              medianFloat64(g.podCPUUsages),
+			PodMemoryUsage:           medianFloat64(g.podMemUsages),
+			PVCStorageUsage:          medianFloat64(g.pvcStorages),
+			PVCStorageCapacity:       medianFloat64(g.pvcCapacities),
+			PodCount:                 medianInt(g.podCounts),
+			OriginRequests:           g.originReqs,
+			Origin5xx:                g.origin5xx,
+			OriginP95Ms:              medianFloat64(g.originP95s),
+			OriginRejected:           g.originRejected,
+			OriginShed:               g.originShed,
+			CacheHits:                g.cacheHits,
+			CacheMisses:              g.cacheMisses,
+			BackendRequests:          g.backendReqs,
+			BackendErrors:            g.backendErrors,
+			BackendP95Ms:             medianFloat64(g.backendP95s),
+			AnonRequests:             g.anonReqs,
+			AnonBackendRequests:      g.anonBackendReqs,
+			AnonShed:                 g.anonShed,
+			ZengineGeneration:        g.zengineGen,
+			VarnishGeneration:        g.varnishGen,
+			AnonConnPeak:             g.anonConnPeak,
+			CrawlerConnPeak:          g.crawlerPeak,
+			CrawlerRequests:          g.crawlerReqs,
+			CrawlerShed:              g.crawlerShed,
 			AnonConnLimit:            g.anonLimit,
 			CrawlerConnLimit:         g.crawlerLimit,
 			DockerSystemSize:         medianPointer(g.dockerSizes),
@@ -196,20 +221,7 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		}
 		rows = append(rows, d)
 	}
-
-	if err := db.Table("stat_k8s_daily").AutoMigrate(&statmodels.K8sDaily{}); err != nil {
-		return nil, err
-	}
-
-	if len(rows) > 0 {
-		if err := db.Table("stat_k8s_daily").Clauses(clause.OnConflict{
-			UpdateAll: true,
-		}).Create(&rows).Error; err != nil {
-			return nil, err
-		}
-	}
-
-	return app.H{"rows": len(rows)}, nil
+	return rows
 }
 
 // intervalDate is the date of the hour that ends at timeslot.

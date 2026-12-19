@@ -20,3 +20,7 @@ linters-settings:
         alias: appredis
       - pkg: github.com/zetaoss/zengine/goapp/models/stat
         alias: statmodels
+
+formatters:
+  enable:
+    - gofmt
