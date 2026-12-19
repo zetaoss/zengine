@@ -69,16 +69,13 @@
     <section class="flex flex-col gap-4 border-t border-border/60 pb-2 md:flex-row md:items-center md:justify-between">
       <ul class="list-none pt-4 pl-0 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
         <li>
+          <a href="/wiki/제타위키">제타위키 소개</a>
+        </li>
+        <li>
           <a href="/wiki/제타위키:이용약관">이용약관</a>
         </li>
         <li>
           <a href="/wiki/제타위키:개인정보처리방침">개인정보처리방침</a>
-        </li>
-        <li>
-          <a href="/wiki/제타위키">제타위키 소개</a>
-        </li>
-        <li>
-          <a href="/wiki/제타위키:면책_조항">면책조항</a>
         </li>
         {#if showCookieSettings}
           <li>
