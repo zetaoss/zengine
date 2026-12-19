@@ -17,7 +17,7 @@ const distDir = "/app/svelte/dist"
 
 func newRootHandler(injector *common.Injector) (http.Handler, error) {
 	fs := http.FileServer(http.Dir(distDir))
-	indexInjector, err := newIndexInjector(injector)
+	indexInjector, err := newIndexInjector(distDir, injector)
 	if err != nil {
 		return nil, err
 	}
@@ -57,12 +57,14 @@ func distPathExists(cleanPath string) bool {
 }
 
 type indexInjector struct {
-	index    []byte
+	index []byte
+	// pages holds the prerendered HTML of the routes that have one (<route>.html in dist).
+	pages    map[string][]byte
 	injector *common.Injector
 }
 
-func newIndexInjector(injector *common.Injector) (*indexInjector, error) {
-	indexPath := filepath.Join(distDir, "index.html")
+func newIndexInjector(dir string, injector *common.Injector) (*indexInjector, error) {
+	indexPath := filepath.Join(dir, "index.html")
 	index, err := os.ReadFile(indexPath)
 	if err != nil {
 		return nil, fmt.Errorf("read index at startup: %w", err)
@@ -70,11 +72,29 @@ func newIndexInjector(injector *common.Injector) (*indexInjector, error) {
 	if len(index) == 0 {
 		return nil, errors.New("empty index payload")
 	}
-	return &indexInjector{index: index, injector: injector}, nil
+	pages := map[string][]byte{}
+	for _, route := range appRoutes {
+		if route == "/" || strings.Contains(route, "[") {
+			continue
+		}
+		page, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(route)+".html"))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read prerendered page at startup: %w", err)
+		}
+		pages[route] = page
+	}
+	return &indexInjector{index: index, pages: pages, injector: injector}, nil
 }
 
 func (ii *indexInjector) serveInjectedIndex(w http.ResponseWriter, r *http.Request, status int) {
-	injected := ii.injector.InjectScript(ii.index, r)
+	html, ok := ii.pages[path.Clean("/"+r.URL.Path)]
+	if !ok {
+		html = ii.index
+	}
+	injected := ii.injector.InjectScript(html, r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Method == http.MethodHead {
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(injected)))

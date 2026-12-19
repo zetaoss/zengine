@@ -21,6 +21,8 @@ const config = {
     if (warning.code === 'options_missing_custom_element') return
     defaultHandler(warning)
   },
+  // Only the pages that set prerender are rendered; links are not followed, as most lead to MediaWiki.
+  prerender: { crawl: false },
   adapter: {
     ...staticAdapter,
     async adapt(builder) {

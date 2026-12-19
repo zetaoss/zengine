@@ -4,6 +4,7 @@
   import { mdiAccount } from '@mdi/js'
   import { onMount } from 'svelte'
 
+  import { browser } from '$app/env'
   import { page } from '$app/state'
   import useAuthStore from '#lib/stores/auth.ts'
   import AvatarIcon from '#shared/components/avatar/AvatarIcon.svelte'
@@ -36,7 +37,7 @@
   })
 
   const currentReturnto = $derived.by(() => {
-    const path = `${page.url.pathname}${page.url.search}`
+    const path = `${page.url.pathname}${browser ? page.url.search : ''}`
     return encodeURIComponent(`:${path || '/'}`)
   })
 
