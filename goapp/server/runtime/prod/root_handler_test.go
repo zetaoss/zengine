@@ -20,6 +20,7 @@ func TestIsAppRoute(t *testing.T) {
 		"/":                         true,
 		"/forum/12":                 true,
 		"/forum/12/edit":            true,
+		"/tool/metric/48h":          true,
 		"/tool/stat/48h":            true,
 		"/user/alice.smith":         true,
 		"/user/홍길동":                 true,

@@ -179,6 +179,9 @@ var hourlyMetrics = []string{
 	"zengine_generation", "varnish_generation",
 	"anon_conn_peak", "crawler_conn_peak", "crawler_requests", "crawler_shed",
 	"anon_conn_limit", "crawler_conn_limit",
+	"redis_persist_memory_used", "redis_persist_memory_max",
+	"redis_volatile_memory_used", "redis_volatile_memory_max",
+	"redis_volatile_evicted_keys", "redis_volatile_hits", "redis_volatile_misses",
 }
 
 type HourlyTask struct{}
@@ -295,6 +298,13 @@ func rowFromMetrics(ts string, m Metrics) statmodels.K8sHourly {
 		CrawlerShed:           m.Measured("crawler_shed"),
 		AnonConnLimit:         m.Measured("anon_conn_limit"),
 		CrawlerConnLimit:      m.Measured("crawler_conn_limit"),
+		RedisPersistMemoryUsed:   m.Measured("redis_persist_memory_used"),
+		RedisPersistMemoryMax:    m.Measured("redis_persist_memory_max"),
+		RedisVolatileMemoryUsed:  m.Measured("redis_volatile_memory_used"),
+		RedisVolatileMemoryMax:   m.Measured("redis_volatile_memory_max"),
+		RedisVolatileEvictedKeys: m.Measured("redis_volatile_evicted_keys"),
+		RedisVolatileHits:        m.Measured("redis_volatile_hits"),
+		RedisVolatileMisses:      m.Measured("redis_volatile_misses"),
 	}
 }
 

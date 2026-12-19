@@ -47,9 +47,16 @@ type dailyGroup struct {
 	crawlerPeak     *float64
 	crawlerReqs     *float64
 	crawlerShed     *float64
-	anonLimit       *float64
-	crawlerLimit    *float64
-	dockerSizes     []float64
+	anonLimit                *float64
+	crawlerLimit             *float64
+	dockerSizes              []float64
+	redisPersistMemoryUsed   *float64
+	redisPersistMemoryMax    *float64
+	redisVolatileMemoryUsed  *float64
+	redisVolatileMemoryMax   *float64
+	redisVolatileEvictedKeys *float64
+	redisVolatileHits        *float64
+	redisVolatileMisses      *float64
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -103,6 +110,10 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.anonLimit = maxMeasured(g.anonLimit, h.AnonConnLimit)
 		g.crawlerLimit = maxMeasured(g.crawlerLimit, h.CrawlerConnLimit)
 		g.varnishGen = max(g.varnishGen, h.VarnishGeneration)
+		g.redisPersistMemoryUsed = maxMeasured(g.redisPersistMemoryUsed, h.RedisPersistMemoryUsed)
+		g.redisPersistMemoryMax = maxMeasured(g.redisPersistMemoryMax, h.RedisPersistMemoryMax)
+		g.redisVolatileMemoryUsed = maxMeasured(g.redisVolatileMemoryUsed, h.RedisVolatileMemoryUsed)
+		g.redisVolatileMemoryMax = maxMeasured(g.redisVolatileMemoryMax, h.RedisVolatileMemoryMax)
 	}
 
 	// Origin values cover the hour before their timeslot, so they belong to that hour's day.
@@ -127,6 +138,9 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 		g.crawlerPeak = maxMeasured(g.crawlerPeak, h.CrawlerConnPeak)
 		g.crawlerReqs = addMeasured(g.crawlerReqs, h.CrawlerRequests)
 		g.crawlerShed = addMeasured(g.crawlerShed, h.CrawlerShed)
+		g.redisVolatileEvictedKeys = addMeasured(g.redisVolatileEvictedKeys, h.RedisVolatileEvictedKeys)
+		g.redisVolatileHits = addMeasured(g.redisVolatileHits, h.RedisVolatileHits)
+		g.redisVolatileMisses = addMeasured(g.redisVolatileMisses, h.RedisVolatileMisses)
 		// 0 means the hour has no backend latency (not measured yet, or no fetches).
 		if h.BackendP95Ms > 0 {
 			g.backendP95s = append(g.backendP95s, h.BackendP95Ms)
@@ -169,9 +183,16 @@ func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 			CrawlerConnPeak:       g.crawlerPeak,
 			CrawlerRequests:       g.crawlerReqs,
 			CrawlerShed:           g.crawlerShed,
-			AnonConnLimit:         g.anonLimit,
-			CrawlerConnLimit:      g.crawlerLimit,
-			DockerSystemSize:      medianPointer(g.dockerSizes),
+			AnonConnLimit:            g.anonLimit,
+			CrawlerConnLimit:         g.crawlerLimit,
+			DockerSystemSize:         medianPointer(g.dockerSizes),
+			RedisPersistMemoryUsed:   g.redisPersistMemoryUsed,
+			RedisPersistMemoryMax:    g.redisPersistMemoryMax,
+			RedisVolatileMemoryUsed:  g.redisVolatileMemoryUsed,
+			RedisVolatileMemoryMax:   g.redisVolatileMemoryMax,
+			RedisVolatileEvictedKeys: g.redisVolatileEvictedKeys,
+			RedisVolatileHits:        g.redisVolatileHits,
+			RedisVolatileMisses:      g.redisVolatileMisses,
 		}
 		rows = append(rows, d)
 	}

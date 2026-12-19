@@ -32,6 +32,13 @@ var StatK8sMetricNames = []string{
 	"anon_conn_limit",
 	"crawler_conn_limit",
 	"docker_system_size",
+	"redis_persist_memory_used",
+	"redis_persist_memory_max",
+	"redis_volatile_memory_used",
+	"redis_volatile_memory_max",
+	"redis_volatile_evicted_keys",
+	"redis_volatile_hits",
+	"redis_volatile_misses",
 }
 
 type K8sHourly struct {
@@ -67,6 +74,13 @@ type K8sHourly struct {
 	AnonConnLimit         *float64 `gorm:"column:anon_conn_limit"`
 	CrawlerConnLimit      *float64 `gorm:"column:crawler_conn_limit"`
 	DockerSystemSize      *float64 `gorm:"column:docker_system_size"`
+	RedisPersistMemoryUsed   *float64 `gorm:"column:redis_persist_memory_used"`
+	RedisPersistMemoryMax    *float64 `gorm:"column:redis_persist_memory_max"`
+	RedisVolatileMemoryUsed  *float64 `gorm:"column:redis_volatile_memory_used"`
+	RedisVolatileMemoryMax   *float64 `gorm:"column:redis_volatile_memory_max"`
+	RedisVolatileEvictedKeys *float64 `gorm:"column:redis_volatile_evicted_keys"`
+	RedisVolatileHits        *float64 `gorm:"column:redis_volatile_hits"`
+	RedisVolatileMisses      *float64 `gorm:"column:redis_volatile_misses"`
 }
 
 type K8sDaily struct {
@@ -102,4 +116,11 @@ type K8sDaily struct {
 	AnonConnLimit         *float64 `gorm:"column:anon_conn_limit"`
 	CrawlerConnLimit      *float64 `gorm:"column:crawler_conn_limit"`
 	DockerSystemSize      *float64 `gorm:"column:docker_system_size"`
+	RedisPersistMemoryUsed   *float64 `gorm:"column:redis_persist_memory_used"`
+	RedisPersistMemoryMax    *float64 `gorm:"column:redis_persist_memory_max"`
+	RedisVolatileMemoryUsed  *float64 `gorm:"column:redis_volatile_memory_used"`
+	RedisVolatileMemoryMax   *float64 `gorm:"column:redis_volatile_memory_max"`
+	RedisVolatileEvictedKeys *float64 `gorm:"column:redis_volatile_evicted_keys"`
+	RedisVolatileHits        *float64 `gorm:"column:redis_volatile_hits"`
+	RedisVolatileMisses      *float64 `gorm:"column:redis_volatile_misses"`
 }
