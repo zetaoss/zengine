@@ -77,11 +77,11 @@ func New() *Registry {
 
 type option func(*Spec)
 
-func cron(value string) option         { return func(s *Spec) { s.Cron = value } }
-func queue(value string) option        { return func(s *Spec) { s.Queue = value } }
-func maxRetry(value int) option        { return func(s *Spec) { s.MaxRetries = value } }
-func unique(d time.Duration) option    { return func(s *Spec) { s.UniqueTTL = d } }
-func revokeOnFinalFail() option        { return func(s *Spec) { s.RevokeOnFinalFail = true } }
+func cron(value string) option      { return func(s *Spec) { s.Cron = value } }
+func queue(value string) option     { return func(s *Spec) { s.Queue = value } }
+func maxRetry(value int) option     { return func(s *Spec) { s.MaxRetries = value } }
+func unique(d time.Duration) option { return func(s *Spec) { s.UniqueTTL = d } }
+func revokeOnFinalFail() option     { return func(s *Spec) { s.RevokeOnFinalFail = true } }
 
 func register[I any](r *Registry, taskType string, timeout time.Duration, task executor[I], opts ...option) {
 	spec := Spec{Type: taskType, Timeout: timeout, MaxRetries: 3}

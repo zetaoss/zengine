@@ -15,8 +15,8 @@ func TestEmojiCodeConversion(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
-		inputEmoji string
-		wantCode   int
+		inputEmoji    string
+		wantCode      int
 		wantCanonical string
 	}{
 		{"👍", 128077, "👍"},
