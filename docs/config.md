@@ -41,12 +41,12 @@ Most variables are read by `BaseSettings.php`. Set all variables without default
 
 | Variable | Use |
 | --- | --- |
-| `APP_URL` | `$wgServer` |
+| `APP_URL` | `$wgServer` (also derives `$wgInternalServer` with `http://` scheme for internal CDN purges) |
 | `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD` | `$wgDBserver`, `$wgDBuser`, `$wgDBpassword`. The port is fixed as `3306` and the database name as `zetawiki` (goapp also refers to tables as `zetawiki.*`). |
 | `REDIS_VOLATILE_HOST` | Cache `$wgObjectCaches['redis-volatile']`. Port `6379` is fixed. See [redis.md](redis.md). |
 | `REDIS_PERSIST_HOST` | Session cache `$wgObjectCaches['redis-persist']`. ZetaExtension social login state (`includes/Auth/PersistRedis.php`) also reads tokens written by goapp from here. Port `6379` is fixed. |
 | `MW_SECRET_KEY`, `MW_UPGRADE_KEY` | `$wgSecretKey`, `$wgUpgradeKey` (secrets). |
-| `MW_CDN_SERVERS` | `$wgCdnServers` (comma-separated). |
+| `MW_CDN_SERVERS` | `$wgCdnServers` (comma-separated; appends `:80` when a host omits a port because libcurl proxy defaults to 1080). |
 | `SHELLBOX_SCORE_URL`, `SHELLBOX_SECRET_KEY` | `$wgShellboxUrls['score']`, `$wgShellboxSecretKey` (the key is secret). |
 | `AVATAR_BASE_URL`, `GA_MEASUREMENT_ID`, `AD_CLIENT`, `AD_SLOTS` | Skin constants (see below). |
 | `YOUTUBE_API_KEY` | Optional YouTube Data API v3 key for interactive playlist panels (the key is secret). |

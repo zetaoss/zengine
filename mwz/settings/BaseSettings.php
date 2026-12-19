@@ -72,8 +72,16 @@ $wgLocalisationCacheConf['store'] = 'files';
 $wgJobRunRate             = 0;
 
 // ---- CDN ----
-$wgUseCdn     = true;
-$wgCdnServers = array_filter(explode(',', getenv('MW_CDN_SERVERS')));
+$wgUseCdn    = true;
+$wgCdnMaxAge = 86400 * 7;
+if (is_string($wgServer) && $wgServer !== '') {
+    $wgInternalServer = preg_replace('/^https:/i', 'http:', $wgServer);
+}
+// libcurl CURLOPT_PROXY defaults to port 1080 when omitted, so ensure an explicit :80 on bare hosts.
+$wgCdnServers = array_map(
+    static fn (string $s): string => preg_match('/:\d+$/', $s) ? $s : "$s:80",
+    array_filter(array_map('trim', explode(',', (string)getenv('MW_CDN_SERVERS'))))
+);
 
 // ---- uploads ----
 $wgEnableUploads     = true;
