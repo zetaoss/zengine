@@ -4,6 +4,7 @@ namespace ZetaExtension\Binder;
 
 use MediaWiki\MediaWikiServices;
 use Wikimedia\Rdbms\IDatabase;
+use ZetaExtension\Collection\CollectionCachePurger;
 
 final class BinderService
 {
@@ -76,7 +77,7 @@ final class BinderService
         return self::ensureBinder($binderId);
     }
 
-    public static function ensureBinder(int $binderId): ?array
+    public static function ensureBinder(int $binderId, bool $purge = true): ?array
     {
         if ($binderId < 1) {
             return null;
@@ -88,7 +89,7 @@ final class BinderService
         }
 
         if ($realBinderId !== $binderId) {
-            self::deleteBinder($binderId);
+            self::deleteBinder($binderId, $purge);
         }
 
         $tree = self::buildTree($realBinderId);
@@ -96,15 +97,52 @@ final class BinderService
             return null;
         }
 
+        $references = self::collectNodeReferences($tree['nodes'] ?? []);
+        $oldCache = null;
+        $oldPageIds = [];
+
         $dbw = self::dbw();
         $dbw->startAtomic(__METHOD__);
         try {
-            self::syncRelations($realBinderId, self::collectNodeReferences($tree['nodes'] ?? []));
+            $rawOldCache = $dbw->newSelectQueryBuilder()
+                ->select('cache')
+                ->from('ldb.binders')
+                ->where(['id' => $realBinderId])
+                ->caller(__METHOD__)
+                ->fetchField();
+            $oldCache = is_string($rawOldCache) ? $rawOldCache : null;
+            $oldPageIds = $dbw->newSelectQueryBuilder()
+                ->select('page_id')
+                ->distinct()
+                ->from('ldb.binder_pages')
+                ->where([
+                    'binder_id' => $realBinderId,
+                    'page_id IS NOT NULL',
+                ])
+                ->caller(__METHOD__)
+                ->fetchFieldValues();
+            self::syncRelations($realBinderId, $references);
             $row = self::storeBinder($realBinderId, $tree);
             $dbw->endAtomic(__METHOD__);
         } catch (\Throwable $e) {
             $dbw->cancelAtomic(__METHOD__);
             throw $e;
+        }
+
+        if ($purge) {
+            $newPageIds = [];
+            foreach ($references as $reference) {
+                if (isset($reference['page_id']) && $reference['page_id'] !== null) {
+                    $newPageIds[] = $reference['page_id'];
+                }
+            }
+            $affectedPageIds = CollectionCachePurger::affectedPageIds(
+                $oldPageIds,
+                $newPageIds,
+                $oldCache,
+                $row['cache']
+            );
+            CollectionCachePurger::purgePageIds($affectedPageIds);
         }
 
         return $row;
@@ -158,11 +196,33 @@ final class BinderService
         return $row;
     }
 
-    public static function deleteBinder(int $binderId): void
+    public static function deleteBinder(int $binderId, bool $purge = true): void
     {
         $dbw = self::dbw();
-        $dbw->delete('ldb.binder_pages', ['binder_id' => $binderId]);
-        $dbw->delete('ldb.binders', ['id' => $binderId]);
+        $oldPageIds = [];
+        $dbw->startAtomic(__METHOD__);
+        try {
+            $oldPageIds = $dbw->newSelectQueryBuilder()
+                ->select('page_id')
+                ->distinct()
+                ->from('ldb.binder_pages')
+                ->where([
+                    'binder_id' => $binderId,
+                    'page_id IS NOT NULL',
+                ])
+                ->caller(__METHOD__)
+                ->fetchFieldValues();
+            $dbw->delete('ldb.binder_pages', ['binder_id' => $binderId], __METHOD__);
+            $dbw->delete('ldb.binders', ['id' => $binderId], __METHOD__);
+            $dbw->endAtomic(__METHOD__);
+        } catch (\Throwable $e) {
+            $dbw->cancelAtomic(__METHOD__);
+            throw $e;
+        }
+
+        if ($purge && $oldPageIds !== []) {
+            CollectionCachePurger::purgePageIds($oldPageIds);
+        }
     }
 
     public static function refreshByTitle($title, int $pageId = 0, bool $force = false): void
