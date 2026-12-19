@@ -35,6 +35,7 @@ final class CollectionCachePurger
 
         $services = MediaWikiServices::getInstance();
         $pageStore = $services->getPageStore();
+        $dbr = $services->getConnectionProvider()->getReplicaDatabase();
         $jobQueueGroup = $services->getJobQueueGroup();
 
         foreach (array_chunk($ids, self::BATCH_SIZE) as $chunk) {
@@ -43,35 +44,63 @@ final class CollectionCachePurger
                 ->caller(__METHOD__)
                 ->fetchPageRecords();
 
+            $recordList = [];
             $pagesMap = [];
+            $titlesByNs = [];
             $firstTitle = null;
-            $jobs = [];
             foreach ($records as $record) {
-                $title = Title::newFromPageReference($record);
+                $recordList[] = $record;
+                $ns = $record->getNamespace();
+                $dbKey = $record->getDBkey();
                 if ($firstTitle === null) {
-                    $firstTitle = $title;
+                    $firstTitle = Title::newFromPageReference($record);
                 }
-                $pagesMap[$record->getId()] = [$record->getNamespace(), $record->getDBkey()];
-                $jobs[] = HTMLCacheUpdateJob::newForBacklinks(
-                    $record,
-                    'redirect',
-                    ['causeAction' => 'collection-update']
-                );
+                $pagesMap[$record->getId()] = [$ns, $dbKey];
+                $titlesByNs[$ns][] = $dbKey;
             }
 
-            if ($firstTitle !== null && $pagesMap !== []) {
-                array_unshift(
-                    $jobs,
-                    new HTMLCacheUpdateJob(
-                        $firstTitle,
-                        [
-                            'pages' => $pagesMap,
-                            'causeAction' => 'collection-update',
-                        ]
-                    )
-                );
-                $jobQueueGroup->lazyPush($jobs);
+            if ($firstTitle === null || $pagesMap === []) {
+                continue;
             }
+
+            $hasRedirect = [];
+            foreach ($titlesByNs as $ns => $dbKeys) {
+                $found = $dbr->newSelectQueryBuilder()
+                    ->select('rd_title')
+                    ->distinct()
+                    ->from('redirect')
+                    ->where([
+                        'rd_namespace' => $ns,
+                        'rd_title' => array_values(array_unique($dbKeys)),
+                    ])
+                    ->caller(__METHOD__)
+                    ->fetchFieldValues();
+                foreach ($found as $dbKey) {
+                    $hasRedirect[$ns.':'.$dbKey] = true;
+                }
+            }
+
+            $jobs = [
+                new HTMLCacheUpdateJob(
+                    $firstTitle,
+                    [
+                        'pages' => $pagesMap,
+                        'causeAction' => 'collection-update',
+                    ]
+                ),
+            ];
+            foreach ($recordList as $record) {
+                $key = $record->getNamespace().':'.$record->getDBkey();
+                if (isset($hasRedirect[$key])) {
+                    $jobs[] = HTMLCacheUpdateJob::newForBacklinks(
+                        $record,
+                        'redirect',
+                        ['causeAction' => 'collection-update']
+                    );
+                }
+            }
+
+            $jobQueueGroup->lazyPush($jobs);
         }
     }
 

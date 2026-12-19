@@ -184,10 +184,10 @@ Consider a full rebuild:
 
 - After creating or restoring the tables.
 - After changing the parser or cache format.
-
-Both `RebuildBinders.php` and `RebuildDisambigs.php` skip per-collection cache invalidation (`purge: false`) to avoid mass purge storms. Live Binder and Disambig updates enqueue `HTMLCacheUpdateJob` for affected member pages (updating `page_touched` and purging CDN cache so `If-Modified-Since` revalidation returns `200`) and for their `redirect` backlinks; if a full rebuild changes output, clear the HTML cache separately.
 - After disambiguation pages changed while the hooks were disabled.
 - If `disambig_pages.page_id` may not match the actual MediaWiki page ID.
+
+Both `RebuildBinders.php` and `RebuildDisambigs.php` skip per-collection cache invalidation (`purge: false`) to avoid mass purge storms. Live Binder and Disambig updates enqueue `HTMLCacheUpdateJob` for affected member pages (updating `page_touched` and purging CDN cache so `If-Modified-Since` revalidation returns `200`) and for their `redirect` backlinks; if a full rebuild changes output, clear the HTML cache separately.
 
 ## Troubleshooting
 
