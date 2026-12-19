@@ -9,7 +9,6 @@ import (
 // TestAppRoutesMatchSvelte fails when the two differ.
 var appRoutes = []string{
 	"/",
-	"/disclaimer",
 	"/forum",
 	"/forum/[id]",
 	"/forum/[id]/edit",
@@ -17,9 +16,7 @@ var appRoutes = []string{
 	"/login",
 	"/logout",
 	"/onelines",
-	"/privacy",
 	"/social-join/[token]",
-	"/terms",
 	"/tool",
 	"/tool/article-tpl",
 	"/tool/binder",

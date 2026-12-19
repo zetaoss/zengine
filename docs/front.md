@@ -9,10 +9,6 @@ zengine has two Svelte apps:
 
 `hack/check-shared.mjs` (run by `make checks` with the main Svelte checks) follows `#shared/`, `#lib/`, relative and CSS `@import` paths from each app and fails when a file in `shared` is used by only one app or by neither. Imports from test files do not count as use. Tests next to a shared file are exempt. The footer loads `/version.json` at runtime; the server lets caches keep it for five minutes, so page views do not each reach the server. Release CI writes the root `version.json` independently of both bundles.
 
-## Content pages
-
-The terms of use (`/terms`), privacy policy (`/privacy`) and disclaimer (`/disclaimer`) are Markdown files in `svelte/src/content/`, so a change is reviewed in a pull request and goes out with a release. `svelte/markdown-plugin.js` turns them into HTML at build time, and the routes are prerendered, so the text is in the page without JavaScript. The first `# ` line is the page title. A new page needs a route with the same `+page.ts`, an entry in `appRoutes` (`goapp/server/runtime/prod/app_routes.go`) and, if wanted, a link in `CSiteFooter.svelte`.
-
 ## Site settings
 
 The gear button (`CSiteRemocon.svelte`) opens `CSiteSettings.svelte`. `svelte/src/shared/utils/siteSettings.ts` stores the choices in `localStorage` and sets classes on `<html>`; the same HTML is served to everyone, so page caches are not affected.

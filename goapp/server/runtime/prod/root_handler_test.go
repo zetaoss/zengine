@@ -8,7 +8,6 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/zetaoss/zengine/goapp/server/runtime/common"
@@ -90,32 +89,6 @@ func TestServeInjectedIndexStatus(t *testing.T) {
 		ii.serveInjectedIndex(w, httptest.NewRequest(method, "/missing", nil), http.StatusNotFound)
 		if w.Code != http.StatusNotFound {
 			t.Fatalf("%s status = %d, want 404", method, w.Code)
-		}
-	}
-}
-
-func TestServePrerenderedPage(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	for name, body := range map[string]string{
-		"index.html": "<title>index</title>",
-		"terms.html": "<title>terms</title>",
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	ii, err := newIndexInjector(dir, &common.Injector{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for target, want := range map[string]string{"/terms": "terms", "/terms/": "terms", "/forum": "index"} {
-		w := httptest.NewRecorder()
-		ii.serveInjectedIndex(w, httptest.NewRequest(http.MethodGet, target, nil), http.StatusOK)
-		body := w.Body.String()
-		if !strings.HasPrefix(body, "<title>"+want+"</title>") || !strings.Contains(body, "window.ZCONF=") {
-			t.Errorf("GET %s = %q, want the %s page with ZCONF", target, body, want)
 		}
 	}
 }

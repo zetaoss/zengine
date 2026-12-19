@@ -26,5 +26,4 @@ We use simple string replacement targeting `</title>` to inject `window.ZCONF`. 
 - **AccessLogMiddleware**: While the core logging logic resides in `common/middleware.go`, each environment provides its own wrapper:
     - `dev`: Implements `http.Hijacker` support to handle upgraded connections (e.g., Vite HMR WebSockets).
     - `prod`: Uses a standard implementation focused on performance and reliability.
-- Prerendered pages (`<route>.html` in `dist`, such as `/terms`) are loaded and injected the same way and served for their route; every other route gets `index.html`.
 - The `index.html` in the `prod` environment is loaded into memory at server startup, so a server restart may be required if the file changes.
