@@ -73,7 +73,7 @@ $wgJobRunRate             = 0;
 
 // ---- CDN ----
 $wgUseCdn    = true;
-$wgCdnMaxAge = 86400 * 7;
+$wgCdnMaxAge = 86400 * 3;
 if (is_string($wgServer) && $wgServer !== '') {
     $wgInternalServer = preg_replace('/^https:/i', 'http:', $wgServer);
 }
