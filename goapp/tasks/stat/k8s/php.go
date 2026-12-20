@@ -18,6 +18,7 @@ func withPHPMetrics(suffix string) []string {
 
 // phpFromMetrics is the PHP part of a row. The site always has PHP requests, so an interval with none
 // was not collected (collector down, or its log format not matched) and its kinds are nil, not 0.
+// Requests without a CPU series are also a failed measurement; a CPU series of 0 is a valid one.
 func phpFromMetrics(m Metrics, suffix string) statmodels.K8sPHP {
 	var php statmodels.K8sPHP
 	php.PHPCPUActual = m.Measured("php_cpu_actual" + suffix)
@@ -28,6 +29,12 @@ func phpFromMetrics(m Metrics, suffix string) statmodels.K8sPHP {
 	cpu := m.byLabels("php_cpu"+suffix, "kind")
 	requests := m.byLabels("php_requests"+suffix, "kind")
 	for _, kind := range phpKinds {
+		key := [2]string{kind}
+		if _, ok := cpu[key]; !ok && requests[key] > 0 {
+			return php
+		}
+	}
+	for _, kind := range phpKinds {
 		c, r := cpu[[2]string{kind}], requests[[2]string{kind}]
 		*cols["php_cpu_"+kind] = &c
 		*cols["php_requests_"+kind] = &r
@@ -35,22 +42,36 @@ func phpFromMetrics(m Metrics, suffix string) statmodels.K8sPHP {
 	return php
 }
 
-// meanPHP averages the hours that have the kinds, so every column of the result covers the same hours.
+// meanPHP averages the hours that have every column, so all columns of the result cover the same hours.
 func meanPHP(hours []statmodels.K8sPHP) statmodels.K8sPHP {
-	var mean statmodels.K8sPHP
-	for name, col := range mean.ByName() {
-		var sum float64
-		n := 0
-		for i := range hours {
-			if v := *hours[i].ByName()[name]; hours[i].PHPRequestsOther != nil && v != nil {
-				sum += *v
-				n++
-			}
+	sums := map[string]float64{}
+	n := 0
+	for i := range hours {
+		cols := hours[i].ByName()
+		if !complete(cols) {
+			continue
 		}
-		if n > 0 {
-			avg := sum / float64(n)
-			*col = &avg
+		n++
+		for name, v := range cols {
+			sums[name] += **v
 		}
 	}
+	var mean statmodels.K8sPHP
+	if n == 0 {
+		return mean
+	}
+	for name, col := range mean.ByName() {
+		avg := sums[name] / float64(n)
+		*col = &avg
+	}
 	return mean
+}
+
+func complete(cols map[string]**float64) bool {
+	for _, v := range cols {
+		if *v == nil {
+			return false
+		}
+	}
+	return true
 }

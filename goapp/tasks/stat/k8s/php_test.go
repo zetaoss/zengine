@@ -50,6 +50,40 @@ func TestPHPFromMetrics(t *testing.T) {
 	}
 }
 
+func TestPHPFromMetricsMissingCPU(t *testing.T) {
+	m := Metrics{
+		"php_cpu":        {phpSample("index_get", 0.5)},
+		"php_requests":   {phpSample("index_get", 9000), phpSample("edit", 100)},
+		"php_cpu_actual": {{Value: 0.65}},
+	}
+	php := phpFromMetrics(m, "")
+	for col, v := range php.ByName() {
+		if (*v != nil) != (col == "php_cpu_actual") {
+			t.Errorf("edit requests without CPU: %s = %v", col, *v)
+		}
+	}
+
+	m["php_cpu"] = append(m["php_cpu"], phpSample("edit", 0))
+	php = phpFromMetrics(m, "")
+	if php.PHPCPUEdit == nil || *php.PHPCPUEdit != 0 || php.PHPRequestsEdit == nil || *php.PHPRequestsEdit != 100 {
+		t.Errorf("a CPU series of 0 must be kept: %+v", php)
+	}
+}
+
+func TestMeanPHPSameHours(t *testing.T) {
+	hour := func(cpu float64, actual []Sample) statmodels.K8sPHP {
+		return phpFromMetrics(Metrics{
+			"php_cpu":        {phpSample("index_get", cpu)},
+			"php_requests":   {phpSample("index_get", 1000)},
+			"php_cpu_actual": actual,
+		}, "")
+	}
+	mean := meanPHP([]statmodels.K8sPHP{hour(0.2, []Sample{{Value: 0.25}}), hour(0.8, nil)})
+	if *mean.PHPCPUIndexGet != 0.2 || *mean.PHPCPUActual != 0.25 {
+		t.Errorf("cpu %v, actual %v", *mean.PHPCPUIndexGet, *mean.PHPCPUActual)
+	}
+}
+
 func TestAggregateDailyPHP(t *testing.T) {
 	hour := func(ts string, cpu, requests, actual float64, collected bool) statmodels.K8sHourly {
 		m := Metrics{"php_cpu_actual": {{Value: actual}}}

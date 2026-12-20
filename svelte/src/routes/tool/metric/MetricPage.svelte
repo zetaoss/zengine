@@ -318,7 +318,7 @@
   }
   const DEFAULT_LINE_COLOR = '#0891b2'
   const SUB_LINE_COLOR = 'var(--color-a-gray-300)'
-  const PHP_COLLECTED_MIN_PERCENT = 70
+  const PHP_MEASURED_MIN_PERCENT = 70
   const PHP_ACTUAL_COLOR = '#7d7d7d'
 
   let loading = $state(true)
@@ -1068,12 +1068,13 @@
     const requests = kinds.map((k) => k.requests).reduce(sumOf)
     const each = msPerRequest(cpu, requests)
     const actual = seriesOfK8s(resp, 'php_cpu_actual')
+    const latest = cpu.findLastIndex((v) => v != null)
     return [
       {
         key: 'php-cpu',
         label: 'PHP CPU / Actual',
-        value: lastOf(cpu),
-        secondaryValue: lastOf(actual),
+        value: cpu[latest] ?? null,
+        secondaryValue: actual[latest] ?? null,
         unit: 'cores',
         stacked: true,
         series: [
@@ -1084,7 +1085,7 @@
           { label: 'Requests', values: cpu },
           { label: 'Actual', values: actual },
         ],
-        notes: percentOf(cpu, actual).map((v) => (v != null && v < PHP_COLLECTED_MIN_PERCENT ? '수집 불완전' : null)),
+        notes: percentOf(cpu, actual).map((v) => (v != null && v < PHP_MEASURED_MIN_PERCENT ? '측정률 낮음' : null)),
       },
       {
         key: 'php-requests',
