@@ -167,8 +167,8 @@ func (m Metrics) PVCs() []PVCMetric {
 	return out
 }
 
-// hourlyMetrics are the stat_k8s_hourly columns, requested from bob by name.
-var hourlyMetrics = []string{
+// baseMetrics are the columns shared by stat_k8s_hourly and stat_k8s_10m, requested from bob by name.
+var baseMetrics = []string{
 	"node_cpu_usage", "node_cpu_allocatable", "node_memory_usage", "node_memory_allocatable",
 	"pod_cpu_usage", "pod_memory_usage", "pod_count",
 	"pvc_storage_usage", "pvc_storage_capacity",
@@ -183,6 +183,11 @@ var hourlyMetrics = []string{
 	"redis_volatile_memory_used", "redis_volatile_memory_max",
 	"redis_volatile_evicted_keys", "redis_volatile_hits", "redis_volatile_misses",
 }
+
+var (
+	hourlyMetrics = withPHPMetrics("")
+	tenMinMetrics = withPHPMetrics(tenMinSuffix)
+)
 
 type HourlyTask struct{}
 
@@ -230,7 +235,7 @@ func (j *HourlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input
 		return nil, fmt.Errorf("failed to fetch k8s metrics: %w", err)
 	}
 
-	row := rowFromMetrics(ts, m)
+	row := rowFromMetrics(ts, m, "")
 
 	if err := db.Table("stat_k8s_hourly").AutoMigrate(&statmodels.K8sHourly{}); err != nil {
 		return nil, err
@@ -265,7 +270,8 @@ func (j *HourlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input
 }
 
 // rowFromMetrics is the stat_k8s_hourly and stat_k8s_10m row for metrics fetched at timeslot ts.
-func rowFromMetrics(ts string, m Metrics) statmodels.K8sHourly {
+// phpSuffix selects the PHP metrics over the row's interval.
+func rowFromMetrics(ts string, m Metrics, phpSuffix string) statmodels.K8sHourly {
 	return statmodels.K8sHourly{
 		Timeslot:                 ts,
 		NodeCPUUsage:             m.Total("node_cpu_usage"),
@@ -305,6 +311,7 @@ func rowFromMetrics(ts string, m Metrics) statmodels.K8sHourly {
 		RedisVolatileEvictedKeys: m.Measured("redis_volatile_evicted_keys"),
 		RedisVolatileHits:        m.Measured("redis_volatile_hits"),
 		RedisVolatileMisses:      m.Measured("redis_volatile_misses"),
+		K8sPHP:                   phpFromMetrics(m, phpSuffix),
 	}
 }
 

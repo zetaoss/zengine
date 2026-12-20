@@ -38,6 +38,11 @@
     onHoverIndex?: (index: number | null) => void
     selectedLabelMode?: 'date' | 'hour'
     markers?: Marker[]
+    // Draws the main series on top of each other, in order, with the others as lines above them.
+    stacked?: boolean
+    // What the hover label shows instead of the series; the series are listed in the legend.
+    summary?: LineSeries[] | null
+    notes?: Array<string | null>
   }
 
   const {
@@ -56,6 +61,9 @@
     onHoverIndex,
     selectedLabelMode = 'date',
     markers = [],
+    stacked = false,
+    summary = null,
+    notes = [],
   }: Props = $props()
 
   let hostEl = $state<HTMLDivElement | null>(null)
@@ -73,11 +81,14 @@
   let valueLabelY = $state(0)
   let destroyed = false
 
-  const renderedSeries = $derived.by(() => [...series].sort((a, b) => Number(a.layer === 'main') - Number(b.layer === 'main')))
+  const renderedSeries = $derived.by(() =>
+    [...series].sort((a, b) => (Number(a.layer === 'main') - Number(b.layer === 'main')) * (stacked ? -1 : 1)),
+  )
+  const stackCount = $derived.by(() => (stacked ? series.filter((line) => line.layer === 'main').length : 0))
 
   const structureSignature = $derived.by(
     () =>
-      `${unit}::${renderedSeries.map((s) => `${s.label}:${s.color ?? color}:${s.area ?? fillArea}:${s.layer ?? ''}`).join('|')}::${barColor}::${barValues ? barValues.length : 0}`,
+      `${unit}::${renderedSeries.map((s) => `${s.label}:${s.color ?? color}:${s.area ?? fillArea}:${s.layer ?? ''}`).join('|')}::${barColor}::${barValues ? barValues.length : 0}::${stackCount}`,
   )
 
   const hasAnyData = $derived.by(() => series.some((line) => line.values.some((v) => typeof v === 'number' && Number.isFinite(v))))
@@ -103,11 +114,21 @@
 
   const tooltipRows = $derived.by(() => {
     if (selectedIdx == null) return [] as Array<{ line: LineSeries; value: number | null }>
-    return series.map((line) => ({
+    return (summary ?? series).map((line) => ({
       line,
       value: toNumber(line.values[selectedIdx] ?? null),
     }))
   })
+
+  // The legend shows the hovered slot, else the last slot with data.
+  const legendRows = $derived.by(() => {
+    if (series.length <= 2) return []
+    let idx = selectedIdx ?? labels.length - 1
+    if (selectedIdx == null) while (idx > 0 && series.every((line) => toNumber(line.values[idx] ?? null) == null)) idx -= 1
+    return series.map((line) => ({ line, value: toNumber(line.values[idx] ?? null) }))
+  })
+
+  const selectedNote = $derived.by(() => (selectedIdx == null ? null : (notes[selectedIdx] ?? null)))
 
   function formatValue(value: number | null) {
     if (value == null) return '-'
@@ -238,7 +259,13 @@
 
   function buildData(): uPlot.AlignedData {
     const x = labels.map((_, i) => i)
-    const ys = renderedSeries.map((line) => line.values.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)))
+    const ys = renderedSeries.map((line) => line.values.map((v) => toNumber(v)))
+    for (let s = 1; s < stackCount; s += 1) {
+      ys[s] = ys[s].map((v, i) => {
+        const below = ys[s - 1][i]
+        return v == null || below == null ? null : v + below
+      })
+    }
     return [x, ...ys]
   }
 
@@ -360,7 +387,7 @@
     const chartOffsetLeft = chartEl?.offsetLeft ?? 0
     const chartOffsetTop = chartEl?.offsetTop ?? 0
     const containerW = hostEl?.clientWidth ?? width
-    const containerH = hostEl?.clientHeight ?? chartH
+    const containerH = chartOffsetTop + chartH
     const labelW = valueLabelEl?.offsetWidth ?? 50
     const labelH = valueLabelEl?.offsetHeight ?? 28
     const gap = 14
@@ -381,7 +408,7 @@
     if (!chart) return
     if (idx < 0 || idx >= labels.length) return
 
-    const anchorValue = series.map((line) => toNumber(line.values[idx] ?? null)).find((v): v is number => v !== null) ?? 0
+    const anchorValue = (summary ?? series).map((line) => toNumber(line.values[idx] ?? null)).find((v): v is number => v !== null) ?? 0
 
     const x = chart.valToPos(idx, 'x')
     const y = chart.valToPos(anchorValue, 'y')
@@ -464,19 +491,21 @@
           ticks: { show: false },
         },
       ],
+      bands: Array.from({ length: Math.max(stackCount - 1, 0) }, (_, i) => ({ series: [i + 2, i + 1] as [number, number] })),
       series: [
         {},
-        ...renderedSeries.map((line) => {
+        ...renderedSeries.map((line, lineIdx) => {
           const colorToken = line.color ?? color
           const seriesColor = resolveCanvasColor(colorToken)
           return {
-            stroke: seriesColor,
-            fill: (line.area ?? fillArea) ? resolveCanvasFill(colorToken) : 'transparent',
+            stroke: lineIdx < stackCount ? 'transparent' : seriesColor,
+            fill:
+              lineIdx < stackCount ? fillColor(colorToken, 0.8) : (line.area ?? fillArea) ? resolveCanvasFill(colorToken) : 'transparent',
             fillTo: (_u: uPlot, _seriesIdx: number, min: number, max: number) => {
               if (destroyed) return 0
               return unit === 'rank' ? max : 0
             },
-            width: 2.2,
+            width: lineIdx < stackCount ? 0 : stackCount > 0 ? 1.5 : 2.2,
             points: { show: false },
           }
         }),
@@ -593,7 +622,10 @@
   {#if valueLabelVisible}
     <div
       bind:this={valueLabelEl}
-      class="pointer-events-none absolute z-15 min-w-[78px] whitespace-nowrap text-center text-[15px] font-semibold leading-[1.2]"
+      class={[
+        'pointer-events-none absolute z-15 min-w-[78px] whitespace-nowrap text-center text-[15px] font-semibold leading-[1.2]',
+        stackCount > 0 && 'rounded-sm bg-background/85 px-1',
+      ]}
       style={`left:${valueLabelX}px; top:${valueLabelY}px;`}
     >
       <span class="mr-1.5 font-medium text-a-gray-500">{selectedLabel}</span>
@@ -611,7 +643,25 @@
       {#if selectedMarker}
         <div class="text-[0.8rem] font-medium text-a-gray-500">변경: {selectedMarker}</div>
       {/if}
+      {#if selectedNote}
+        <div class="text-[0.8rem] font-medium text-a-gray-500">{selectedNote}</div>
+      {/if}
     </div>
+  {/if}
+
+  {#if hasAnyData && legendRows.length > 0}
+    <ul class="m-0 flex list-none flex-wrap gap-x-3 p-0 text-[0.75rem] text-a-gray-500">
+      {#each legendRows as row (row.line.label)}
+        <li class="m-0 flex items-center gap-1">
+          <span
+            class={row.line.layer === 'main' ? 'inline-block size-2 rounded-xs' : 'inline-block h-0.5 w-3'}
+            style={`background:${row.line.color ?? color}`}
+          ></span>
+          {row.line.label}
+          <span class="font-medium tabular-nums text-a-gray-900">{formatValue(row.value)}</span>
+        </li>
+      {/each}
+    </ul>
   {/if}
 
   {#if !hasAnyData}

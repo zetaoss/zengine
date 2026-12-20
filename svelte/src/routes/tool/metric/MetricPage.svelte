@@ -70,6 +70,16 @@
     main_lt600: Array<unknown>
   }
 
+  const PHP_KINDS = [
+    { kind: 'index_get', label: 'index.php GET', color: '#338ced' },
+    { kind: 'api_get', label: 'API GET', color: '#e76624' },
+    { kind: 'edit', label: 'Edit', color: '#00a888' },
+    { kind: 'api_post', label: 'API POST (not edit)', color: '#d28e05' },
+    { kind: 'other', label: 'Other', color: '#e24d8b' },
+  ] as const
+  type PhpKind = (typeof PHP_KINDS)[number]['kind']
+  type PhpMetricKey = `php_cpu_${PhpKind | 'actual'}` | `php_requests_${PhpKind}`
+
   type K8sMetricKey =
     | 'node_cpu_usage'
     | 'node_cpu_allocatable'
@@ -107,6 +117,7 @@
     | 'redis_volatile_evicted_keys'
     | 'redis_volatile_hits'
     | 'redis_volatile_misses'
+    | PhpMetricKey
 
   interface K8sResp {
     timeslots: string[]
@@ -148,6 +159,17 @@
     redis_volatile_evicted_keys: Array<unknown>
     redis_volatile_hits: Array<unknown>
     redis_volatile_misses: Array<unknown>
+    php_cpu_index_get: Array<unknown>
+    php_cpu_api_get: Array<unknown>
+    php_cpu_edit: Array<unknown>
+    php_cpu_api_post: Array<unknown>
+    php_cpu_other: Array<unknown>
+    php_cpu_actual: Array<unknown>
+    php_requests_index_get: Array<unknown>
+    php_requests_api_get: Array<unknown>
+    php_requests_edit: Array<unknown>
+    php_requests_api_post: Array<unknown>
+    php_requests_other: Array<unknown>
   }
 
   interface GscIndexResp {
@@ -200,6 +222,9 @@
     unit: ChartUnit
     series: Array<{ label: string; color?: string; area?: boolean; layer?: 'main' | 'sub'; values: Array<number | null> }>
     diffValues?: Array<number | null>
+    stacked?: boolean
+    summary?: RowDef['series']
+    notes?: Array<string | null>
   }
 
   const EMPTY: AnalyticsResp = {
@@ -279,9 +304,22 @@
     redis_volatile_evicted_keys: [],
     redis_volatile_hits: [],
     redis_volatile_misses: [],
+    php_cpu_index_get: [],
+    php_cpu_api_get: [],
+    php_cpu_edit: [],
+    php_cpu_api_post: [],
+    php_cpu_other: [],
+    php_cpu_actual: [],
+    php_requests_index_get: [],
+    php_requests_api_get: [],
+    php_requests_edit: [],
+    php_requests_api_post: [],
+    php_requests_other: [],
   }
   const DEFAULT_LINE_COLOR = '#0891b2'
   const SUB_LINE_COLOR = 'var(--color-a-gray-300)'
+  const PHP_COLLECTED_MIN_PERCENT = 70
+  const PHP_ACTUAL_COLOR = '#7d7d7d'
 
   let loading = $state(true)
   let failed = $state<string | null>(null)
@@ -480,7 +518,13 @@
       if (!requests.some((v) => v !== null && v > 0)) continue
       const name = CRAWLER_NAMES[bot] ?? bot
       const refused = of(`${bot}_refused_ratio`)
-      rows.push({ key: `crawler-${bot}-requests`, label: `${name} Requests`, value: lastOf(requests), unit: 'count', series: [{ label: 'Requests', values: requests }] })
+      rows.push({
+        key: `crawler-${bot}-requests`,
+        label: `${name} Requests`,
+        value: lastOf(requests),
+        unit: 'count',
+        series: [{ label: 'Requests', values: requests }],
+      })
       rows.push({
         key: `crawler-${bot}-ratios`,
         label: `${name} 403·429 / 404 / 5xx`,
@@ -632,6 +676,17 @@
       redis_volatile_evicted_keys: Array.isArray(input.redis_volatile_evicted_keys) ? input.redis_volatile_evicted_keys : [],
       redis_volatile_hits: Array.isArray(input.redis_volatile_hits) ? input.redis_volatile_hits : [],
       redis_volatile_misses: Array.isArray(input.redis_volatile_misses) ? input.redis_volatile_misses : [],
+      php_cpu_index_get: Array.isArray(input.php_cpu_index_get) ? input.php_cpu_index_get : [],
+      php_cpu_api_get: Array.isArray(input.php_cpu_api_get) ? input.php_cpu_api_get : [],
+      php_cpu_edit: Array.isArray(input.php_cpu_edit) ? input.php_cpu_edit : [],
+      php_cpu_api_post: Array.isArray(input.php_cpu_api_post) ? input.php_cpu_api_post : [],
+      php_cpu_other: Array.isArray(input.php_cpu_other) ? input.php_cpu_other : [],
+      php_cpu_actual: Array.isArray(input.php_cpu_actual) ? input.php_cpu_actual : [],
+      php_requests_index_get: Array.isArray(input.php_requests_index_get) ? input.php_requests_index_get : [],
+      php_requests_api_get: Array.isArray(input.php_requests_api_get) ? input.php_requests_api_get : [],
+      php_requests_edit: Array.isArray(input.php_requests_edit) ? input.php_requests_edit : [],
+      php_requests_api_post: Array.isArray(input.php_requests_api_post) ? input.php_requests_api_post : [],
+      php_requests_other: Array.isArray(input.php_requests_other) ? input.php_requests_other : [],
     }
   }
 
@@ -966,6 +1021,7 @@
         unit: 'cores',
         series: [{ label: 'Namespace CPU Usage', values: seriesOfK8s(resp, 'pod_cpu_usage') }],
       },
+      ...buildPhpRows(resp),
       {
         key: 'k8s-pod-memory',
         label: 'Namespace Memory',
@@ -998,6 +1054,67 @@
         series: [{ label: 'Docker System Size', area: true, values: seriesOfK8s(resp, 'docker_system_size') }],
       },
     ]
+  }
+
+  // CPU and requests cover the same interval in every tab: the 10-minute slot, or the day's collected hours.
+  // The kinds are compared with the container's own CPU; far below it, part of the requests was not collected.
+  function buildPhpRows(resp: K8sResp): RowDef[] {
+    const kinds = PHP_KINDS.map(({ kind, label, color }) => {
+      const cpu = seriesOfK8s(resp, `php_cpu_${kind}`)
+      const requests = seriesOfK8s(resp, `php_requests_${kind}`)
+      return { label, color, cpu, requests, each: msPerRequest(cpu, requests) }
+    })
+    const cpu = kinds.map((k) => k.cpu).reduce(sumOf)
+    const requests = kinds.map((k) => k.requests).reduce(sumOf)
+    const each = msPerRequest(cpu, requests)
+    const actual = seriesOfK8s(resp, 'php_cpu_actual')
+    return [
+      {
+        key: 'php-cpu',
+        label: 'PHP CPU / Actual',
+        value: lastOf(cpu),
+        secondaryValue: lastOf(actual),
+        unit: 'cores',
+        stacked: true,
+        series: [
+          ...kinds.map((k) => ({ label: k.label, color: k.color, layer: 'main' as const, values: k.cpu })),
+          { label: 'Actual', color: PHP_ACTUAL_COLOR, area: false, layer: 'sub', values: actual },
+        ],
+        summary: [
+          { label: 'Requests', values: cpu },
+          { label: 'Actual', values: actual },
+        ],
+        notes: percentOf(cpu, actual).map((v) => (v != null && v < PHP_COLLECTED_MIN_PERCENT ? '수집 불완전' : null)),
+      },
+      {
+        key: 'php-requests',
+        label: 'PHP Requests / h',
+        value: lastOf(requests),
+        unit: 'count',
+        stacked: true,
+        series: kinds.map((k) => ({ label: k.label, color: k.color, layer: 'main', values: k.requests.map(roundOrNull) })),
+        summary: [{ label: 'Requests', values: requests.map(roundOrNull) }],
+      },
+      {
+        key: 'php-cpu-per-request',
+        label: 'PHP CPU per Request (ms)',
+        value: lastOf(each),
+        unit: 'count',
+        series: kinds.map((k) => ({ label: k.label, color: k.color, area: false, layer: 'main', values: k.each })),
+        summary: [{ label: 'All', values: each }],
+      },
+    ]
+  }
+
+  function roundOrNull(v: number | null): number | null {
+    return v == null ? null : Math.round(v)
+  }
+
+  function msPerRequest(cores: Array<number | null>, perHour: Array<number | null>): Array<number | null> {
+    return cores.map((c, idx) => {
+      const n = perHour[idx]
+      return c == null || n == null || n <= 0 ? null : Math.round((c * 3_600_000) / n)
+    })
   }
 
   // 48h points are counts over the trailing hour of each 10-minute slot; 240d points are daily totals.
@@ -1469,6 +1586,9 @@
                   setHover(sectionLabels, index)
                 }}
                 series={row.series}
+                stacked={row.stacked}
+                summary={row.summary}
+                notes={row.notes}
                 markers={markersIn(sectionLabels)}
               />
             </div>

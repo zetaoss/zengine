@@ -63,7 +63,7 @@ func (j *TenMinTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any
 	}
 
 	fetch := func(at time.Time) (Metrics, error) {
-		return FetchMetrics(ctx, bobEndpoint, &at, hourlyMetrics...)
+		return FetchMetrics(ctx, bobEndpoint, &at, tenMinMetrics...)
 	}
 	rows, err := missingTenMinRows(end, have, fetch)
 	if len(rows) > 0 {
@@ -117,7 +117,7 @@ func missingTenMinRows(end time.Time, have []string, fetch func(time.Time) (Metr
 		if m.Total("node_cpu_allocatable") == 0 {
 			break
 		}
-		rows = append(rows, rowFromMetrics(ts, m))
+		rows = append(rows, rowFromMetrics(ts, m, tenMinSuffix))
 	}
 	return rows, nil
 }
