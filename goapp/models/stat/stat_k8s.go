@@ -39,6 +39,17 @@ var StatK8sMetricNames = []string{
 	"redis_volatile_evicted_keys",
 	"redis_volatile_hits",
 	"redis_volatile_misses",
+	"php_cpu_index_get",
+	"php_cpu_api_get",
+	"php_cpu_edit",
+	"php_cpu_api_post",
+	"php_cpu_other",
+	"php_cpu_actual",
+	"php_requests_index_get",
+	"php_requests_api_get",
+	"php_requests_edit",
+	"php_requests_api_post",
+	"php_requests_other",
 }
 
 type K8sHourly struct {
@@ -81,6 +92,7 @@ type K8sHourly struct {
 	RedisVolatileEvictedKeys *float64 `gorm:"column:redis_volatile_evicted_keys"`
 	RedisVolatileHits        *float64 `gorm:"column:redis_volatile_hits"`
 	RedisVolatileMisses      *float64 `gorm:"column:redis_volatile_misses"`
+	K8sPHP                   `gorm:"embedded"`
 }
 
 type K8sDaily struct {
@@ -123,4 +135,5 @@ type K8sDaily struct {
 	RedisVolatileEvictedKeys *float64 `gorm:"column:redis_volatile_evicted_keys"`
 	RedisVolatileHits        *float64 `gorm:"column:redis_volatile_hits"`
 	RedisVolatileMisses      *float64 `gorm:"column:redis_volatile_misses"`
+	K8sPHP                   `gorm:"embedded"`
 }

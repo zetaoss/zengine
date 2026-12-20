@@ -42,6 +42,7 @@
   "ExtensionMessagesFiles": {
     "TagMagic": "magic/TagMagic.php"
   },
+  "ExtensionFunctions": ["ZetaExtension\\Stat\\RequestKind::sendHeader"],
   "Hooks": {
     "BeforePageDisplay": "ZetaExtension\\Description\\DescriptionHooks::onBeforePageDisplay",
     "InternalParseBeforeLinks": "ZetaExtension\\Toc\\Toc::onInternalParseBeforeLinks",

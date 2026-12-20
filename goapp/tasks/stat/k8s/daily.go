@@ -57,6 +57,7 @@ type dailyGroup struct {
 	redisVolatileEvictedKeys *float64
 	redisVolatileHits        *float64
 	redisVolatileMisses      *float64
+	php                      []statmodels.K8sPHP
 }
 
 func (j *DailyTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any) (app.H, error) {
@@ -159,6 +160,7 @@ func aggregateDaily(hourlyRows []statmodels.K8sHourly) []statmodels.K8sDaily {
 		g.redisVolatileEvictedKeys = addMeasured(g.redisVolatileEvictedKeys, h.RedisVolatileEvictedKeys)
 		g.redisVolatileHits = addMeasured(g.redisVolatileHits, h.RedisVolatileHits)
 		g.redisVolatileMisses = addMeasured(g.redisVolatileMisses, h.RedisVolatileMisses)
+		g.php = append(g.php, h.K8sPHP)
 		// 0 means the hour has no backend latency (not measured yet, or no fetches).
 		if h.BackendP95Ms > 0 {
 			g.backendP95s = append(g.backendP95s, h.BackendP95Ms)
@@ -218,6 +220,7 @@ func aggregateDaily(hourlyRows []statmodels.K8sHourly) []statmodels.K8sDaily {
 			RedisVolatileEvictedKeys: g.redisVolatileEvictedKeys,
 			RedisVolatileHits:        g.redisVolatileHits,
 			RedisVolatileMisses:      g.redisVolatileMisses,
+			K8sPHP:                   meanPHP(g.php),
 		}
 		rows = append(rows, d)
 	}

@@ -82,7 +82,7 @@ func TestFetchMetrics(t *testing.T) {
 	if len(pods) != 2 || pods[0] != (PodMetric{Name: "web-1", Namespace: "ns1", CPUUsage: 0.45, MemoryUsage: 524288000}) || pods[1].MemoryUsage != 0 {
 		t.Errorf("pods=%+v", pods)
 	}
-	row := rowFromMetrics("2026-08-15 12:00:00", m)
+	row := rowFromMetrics("2026-08-15 12:00:00", m, "")
 	if row.OriginRequests != 22035 || row.Origin5xx != 110 || row.OriginP95Ms != 1107.7 {
 		t.Errorf("origin: requests=%v 5xx=%v p95=%v", row.OriginRequests, row.Origin5xx, row.OriginP95Ms)
 	}

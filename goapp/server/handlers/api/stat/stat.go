@@ -365,6 +365,9 @@ func buildK8sPayload(from time.Time, to time.Time, step time.Duration, rows []st
 			setMeasured(series, idx, "redis_volatile_evicted_keys", r.RedisVolatileEvictedKeys)
 			setMeasured(series, idx, "redis_volatile_hits", r.RedisVolatileHits)
 			setMeasured(series, idx, "redis_volatile_misses", r.RedisVolatileMisses)
+			for name, v := range r.ByName() {
+				setMeasured(series, idx, name, *v)
+			}
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)
@@ -440,6 +443,9 @@ func buildK8sDailyPayload(from time.Time, to time.Time, rows []statmodels.K8sDai
 			setMeasured(series, idx, "redis_volatile_evicted_keys", r.RedisVolatileEvictedKeys)
 			setMeasured(series, idx, "redis_volatile_hits", r.RedisVolatileHits)
 			setMeasured(series, idx, "redis_volatile_misses", r.RedisVolatileMisses)
+			for name, v := range r.ByName() {
+				setMeasured(series, idx, name, *v)
+			}
 		}
 	}
 	return mergePayload(timeslots, series, statmodels.StatK8sMetricNames)
