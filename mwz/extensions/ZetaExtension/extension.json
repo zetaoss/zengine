@@ -58,6 +58,8 @@
     "SpecialPageBeforeExecute": "ZetaExtension\\Auth\\Hooks::onSpecialPageBeforeExecute",
     "UserLoggedIn": "ZetaExtension\\Auth\\Hooks::onUserLoggedIn",
     "UserLogoutComplete": "ZetaExtension\\Auth\\Hooks::onUserLogoutComplete",
+    "SecuritySensitiveOperationStatus": "ZetaExtension\\Auth\\SocialReauth::onSecuritySensitiveOperationStatus",
+    "SpecialPageAfterExecute": "ZetaExtension\\Auth\\SocialReauth::onSpecialPageAfterExecute",
     "VisualEditorBeforeEditor": "ZetaExtension\\VisualEditor\\VisualEditorHooks::onVisualEditorBeforeEditor"
   },
   "JobClasses": {
@@ -86,8 +88,39 @@
       "path": "/social/create",
       "method": "POST",
       "class": "ZetaExtension\\Auth\\RestSocialCreate"
+    },
+    {
+      "path": "/social/methods",
+      "method": "GET",
+      "class": "ZetaExtension\\Auth\\RestLoginMethods",
+      "zetaAction": "status"
+    },
+    {
+      "path": "/social/unlink",
+      "method": "POST",
+      "class": "ZetaExtension\\Auth\\RestLoginMethods",
+      "zetaAction": "unlink"
+    },
+    {
+      "path": "/social/password-remove",
+      "method": "POST",
+      "class": "ZetaExtension\\Auth\\RestLoginMethods",
+      "zetaAction": "password-remove"
     }
   ],
+  "LogTypes": ["loginmethods"],
+  "LogRestrictions": {
+    "loginmethods": "loginmethods-log"
+  },
+  "LogActionsHandlers": {
+    "loginmethods/*": "LogFormatter"
+  },
+  "AvailableRights": ["loginmethods-log"],
+  "GroupPermissions": {
+    "sysop": {
+      "loginmethods-log": true
+    }
+  },
   "ResourceFileModulePaths": {
     "localBasePath": "",
     "remoteExtPath": "ZetaExtension"

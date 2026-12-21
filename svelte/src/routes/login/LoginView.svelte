@@ -26,6 +26,7 @@
       social_auth_failed: '소셜 인증에 실패했습니다.',
       invalid_social_id: '소셜 계정 식별값이 올바르지 않습니다.',
       social_link_failed: '소셜 계정 연결에 실패했습니다.',
+      social_reauth_mismatch: '로그인한 계정에 연결된 소셜 계정으로 다시 인증하세요.',
     }
     return byCode[code] ?? `로그인 오류: ${code}`
   }

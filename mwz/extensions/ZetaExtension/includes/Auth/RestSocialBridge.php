@@ -27,11 +27,16 @@ class RestSocialBridge extends SimpleHandler
         }
 
         $userId = (int) ($payload['user_id'] ?? 0);
+        $userSocialId = (int) ($payload['user_social_id'] ?? 0);
         if ($userId < 1) {
             return $this->error('invalid user_id', 403);
         }
 
         $services = MediaWikiServices::getInstance();
+        $db = $services->getConnectionProvider()->getPrimaryDatabase();
+        if (! LoginMethods::isUsableLink($db, $userSocialId, $userId)) {
+            return $this->error('social link is no longer valid', 403);
+        }
         $identity = $services->getUserIdentityLookup()->getUserIdentityByUserId($userId);
         if (! $identity) {
             return $this->error('user not found', 404);
@@ -39,11 +44,26 @@ class RestSocialBridge extends SimpleHandler
         $user = $services->getUserFactory()->newFromUserIdentity($identity);
 
         $session = $this->getSession();
-        $session->setUser($user);
-        $session->setRememberUser(true);
-        $session->persist();
-        $user->invalidateCache();
-        $user->debouncedDBTouch();
+        if (! empty($payload['reauth'])) {
+            $level = (string) ($payload['level'] ?? '');
+            if (! in_array($level, SocialReauth::LEVELS, true) || $session->getUser()->getId() !== $userId) {
+                return $this->error('reauthentication does not match this session', 403);
+            }
+            $session->resetId();
+            $session->resetAllTokens();
+            $session->set('AuthManager:lastAuthId', $userId);
+            SocialReauth::record($session, $userId, $level, time());
+            $session->persist();
+        } else {
+            SocialReauth::startLogin($session, $userId);
+            $session->resetId();
+            $session->resetAllTokens();
+            $session->setUser($user);
+            $session->setRememberUser(true);
+            $session->persist();
+            $user->invalidateCache();
+            $user->debouncedDBTouch();
+        }
 
         $returnto = (string) ($payload['returnto'] ?? '');
         $location = $this->buildReturntoLocation($returnto);

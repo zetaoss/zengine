@@ -4,8 +4,22 @@
       "jmnote"
     ]
   },
+  "action-loginmethods-log": "view the login methods log",
   "group-confirmed": "Confirmed users",
   "group-confirmed-member": "confirmed user",
   "group-eliminator": "Eliminators",
-  "group-eliminator-member": "eliminator"
+  "group-eliminator-member": "eliminator",
+  "log-description-loginmethods": "Changes users made to their linked social accounts and passwords. Only administrators can see it.",
+  "log-name-loginmethods": "Login methods log",
+  "logentry-loginmethods-password-remove": "$1 removed their password",
+  "logentry-loginmethods-unlink": "$1 unlinked a $4 social account",
+  "right-loginmethods-log": "View the login methods log",
+  "zeta-loginmethods-mail-body-password-remove": "The password of the account $1 was removed. You now log in with your linked social account.\n\nIf you did not do this, tell an administrator.",
+  "zeta-loginmethods-mail-body-unlink": "The $2 social account was unlinked from the account $1.\n\nIf you did not do this, change your password and tell an administrator.",
+  "zeta-loginmethods-mail-subject": "Your ZetaWiki login methods changed",
+  "zeta-reauth-social-button": "Reauthenticate with $1",
+  "zeta-reauth-social-intro": "You can also reauthenticate with a linked social account.",
+  "zeta-social-provider-facebook": "Facebook",
+  "zeta-social-provider-github": "GitHub",
+  "zeta-social-provider-google": "Google"
 }

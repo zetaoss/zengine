@@ -10,7 +10,7 @@ type Provider struct{}
 
 func (Provider) Name() string { return "facebook" }
 
-func (Provider) BuildAuthorizeURL(clientID, redirectURL, state string) string {
+func (Provider) BuildAuthorizeURL(clientID, redirectURL, state string, _ bool) string {
 	q := url.Values{}
 	q.Set("client_id", clientID)
 	q.Set("redirect_uri", redirectURL)
