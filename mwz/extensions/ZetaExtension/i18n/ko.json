@@ -4,6 +4,8 @@
       "jmnote"
     ]
   },
-  "group-deleter": "삭제자",
-  "group-deleter-member": "삭제자"
+  "group-confirmed": "인증된 사용자",
+  "group-confirmed-member": "인증된 사용자",
+  "group-eliminator": "삭제자",
+  "group-eliminator-member": "삭제자"
 }

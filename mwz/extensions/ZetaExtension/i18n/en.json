@@ -4,6 +4,8 @@
       "jmnote"
     ]
   },
-  "group-deleter": "Deleters",
-  "group-deleter-member": "deleter"
+  "group-confirmed": "Confirmed users",
+  "group-confirmed-member": "confirmed user",
+  "group-eliminator": "Eliminators",
+  "group-eliminator-member": "eliminator"
 }
