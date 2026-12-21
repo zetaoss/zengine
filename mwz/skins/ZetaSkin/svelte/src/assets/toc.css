@@ -9,15 +9,38 @@
   @apply hidden md:flex md:flex-col;
 }
 
-.toc-side-toc {
-  flex: 1 0 auto;
+/* The side TOC and its ad stick together; a long TOC scrolls inside the space the ad leaves. The column stops
+   above the 52px floating page buttons at the bottom right, so they never sit on the ad. */
+.toc-side-sticky {
+  position: sticky;
+  top: calc(var(--navbar-visible-height) + 16px);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - (var(--navbar-visible-height) + var(--footer-visible-height) + 84px));
+  margin-top: 16px;
 }
 
 .toc-side-inner {
-  position: sticky;
-  top: calc(var(--navbar-visible-height) + 16px);
-  height: calc(100vh - (var(--navbar-visible-height) + var(--footer-visible-height) + 32px));
-  margin-top: 16px;
+  min-height: 0;
+}
+
+.toc-side-ad {
+  flex: none;
+}
+
+/* On a short window the ad would leave the TOC too little room: the TOC alone sticks, the ad ends the column. */
+@media (max-height: 699px) {
+  .toc-side-sticky {
+    display: contents;
+  }
+
+  .toc-side-inner {
+    position: sticky;
+    top: calc(var(--navbar-visible-height) + 16px);
+    height: calc(100vh - (var(--navbar-visible-height) + var(--footer-visible-height) + 32px));
+    margin-top: 16px;
+    margin-bottom: auto;
+  }
 }
 
 .has-binders {
