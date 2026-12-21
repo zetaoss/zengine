@@ -91,7 +91,7 @@
   })
 </script>
 
-<div class="z-card mx-auto my-10 w-[50vw] min-w-100 rounded border p-7">
+<div class="z-card mx-auto my-6 w-full rounded border p-4 md:my-10 md:w-[50vw] md:min-w-100 md:p-7">
   <div class="py-3 text-lg font-bold">로그인 수단</div>
   <hr />
 

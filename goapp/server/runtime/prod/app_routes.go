@@ -9,6 +9,7 @@ import (
 // TestAppRoutesMatchSvelte fails when the two differ.
 var appRoutes = []string{
 	"/",
+	"/account/login-methods",
 	"/forum",
 	"/forum/[id]",
 	"/forum/[id]/edit",
