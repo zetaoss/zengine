@@ -25,9 +25,18 @@ final class LoginMethods
         return $hash !== '' && ! str_starts_with($hash, ':null:');
     }
 
-    public static function unusableReason(string $provider, ?string $deauthorizedAt): ?string
+    public static function enabledProviders(): array
     {
-        if (! in_array($provider, self::PROVIDERS, true)) {
+        return array_values(array_filter(self::PROVIDERS, static function (string $provider): bool {
+            $prefix = strtoupper($provider);
+
+            return trim((string) getenv($prefix.'_CLIENT_ID')) !== '' && trim((string) getenv($prefix.'_CLIENT_SECRET')) !== '';
+        }));
+    }
+
+    public static function unusableReason(string $provider, ?string $deauthorizedAt, array $enabledProviders): ?string
+    {
+        if (! in_array($provider, $enabledProviders, true)) {
             return 'disabled';
         }
 
@@ -75,10 +84,11 @@ final class LoginMethods
         if ($forUpdate) {
             $qb->forUpdate();
         }
+        $enabled = self::enabledProviders();
         $out = [];
         foreach ($qb->fetchResultSet() as $row) {
             $provider = strtolower((string) $row->provider);
-            $reason = self::unusableReason($provider, $row->deauthorized_at === null ? null : (string) $row->deauthorized_at);
+            $reason = self::unusableReason($provider, $row->deauthorized_at === null ? null : (string) $row->deauthorized_at, $enabled);
             $out[] = [
                 'id' => (int) $row->id,
                 'provider' => $provider,
@@ -108,7 +118,7 @@ final class LoginMethods
             ->caller(__METHOD__)
             ->fetchField();
 
-        return is_string($provider) && self::unusableReason(strtolower($provider), null) === null;
+        return is_string($provider) && self::unusableReason(strtolower($provider), null, self::enabledProviders()) === null;
     }
 
     public static function status(User $user): array

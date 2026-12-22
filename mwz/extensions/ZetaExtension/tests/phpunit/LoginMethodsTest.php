@@ -8,9 +8,11 @@ use ZetaExtension\Auth\LoginMethods;
 
 final class LoginMethodsTest extends TestCase
 {
+    private const ENABLED = ['google', 'github', 'facebook'];
+
     private static function social(int $id, string $provider, ?string $deauthorizedAt = null): array
     {
-        $reason = LoginMethods::unusableReason($provider, $deauthorizedAt);
+        $reason = LoginMethods::unusableReason($provider, $deauthorizedAt, self::ENABLED);
 
         return ['id' => $id, 'provider' => $provider, 'usable' => $reason === null, 'reason' => $reason];
     }
@@ -22,6 +24,7 @@ final class LoginMethodsTest extends TestCase
             'password and one social' => [null, true, [self::social(1, 'google')]],
             'password and only a deauthorized social' => ['last_method', true, [self::social(1, 'facebook', '20261222000000')]],
             'password and only a disabled provider' => ['last_method', true, [self::social(1, 'myspace')]],
+            'password and only a provider without credentials' => ['last_method', true, [['id' => 1, 'provider' => 'google', 'usable' => LoginMethods::unusableReason('google', null, ['github']) === null]]],
             'password, deauthorized and usable socials' => [null, true, [self::social(1, 'facebook', '20261222000000'), self::social(2, 'github')]],
             'no password' => ['no_password', false, [self::social(1, 'google')]],
         ];
@@ -54,10 +57,32 @@ final class LoginMethodsTest extends TestCase
 
     public function testUnusableReason(): void
     {
-        $this->assertNull(LoginMethods::unusableReason('google', null));
-        $this->assertSame('deauthorized', LoginMethods::unusableReason('facebook', '20261222000000'));
-        $this->assertSame('disabled', LoginMethods::unusableReason('myspace', null));
-        $this->assertSame('disabled', LoginMethods::unusableReason('myspace', '20261222000000'));
+        $this->assertNull(LoginMethods::unusableReason('google', null, self::ENABLED));
+        $this->assertSame('deauthorized', LoginMethods::unusableReason('facebook', '20261222000000', self::ENABLED));
+        $this->assertSame('disabled', LoginMethods::unusableReason('myspace', null, self::ENABLED));
+        $this->assertSame('disabled', LoginMethods::unusableReason('google', null, ['github']));
+    }
+
+    public function testEnabledProvidersNeedBothCredentials(): void
+    {
+        $saved = [];
+        foreach (['GOOGLE', 'GITHUB', 'FACEBOOK'] as $p) {
+            foreach (['_CLIENT_ID', '_CLIENT_SECRET'] as $k) {
+                $saved[$p.$k] = getenv($p.$k);
+                putenv($p.$k);
+            }
+        }
+        putenv('GOOGLE_CLIENT_ID=id');
+        putenv('GOOGLE_CLIENT_SECRET=secret');
+        putenv('GITHUB_CLIENT_ID=id');
+        putenv('FACEBOOK_CLIENT_SECRET=secret');
+        try {
+            $this->assertSame(['google'], LoginMethods::enabledProviders());
+        } finally {
+            foreach ($saved as $k => $v) {
+                putenv($v === false ? $k : $k.'='.$v);
+            }
+        }
     }
 
     public function testHasPasswordHash(): void
