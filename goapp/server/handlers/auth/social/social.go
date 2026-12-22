@@ -22,6 +22,7 @@ import (
 	"github.com/zetaoss/zengine/goapp/app"
 	"github.com/zetaoss/zengine/goapp/app/config"
 	appredis "github.com/zetaoss/zengine/goapp/app/redis"
+	"github.com/zetaoss/zengine/goapp/server/auth"
 	"github.com/zetaoss/zengine/goapp/server/handlers/auth/social/providers"
 	"github.com/zetaoss/zengine/goapp/server/serverctx"
 
@@ -46,6 +47,34 @@ type oauthCookie struct {
 	Returnto string `json:"returnto"`
 }
 
+// oauthState is kept in the persist Redis under the OAuth state for every flow, and read
+// once by the callback. The browser cookie only proves that this browser started the flow;
+// the mode and the user it is for come from here, never from the cookie.
+type oauthState struct {
+	Provider string `json:"provider"`
+	Mode     string `json:"mode"`
+	UserID   int    `json:"user_id,omitempty"`
+	Level    string `json:"level,omitempty"`
+	Returnto string `json:"returnto"`
+}
+
+const (
+	modeLogin  = "login"
+	modeReauth = "reauth"
+	stateTTL   = 600
+)
+
+// reauthLevels are the security levels a social reauthentication may be recorded for:
+// ZetaExtension's own, and those MediaWiki sends to the login form with force=.
+var reauthLevels = map[string]bool{
+	"ZetaLoginMethods":  true,
+	"ChangeCredentials": true,
+	"RemoveCredentials": true,
+	"ChangeEmail":       true,
+	"BotPasswords":      true,
+	"OATHManage":        true,
+}
+
 func Redirect(c *serverctx.Context) {
 	provider := strings.TrimSpace(c.R.PathValue("provider"))
 	p, ok := providers.Get(provider)
@@ -59,30 +88,47 @@ func Redirect(c *serverctx.Context) {
 		return
 	}
 
-	returnto := sanitizeReturnto(c.R.URL.Query().Get("returnto"))
+	q := c.R.URL.Query()
+	st := oauthState{Provider: provider, Mode: modeLogin, Returnto: sanitizeReturnto(q.Get("returnto"))}
+	if q.Get("mode") == modeReauth {
+		level := q.Get("level")
+		if !reauthLevels[level] {
+			redirectLoginError(c, "social_auth_failed")
+			return
+		}
+		user, ok := auth.FetchUser(c.R, c.Cfg)
+		if !ok || user.ID < 1 {
+			redirectLoginError(c, "social_auth_failed")
+			return
+		}
+		st.Mode, st.UserID, st.Level = modeReauth, user.ID, level
+	}
+
 	state, err := randomHex(16)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
+	if err := putState(c.Cfg, state, st); err != nil {
+		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		return
+	}
 
-	payload := oauthCookie{Provider: provider, State: state, Returnto: returnto}
-	raw, err := json.Marshal(payload)
+	raw, err := json.Marshal(oauthCookie{Provider: provider, State: state, Returnto: st.Returnto})
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	cookieVal := base64.RawURLEncoding.EncodeToString(raw)
 	http.SetCookie(c.W, &http.Cookie{
 		Name:     "social_oauth",
-		Value:    cookieVal,
+		Value:    base64.RawURLEncoding.EncodeToString(raw),
 		Path:     "/",
 		HttpOnly: true,
-		MaxAge:   600,
+		MaxAge:   stateTTL,
 		SameSite: http.SameSiteLaxMode,
 	})
 
-	authURL := p.BuildAuthorizeURL(cfg.ClientID, cfg.RedirectURL, state)
+	authURL := p.BuildAuthorizeURL(cfg.ClientID, cfg.RedirectURL, state, st.Mode == modeReauth)
 	http.Redirect(c.W, c.R, authURL, http.StatusFound)
 }
 
@@ -111,12 +157,17 @@ func Callback(c *serverctx.Context) {
 		redirectLoginError(c, "social_auth_failed")
 		return
 	}
-	var st oauthCookie
-	if err := json.Unmarshal(raw, &st); err != nil {
+	var ck oauthCookie
+	if err := json.Unmarshal(raw, &ck); err != nil {
 		redirectLoginError(c, "social_auth_failed")
 		return
 	}
-	if st.Provider != provider || st.State == "" || c.R.URL.Query().Get("state") != st.State {
+	if ck.Provider != provider || ck.State == "" || c.R.URL.Query().Get("state") != ck.State {
+		redirectLoginError(c, "social_auth_failed")
+		return
+	}
+	st, err := popState(c.Cfg, ck.State)
+	if err != nil || st.Provider != provider || (st.Mode != modeLogin && st.Mode != modeReauth) {
 		redirectLoginError(c, "social_auth_failed")
 		return
 	}
@@ -148,6 +199,13 @@ func Callback(c *serverctx.Context) {
 		redirectLoginError(c, "social_link_failed")
 		return
 	}
+	// Finishing the OAuth flow means the user approved the app again.
+	if err := c.DB.Table("zetawiki.user_social").
+		Where("id = ? AND deauthorized_at IS NOT NULL", row.ID).
+		Update("deauthorized_at", nil).Error; err != nil {
+		redirectLoginError(c, "social_link_failed")
+		return
+	}
 
 	bind, err := setBindCookie(c.W)
 	if err != nil {
@@ -155,11 +213,33 @@ func Callback(c *serverctx.Context) {
 		return
 	}
 
+	if st.Mode == modeReauth {
+		if !row.UserID.Valid || row.UserID.Int64 != int64(st.UserID) {
+			redirectLoginError(c, "social_reauth_mismatch")
+			return
+		}
+		token, err := putToken(c.Cfg, "mwbridge", app.H{
+			"user_id":        row.UserID.Int64,
+			"user_social_id": row.ID,
+			"reauth":         true,
+			"level":          st.Level,
+			"returnto":       st.Returnto,
+			"bind":           bind,
+		}, mwBridgeTTL)
+		if err != nil {
+			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(c.W, c.R, "/w/rest.php/social/bridge?token="+url.QueryEscape(token), http.StatusFound)
+		return
+	}
+
 	if row.UserID.Valid && row.UserID.Int64 > 0 {
 		token, err := putToken(c.Cfg, "mwbridge", app.H{
-			"user_id":  row.UserID.Int64,
-			"returnto": st.Returnto,
-			"bind":     bind,
+			"user_id":        row.UserID.Int64,
+			"user_social_id": row.ID,
+			"returnto":       st.Returnto,
+			"bind":           bind,
 		}, mwBridgeTTL)
 		if err != nil {
 			http.Error(c.W, "internal server error", http.StatusInternalServerError)
@@ -181,6 +261,40 @@ func Callback(c *serverctx.Context) {
 		return
 	}
 	http.Redirect(c.W, c.R, "/social-join/"+token, http.StatusFound)
+}
+
+func putState(cfg *config.Config, state string, st oauthState) error {
+	raw, err := json.Marshal(st)
+	if err != nil {
+		return err
+	}
+	client, err := appredis.OpenPersist(cfg)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return client.Set(ctx, "oauthstate:"+state, string(raw), stateTTL*time.Second).Err()
+}
+
+// popState reads the state once; a missing, expired or reused state, or a Redis error,
+// ends the flow for every mode.
+func popState(cfg *config.Config, state string) (oauthState, error) {
+	client, err := appredis.OpenPersist(cfg)
+	if err != nil {
+		return oauthState{}, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	raw, err := client.GetDel(ctx, "oauthstate:"+state).Result()
+	if err != nil {
+		return oauthState{}, err
+	}
+	var st oauthState
+	if err := json.Unmarshal([]byte(raw), &st); err != nil {
+		return oauthState{}, err
+	}
+	return st, nil
 }
 
 func Deauthorize(c *serverctx.Context) {
@@ -307,21 +421,29 @@ type providerCred struct {
 	RedirectURL  string
 }
 
+// providerConfig returns the credentials of a provider that is enabled: one in the registry
+// with both a client ID and a secret. ZetaExtension's LoginMethods::PROVIDERS lists the same
+// providers; the two lists change together.
 func providerConfig(cfg *config.Config, provider string) (providerCred, bool) {
 	appURL := strings.TrimRight(strings.TrimSpace(cfg.App.AppURL), "/")
 	if appURL == "" {
 		appURL = "http://localhost"
 	}
+	var cred providerCred
 	switch provider {
 	case "facebook":
-		return providerCred{cfg.OAuth.FacebookClientID, cfg.OAuth.FacebookClientSecret, appURL + "/auth/callback/facebook"}, true
+		cred = providerCred{cfg.OAuth.FacebookClientID, cfg.OAuth.FacebookClientSecret, appURL + "/auth/callback/facebook"}
 	case "github":
-		return providerCred{cfg.OAuth.GithubClientID, cfg.OAuth.GithubClientSecret, appURL + "/auth/callback/github"}, true
+		cred = providerCred{cfg.OAuth.GithubClientID, cfg.OAuth.GithubClientSecret, appURL + "/auth/callback/github"}
 	case "google":
-		return providerCred{cfg.OAuth.GoogleClientID, cfg.OAuth.GoogleClientSecret, appURL + "/auth/callback/google"}, true
+		cred = providerCred{cfg.OAuth.GoogleClientID, cfg.OAuth.GoogleClientSecret, appURL + "/auth/callback/google"}
 	default:
 		return providerCred{}, false
 	}
+	if strings.TrimSpace(cred.ClientID) == "" || strings.TrimSpace(cred.ClientSecret) == "" {
+		return providerCred{}, false
+	}
+	return cred, true
 }
 
 func exchangeToken(ctx any, provider providers.Provider, cfg providerCred, code string) (string, error) {

@@ -47,6 +47,7 @@
           { text: '사용자 문서', href: '/wiki/특수:내사용자문서', accesskey: '.' },
           { text: '사용자 토론', href: '/wiki/특수:내사용자토론', accesskey: 'n' },
           { text: '환경 설정', href: '/wiki/특수:환경설정' },
+          { text: '로그인 수단', href: '/account/login-methods' },
           { text: '주시문서 목록', href: '/wiki/특수:주시문서목록', accesskey: 'l' },
           { text: '기여', href: '/wiki/특수:내기여', accesskey: 'y' },
           { text: '업로드', href: '/wiki/특수:올리기' },

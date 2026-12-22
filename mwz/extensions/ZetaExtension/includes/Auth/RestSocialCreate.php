@@ -160,12 +160,15 @@ class RestSocialCreate extends SimpleHandler
 
     private function updateUserSocial(IDatabase $dbw, int $userSocialId, int $userId): void
     {
-        $dbw->update(
-            'user_social',
-            ['user_id' => $userId],
-            ['id' => $userSocialId],
-            __METHOD__
-        );
+        $dbw->newUpdateQueryBuilder()
+            ->update('user_social')
+            ->set(['user_id' => $userId])
+            ->where(['id' => $userSocialId, 'user_id' => null, 'deleted_at' => null])
+            ->caller(__METHOD__)
+            ->execute();
+        if ($dbw->affectedRows() !== 1) {
+            throw new \RuntimeException('social account is already linked');
+        }
     }
 
     private function createUserDirect(string $finalName, ?string $email, ?string $realname): ?User
@@ -248,7 +251,7 @@ class RestSocialCreate extends SimpleHandler
 
         $userSocialId = (int) ($payload['user_social_id'] ?? 0);
 
-        $dbw->startAtomic(__METHOD__);
+        $dbw->startAtomic(__METHOD__, IDatabase::ATOMIC_CANCELABLE);
         try {
             $user = $this->createUserDirect($finalName, $email, $realname);
             if (! $user) {
@@ -256,9 +259,7 @@ class RestSocialCreate extends SimpleHandler
             }
 
             $userId = (int) $user->getId();
-            if ($userSocialId > 0) {
-                $this->updateUserSocial($dbw, $userSocialId, $userId);
-            }
+            $this->updateUserSocial($dbw, $userSocialId, $userId);
 
             $dbw->endAtomic(__METHOD__);
         } catch (\Throwable $e) {
@@ -274,6 +275,7 @@ class RestSocialCreate extends SimpleHandler
 
         $bridgeToken = $this->putToken('mwbridge', [
             'user_id' => (int) $user->getId(),
+            'user_social_id' => $userSocialId,
             'returnto' => (string) ($payload['returnto'] ?? ''),
             'bind' => (string) ($payload['bind'] ?? ''),
         ], self::MWBRIDGE_TTL);

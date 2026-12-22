@@ -7,7 +7,7 @@ import (
 
 type Provider interface {
 	Name() string
-	BuildAuthorizeURL(clientID, redirectURL, state string) string
+	BuildAuthorizeURL(clientID, redirectURL, state string, selectAccount bool) string
 	BuildTokenForm(clientID, clientSecret, redirectURL, code string) url.Values
 	TokenURL() string
 	BuildUserRequest(accessToken string) (endpoint string, authHeader string)

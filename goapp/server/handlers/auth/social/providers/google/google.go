@@ -10,7 +10,7 @@ type Provider struct{}
 
 func (Provider) Name() string { return "google" }
 
-func (Provider) BuildAuthorizeURL(clientID, redirectURL, state string) string {
+func (Provider) BuildAuthorizeURL(clientID, redirectURL, state string, selectAccount bool) string {
 	q := url.Values{}
 	q.Set("client_id", clientID)
 	q.Set("redirect_uri", redirectURL)
@@ -18,6 +18,9 @@ func (Provider) BuildAuthorizeURL(clientID, redirectURL, state string) string {
 	q.Set("response_type", "code")
 	q.Set("scope", "openid profile email")
 	q.Set("access_type", "online")
+	if selectAccount {
+		q.Set("prompt", "select_account")
+	}
 	return "https://accounts.google.com/o/oauth2/v2/auth?" + q.Encode()
 }
 

@@ -10,12 +10,15 @@ type Provider struct{}
 
 func (Provider) Name() string { return "github" }
 
-func (Provider) BuildAuthorizeURL(clientID, redirectURL, state string) string {
+func (Provider) BuildAuthorizeURL(clientID, redirectURL, state string, selectAccount bool) string {
 	q := url.Values{}
 	q.Set("client_id", clientID)
 	q.Set("redirect_uri", redirectURL)
 	q.Set("state", state)
 	q.Set("scope", "read:user user:email")
+	if selectAccount {
+		q.Set("prompt", "select_account")
+	}
 	return "https://github.com/login/oauth/authorize?" + q.Encode()
 }
 
