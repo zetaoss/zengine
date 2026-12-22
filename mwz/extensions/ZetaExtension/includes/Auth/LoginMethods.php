@@ -25,6 +25,45 @@ final class LoginMethods
         return $hash !== '' && ! str_starts_with($hash, ':null:');
     }
 
+    public static function unusableReason(string $provider, ?string $deauthorizedAt): ?string
+    {
+        if (! in_array($provider, self::PROVIDERS, true)) {
+            return 'disabled';
+        }
+
+        return $deauthorizedAt === null ? null : 'deauthorized';
+    }
+
+    public static function countUsableMethods(bool $hasPassword, array $socials, ?int $excludeSocialId = null): int
+    {
+        $count = $hasPassword ? 1 : 0;
+        foreach ($socials as $social) {
+            if ($social['usable'] && $social['id'] !== $excludeSocialId) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    public static function unlinkError(bool $hasPassword, array $socials, int $userSocialId): ?string
+    {
+        if (! in_array($userSocialId, array_column($socials, 'id'), true)) {
+            return 'not_found';
+        }
+
+        return self::countUsableMethods($hasPassword, $socials, $userSocialId) < 1 ? 'last_method' : null;
+    }
+
+    public static function passwordRemoveError(bool $hasPassword, array $socials): ?string
+    {
+        if (! $hasPassword) {
+            return 'no_password';
+        }
+
+        return self::countUsableMethods(false, $socials) < 1 ? 'last_method' : null;
+    }
+
     public static function socials(IDatabase $db, int $userId, bool $forUpdate = false): array
     {
         $qb = $db->newSelectQueryBuilder()
@@ -38,10 +77,13 @@ final class LoginMethods
         }
         $out = [];
         foreach ($qb->fetchResultSet() as $row) {
+            $provider = strtolower((string) $row->provider);
+            $reason = self::unusableReason($provider, $row->deauthorized_at === null ? null : (string) $row->deauthorized_at);
             $out[] = [
                 'id' => (int) $row->id,
-                'provider' => strtolower((string) $row->provider),
-                'usable' => $row->deauthorized_at === null,
+                'provider' => $provider,
+                'usable' => $reason === null,
+                'reason' => $reason,
             ];
         }
 
@@ -54,8 +96,8 @@ final class LoginMethods
             return false;
         }
 
-        return (bool) $db->newSelectQueryBuilder()
-            ->select('id')
+        $provider = $db->newSelectQueryBuilder()
+            ->select('provider')
             ->from('user_social')
             ->where([
                 'id' => $userSocialId,
@@ -65,6 +107,8 @@ final class LoginMethods
             ])
             ->caller(__METHOD__)
             ->fetchField();
+
+        return is_string($provider) && self::unusableReason(strtolower($provider), null) === null;
     }
 
     public static function status(User $user): array
@@ -86,22 +130,11 @@ final class LoginMethods
     public static function unlink(User $user, int $userSocialId): ?string
     {
         return self::change($user, 'unlink', static function (IDatabase $db, bool $hasPassword, array $socials) use ($user, $userSocialId) {
-            $target = null;
-            foreach ($socials as $s) {
-                if ($s['id'] === $userSocialId) {
-                    $target = $s;
-                }
+            $error = self::unlinkError($hasPassword, $socials, $userSocialId);
+            if ($error !== null) {
+                return ['error' => $error];
             }
-            if ($target === null) {
-                return ['error' => 'not_found'];
-            }
-            $left = ($hasPassword ? 1 : 0) + count(array_filter(
-                $socials,
-                static fn ($s) => $s['usable'] && $s['id'] !== $userSocialId
-            ));
-            if ($left < 1) {
-                return ['error' => 'last_method'];
-            }
+            $provider = $socials[array_search($userSocialId, array_column($socials, 'id'), true)]['provider'];
             $db->newUpdateQueryBuilder()
                 ->update('user_social')
                 ->set(['user_id' => null])
@@ -109,18 +142,16 @@ final class LoginMethods
                 ->caller(__METHOD__)
                 ->execute();
 
-            return ['provider' => $target['provider']];
+            return ['provider' => $provider];
         });
     }
 
     public static function removePassword(User $user): ?string
     {
         return self::change($user, 'password-remove', static function (IDatabase $db, bool $hasPassword, array $socials) use ($user) {
-            if (! $hasPassword) {
-                return ['error' => 'no_password'];
-            }
-            if (count(array_filter($socials, static fn ($s) => $s['usable'])) < 1) {
-                return ['error' => 'last_method'];
+            $error = self::passwordRemoveError($hasPassword, $socials);
+            if ($error !== null) {
+                return ['error' => $error];
             }
             $req = new PasswordAuthenticationRequest;
             $req->action = AuthManager::ACTION_REMOVE;

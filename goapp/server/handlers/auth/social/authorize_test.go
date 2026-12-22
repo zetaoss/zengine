@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/zetaoss/zengine/goapp/app/config"
 	"github.com/zetaoss/zengine/goapp/server/handlers/auth/social/providers"
 )
 
@@ -45,6 +46,24 @@ func TestReauthLevels(t *testing.T) {
 	for _, bad := range []string{"", "default", "zetaloginmethods", "Userlogin"} {
 		if reauthLevels[bad] {
 			t.Errorf("%q should not be allowed", bad)
+		}
+	}
+}
+
+func TestProviderConfigNeedsCredentials(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.App.AppURL = "https://example.org"
+	cfg.OAuth.GoogleClientID = "id"
+	cfg.OAuth.GoogleClientSecret = "secret"
+	cfg.OAuth.GithubClientID = "id"
+	cfg.OAuth.FacebookClientSecret = "secret"
+	for provider, want := range map[string]bool{"google": true, "github": false, "facebook": false, "myspace": false} {
+		cred, ok := providerConfig(cfg, provider)
+		if ok != want {
+			t.Errorf("providerConfig(%s) ok = %v, want %v", provider, ok, want)
+		}
+		if ok && cred.RedirectURL != "https://example.org/auth/callback/"+provider {
+			t.Errorf("providerConfig(%s) redirect = %q", provider, cred.RedirectURL)
 		}
 	}
 }

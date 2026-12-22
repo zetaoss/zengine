@@ -421,21 +421,29 @@ type providerCred struct {
 	RedirectURL  string
 }
 
+// providerConfig returns the credentials of a provider that is enabled: one in the registry
+// with both a client ID and a secret. ZetaExtension's LoginMethods::PROVIDERS lists the same
+// providers; the two lists change together.
 func providerConfig(cfg *config.Config, provider string) (providerCred, bool) {
 	appURL := strings.TrimRight(strings.TrimSpace(cfg.App.AppURL), "/")
 	if appURL == "" {
 		appURL = "http://localhost"
 	}
+	var cred providerCred
 	switch provider {
 	case "facebook":
-		return providerCred{cfg.OAuth.FacebookClientID, cfg.OAuth.FacebookClientSecret, appURL + "/auth/callback/facebook"}, true
+		cred = providerCred{cfg.OAuth.FacebookClientID, cfg.OAuth.FacebookClientSecret, appURL + "/auth/callback/facebook"}
 	case "github":
-		return providerCred{cfg.OAuth.GithubClientID, cfg.OAuth.GithubClientSecret, appURL + "/auth/callback/github"}, true
+		cred = providerCred{cfg.OAuth.GithubClientID, cfg.OAuth.GithubClientSecret, appURL + "/auth/callback/github"}
 	case "google":
-		return providerCred{cfg.OAuth.GoogleClientID, cfg.OAuth.GoogleClientSecret, appURL + "/auth/callback/google"}, true
+		cred = providerCred{cfg.OAuth.GoogleClientID, cfg.OAuth.GoogleClientSecret, appURL + "/auth/callback/google"}
 	default:
 		return providerCred{}, false
 	}
+	if strings.TrimSpace(cred.ClientID) == "" || strings.TrimSpace(cred.ClientSecret) == "" {
+		return providerCred{}, false
+	}
+	return cred, true
 }
 
 func exchangeToken(ctx any, provider providers.Provider, cfg providerCred, code string) (string, error) {

@@ -1,0 +1,70 @@
+<?php
+
+namespace ZetaExtension\Tests;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use ZetaExtension\Auth\LoginMethods;
+
+final class LoginMethodsTest extends TestCase
+{
+    private static function social(int $id, string $provider, ?string $deauthorizedAt = null): array
+    {
+        $reason = LoginMethods::unusableReason($provider, $deauthorizedAt);
+
+        return ['id' => $id, 'provider' => $provider, 'usable' => $reason === null, 'reason' => $reason];
+    }
+
+    public static function passwordRemoveCases(): array
+    {
+        return [
+            'password and no social' => ['last_method', true, []],
+            'password and one social' => [null, true, [self::social(1, 'google')]],
+            'password and only a deauthorized social' => ['last_method', true, [self::social(1, 'facebook', '20261222000000')]],
+            'password and only a disabled provider' => ['last_method', true, [self::social(1, 'myspace')]],
+            'password, deauthorized and usable socials' => [null, true, [self::social(1, 'facebook', '20261222000000'), self::social(2, 'github')]],
+            'no password' => ['no_password', false, [self::social(1, 'google')]],
+        ];
+    }
+
+    #[DataProvider('passwordRemoveCases')]
+    public function testPasswordRemove(?string $expected, bool $hasPassword, array $socials): void
+    {
+        $this->assertSame($expected, LoginMethods::passwordRemoveError($hasPassword, $socials));
+    }
+
+    public static function unlinkCases(): array
+    {
+        return [
+            'no password, one social' => ['last_method', false, [self::social(1, 'google')], 1],
+            'no password, two socials' => [null, false, [self::social(1, 'google'), self::social(2, 'github')], 1],
+            'password and one social' => [null, true, [self::social(1, 'google')], 1],
+            'no password, other social deauthorized' => ['last_method', false, [self::social(1, 'google'), self::social(2, 'facebook', '20261222000000')], 1],
+            'no password, other social on a disabled provider' => ['last_method', false, [self::social(1, 'google'), self::social(2, 'myspace')], 1],
+            'unlinking an unusable social keeps the usable one' => [null, false, [self::social(1, 'google'), self::social(2, 'facebook', '20261222000000')], 2],
+            'not linked to this user' => ['not_found', true, [self::social(1, 'google')], 9],
+        ];
+    }
+
+    #[DataProvider('unlinkCases')]
+    public function testUnlink(?string $expected, bool $hasPassword, array $socials, int $id): void
+    {
+        $this->assertSame($expected, LoginMethods::unlinkError($hasPassword, $socials, $id));
+    }
+
+    public function testUnusableReason(): void
+    {
+        $this->assertNull(LoginMethods::unusableReason('google', null));
+        $this->assertSame('deauthorized', LoginMethods::unusableReason('facebook', '20261222000000'));
+        $this->assertSame('disabled', LoginMethods::unusableReason('myspace', null));
+        $this->assertSame('disabled', LoginMethods::unusableReason('myspace', '20261222000000'));
+    }
+
+    public function testHasPasswordHash(): void
+    {
+        $this->assertTrue(LoginMethods::hasPasswordHash(':pbkdf2:sha512:30000:64:abc:def'));
+        $this->assertFalse(LoginMethods::hasPasswordHash(''));
+        $this->assertFalse(LoginMethods::hasPasswordHash(null));
+        $this->assertFalse(LoginMethods::hasPasswordHash(':null:'));
+    }
+}

@@ -6,7 +6,7 @@
   import CButton from '#shared/ui/CButton.svelte'
   import ZSpinner from '#shared/ui/ZSpinner.svelte'
 
-  import { errorMessage, PROVIDERS, providerLabel, reauthHref, type Methods } from './loginMethods.ts'
+  import { errorMessage, PROVIDERS, providerLabel, reauthHref, unusableNote, type Methods } from './loginMethods.ts'
 
   const RETURNTO = ':/account/login-methods'
 
@@ -151,7 +151,7 @@
               {:else if social.usable}
                 연결됨
               {:else}
-                연결됨, 사용할 수 없음 ({providerLabel(provider)}로 다시 로그인하면 복구)
+                {unusableNote(provider, social.reason)}
               {/if}
             </div>
           </div>

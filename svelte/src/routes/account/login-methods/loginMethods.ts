@@ -2,6 +2,7 @@ export interface SocialLink {
   id: number
   provider: string
   usable: boolean
+  reason: 'deauthorized' | 'disabled' | null
 }
 
 export interface HistoryEntry {
@@ -38,6 +39,11 @@ const MESSAGES: Record<string, string> = {
 
 export function errorMessage(code?: string): string {
   return (code && MESSAGES[code]) || '처리하지 못했습니다. 잠시 뒤 다시 시도하세요.'
+}
+
+export function unusableNote(provider: string, reason: SocialLink['reason']): string {
+  if (reason === 'disabled') return `연결됨, 사용할 수 없음 (지금은 ${providerLabel(provider)} 로그인을 지원하지 않음)`
+  return `연결됨, 사용할 수 없음 (${providerLabel(provider)}로 다시 로그인하면 복구)`
 }
 
 export function reauthHref(returnto: string): string {

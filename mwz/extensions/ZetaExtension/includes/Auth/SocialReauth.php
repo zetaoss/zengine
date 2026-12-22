@@ -106,7 +106,7 @@ final class SocialReauth
         $db = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
         $providers = [];
         foreach (LoginMethods::socials($db, $user->getId()) as $s) {
-            if ($s['usable'] && in_array($s['provider'], LoginMethods::PROVIDERS, true)) {
+            if ($s['usable']) {
                 $providers[$s['provider']] = true;
             }
         }
