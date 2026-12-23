@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"strings"
-
-	"github.com/zetaoss/zengine/goapp/server/handlers/auth/social/providers/label"
 )
 
 type Provider struct{}
@@ -33,7 +31,7 @@ func (Provider) BuildTokenForm(clientID, clientSecret, redirectURL, code string)
 func (Provider) TokenURL() string { return "https://graph.facebook.com/v19.0/oauth/access_token" }
 
 func (Provider) BuildUserRequest(accessToken string) (string, string) {
-	u := "https://graph.facebook.com/me?fields=id,name,email&access_token=" + url.QueryEscape(accessToken)
+	u := "https://graph.facebook.com/me?fields=id&access_token=" + url.QueryEscape(accessToken)
 	return u, ""
 }
 
@@ -45,17 +43,6 @@ func (Provider) ExtractSocialID(body []byte) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(out.ID), nil
-}
-
-func (Provider) ExtractLabel(body []byte) string {
-	var out struct {
-		Name  string `json:"name"`
-		Email string `json:"email"`
-	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return ""
-	}
-	return label.First(out.Name, label.MaskEmail(out.Email))
 }
 
 func (Provider) SupportsDeauthorize() bool { return true }

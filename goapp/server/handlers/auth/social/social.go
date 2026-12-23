@@ -192,7 +192,7 @@ func Callback(c *serverctx.Context) {
 		return
 	}
 
-	socialID, displayLabel, err := fetchSocialAccount(c.R.Context(), p, accessToken)
+	socialID, err := fetchSocialID(c.R.Context(), p, accessToken)
 	if err != nil {
 		redirectLoginError(c, "social_auth_failed")
 		return
@@ -279,7 +279,6 @@ func Callback(c *serverctx.Context) {
 		"user_social_id": row.ID,
 		"provider":       provider,
 		"social_id":      socialID,
-		"display_label":  displayLabel,
 		"returnto":       st.Returnto,
 		"bind":           bind,
 	}, socialJoinTTL)
@@ -509,13 +508,12 @@ func exchangeToken(ctx any, provider providers.Provider, cfg providerCred, code 
 	return strings.TrimSpace(out.AccessToken), nil
 }
 
-// fetchSocialAccount returns the provider's user ID and a display label for it.
-func fetchSocialAccount(ctx any, provider providers.Provider, accessToken string) (string, string, error) {
+func fetchSocialID(ctx any, provider providers.Provider, accessToken string) (string, error) {
 	_ = ctx
 	endpoint, authHeader := provider.BuildUserRequest(accessToken)
 	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	if authHeader != "" {
 		req.Header.Set("Authorization", authHeader)
@@ -524,24 +522,20 @@ func fetchSocialAccount(ctx any, provider providers.Provider, accessToken string
 
 	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	defer func() {
 		_ = resp.Body.Close()
 	}()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", "", fmt.Errorf("social user status %d", resp.StatusCode)
+		return "", fmt.Errorf("social user status %d", resp.StatusCode)
 	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
-	socialID, err := provider.ExtractSocialID(body)
-	if err != nil {
-		return "", "", err
-	}
-	return socialID, provider.ExtractLabel(body), nil
+	return provider.ExtractSocialID(body)
 }
 
 type userSocialRow struct {

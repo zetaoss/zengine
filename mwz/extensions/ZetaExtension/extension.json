@@ -97,17 +97,6 @@
       "zetaAction": "status"
     },
     {
-      "path": "/social/pending",
-      "method": "POST",
-      "class": "ZetaExtension\\Auth\\RestSocialPending"
-    },
-    {
-      "path": "/social/pending/confirm",
-      "method": "POST",
-      "class": "ZetaExtension\\Auth\\RestLoginMethods",
-      "zetaAction": "pending-confirm"
-    },
-    {
       "path": "/social/link",
       "method": "POST",
       "class": "ZetaExtension\\Auth\\RestLoginMethods",

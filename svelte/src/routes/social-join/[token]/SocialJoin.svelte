@@ -2,7 +2,6 @@
 
 <script lang="ts">
   import { page } from '$app/state'
-  import { PENDING_RETURNTO } from '#shared/components/loginMethods/loginMethods.ts'
   import CButton from '#shared/ui/CButton.svelte'
   import httpy, { type HttpyError } from '#shared/utils/httpy.ts'
 
@@ -20,6 +19,8 @@
 
   let username = $state('')
   let status = $state<Status>(Status.Unknown)
+
+  const loginHref = `/login?returnto=${encodeURIComponent(':/w/index.php?title=Special:Preferences&zeta-loginmethods=1')}`
 
   const token = $derived(String(page.params.token ?? ''))
 
@@ -108,27 +109,6 @@
 
     status = Status.Cannot
     errorMessage = (data.messages && data.messages[0]) || data.message || '사용불가한 사용자명입니다.'
-  }
-
-  async function connectExisting() {
-    if (busy) return
-    busy = true
-    warningMessage = ''
-    errorMessage = ''
-
-    const [, err] = await httpy.post<{ status: string }>('/w/rest.php/social/pending', { join_token: token })
-    if (!err) {
-      window.location.href = `/login?returnto=${encodeURIComponent(PENDING_RETURNTO)}`
-      return
-    }
-
-    busy = false
-    if (getHttpStatus(err) === 403) {
-      handleInvalidToken()
-      return
-    }
-    console.error(err)
-    errorMessage = '연결을 시작하지 못했습니다. 잠시 후 다시 시도하세요.'
   }
 
   async function submitJoin() {
@@ -251,8 +231,7 @@
 
   <hr class="my-6" />
 
-  <p class="text-sm">이미 계정이 있다면 그 계정에 이 소셜 계정을 연결할 수 있습니다.</p>
-  <div class="mt-3 flex justify-center">
-    <CButton variant="outline" type="button" disabled={busy} onclick={() => void connectExisting()}>기존 계정에 로그인해서 연결</CButton>
-  </div>
+  <p class="text-sm">
+    이미 계정이 있다면, 그 계정으로 <a class="underline" href={loginHref}>로그인</a>한 후 환경 설정 → 로그인 방법에서 연결하세요.
+  </p>
 </div>

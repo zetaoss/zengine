@@ -7,16 +7,7 @@
   import CButton from '#shared/ui/CButton.svelte'
   import ZSpinner from '#shared/ui/ZSpinner.svelte'
 
-  import {
-    errorMessage,
-    pendingAccount,
-    type PendingLink,
-    PROVIDERS,
-    providerLabel,
-    reauthHref,
-    unusableNote,
-    type Methods,
-  } from './loginMethods.ts'
+  import { errorMessage, PROVIDERS, providerLabel, reauthHref, unusableNote, type Methods } from './loginMethods.ts'
 
   let { embedded = false }: { embedded?: boolean } = $props()
   const RETURNTO = $derived(embedded ? 'Special:Preferences' : ':/account/login-methods')
@@ -26,7 +17,6 @@
   let methods = $state<Methods | null>(null)
   let message = $state('')
   let confirmPasswordRemove = $state(false)
-  let pending = $state<PendingLink | null>(null)
 
   const usableCount = $derived(methods ? (methods.has_password ? 1 : 0) + methods.socials.filter((s) => s.usable).length : 0)
 
@@ -53,67 +43,22 @@
     return data.query?.tokens?.csrftoken ?? ''
   }
 
-  async function post(path: string, body: Record<string, unknown> = {}) {
-    const token = await csrfToken()
-    const res = await fetch(`/w/rest.php/social/${path}`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...body, token }),
-    })
-    return { ok: res.ok, data: (await res.json()) as unknown }
-  }
-
-  function showLoginMethodsTab(url: URL) {
-    url.hash = ''
-    window.history.replaceState(window.history.state, '', url)
-    window.location.hash = 'mw-prefsection-loginmethods'
-  }
-
-  function closePending() {
-    pending = null
-    const url = new SvelteURL(window.location.href)
-    url.searchParams.delete('zeta-pending')
-    window.history.replaceState(window.history.state, '', url)
-  }
-
-  async function confirmPending() {
-    const { ok, data } = await post('pending/confirm')
-    if (ok) {
-      pending = data as PendingLink
-      return
-    }
-    message = errorMessage((data as { code?: string }).code)
-    closePending()
-  }
-
-  async function linkPending() {
-    if (!pending) return
-    const code = await change('link', { pending: true, confirm_id: pending.confirm_id })
-    if (code === 'reauth_required' || code === 'failed') return
-    if (code === 'stale_confirmation') {
-      try {
-        await confirmPending()
-      } catch (e) {
-        console.error(e)
-        message = errorMessage()
-      }
-      return
-    }
-    closePending()
-  }
-
-  // Returns the error code, or undefined when the change was made.
-  async function change(path: 'link' | 'unlink' | 'password-remove', body: Record<string, unknown> = {}): Promise<string | undefined> {
+  async function change(path: 'link' | 'unlink' | 'password-remove', body: Record<string, unknown> = {}) {
     busy = true
     message = ''
     try {
-      const result = await post(path, body)
-      const data = result.data as Methods & { code?: string }
-      if (!result.ok) {
+      const token = await csrfToken()
+      const res = await fetch(`/w/rest.php/social/${path}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, token }),
+      })
+      const data = (await res.json()) as Methods & { code?: string }
+      if (!res.ok) {
         message = errorMessage(data.code)
         if (data.code === 'reauth_required') await load()
-        return data.code ?? 'failed'
+        return
       }
       methods = data
       message =
@@ -122,7 +67,6 @@
     } catch (e) {
       console.error(e)
       message = errorMessage()
-      return 'failed'
     } finally {
       busy = false
     }
@@ -142,14 +86,12 @@
       const linkToken = embedded ? url.searchParams.get('zeta-link') : null
       if (linkToken) {
         url.searchParams.delete('zeta-link')
-        showLoginMethodsTab(url)
+        url.hash = ''
+        window.history.replaceState(window.history.state, '', url)
+        window.location.hash = 'mw-prefsection-loginmethods'
         await change('link', { link_token: linkToken })
       }
       await load()
-      if (embedded && methods && url.searchParams.has('zeta-pending')) {
-        showLoginMethodsTab(url)
-        await confirmPending()
-      }
     } catch (e) {
       console.error(e)
       message = errorMessage()
@@ -161,7 +103,7 @@
 
 <div class={embedded ? 'w-full' : 'z-card mx-auto my-6 w-full rounded border p-4 md:my-10 md:w-[50vw] md:min-w-100 md:p-7'}>
   {#if !embedded}
-    <div class="py-3 text-lg font-bold">로그인 수단</div>
+    <div class="py-3 text-lg font-bold">로그인 방법</div>
     <hr />
   {/if}
 
@@ -169,27 +111,12 @@
     <div class="inline-flex items-center gap-2 py-5"><ZSpinner /> 불러오는 중...</div>
   {:else if methods}
     <p class="py-4 text-sm">
-      {methods.user_name} 계정에 로그인하는 방법입니다. 로그인 수단은 최소 하나가 남아 있어야 합니다.
+      {methods.user_name} 계정에 로그인하는 방법입니다. 최소 하나는 남아 있어야 합니다.
     </p>
 
-    {#if pending}
-      <div class="mb-4 rounded border p-3 text-sm">
-        <p class="mb-2">
-          <strong>{pendingAccount(pending)}</strong>을(를) 위키 계정 <strong>{pending.user_name}</strong>에 연결합니다.
-          {#if !methods.reauth_ok}연결하려면 먼저 다시 인증해야 합니다.{/if}
-        </p>
-        <div class="flex gap-2">
-          {#if methods.reauth_ok}
-            <CButton disabled={busy} onclick={() => void linkPending()}>연결</CButton>
-          {:else}
-            <CButton href={reauthHref(RETURNTO, 'zeta-pending=1')}>재인증</CButton>
-          {/if}
-          <CButton variant="outline" disabled={busy} onclick={closePending}>취소</CButton>
-        </div>
-      </div>
-    {:else if !methods.reauth_ok}
+    {#if !methods.reauth_ok}
       <div class="mb-4 flex items-center justify-between gap-3 rounded border p-3 text-sm">
-        <span>로그인 수단을 바꾸려면 먼저 다시 인증해야 합니다.</span>
+        <span>로그인 방법을 바꾸려면 먼저 다시 인증해야 합니다.</span>
         <CButton href={reauthHref(RETURNTO, embedded ? 'zeta-loginmethods=1' : undefined)}>재인증</CButton>
       </div>
     {/if}
