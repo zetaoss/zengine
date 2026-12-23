@@ -24,10 +24,13 @@ class RestLoginMethods extends Handler
         }
 
         $this->validateToken();
+        $body = $this->getValidatedBody() ?? [];
+        if ($action === 'link') {
+            return $this->link($user, (string) ($body['link_token'] ?? ''));
+        }
         if (! LoginMethods::reauthOk()) {
             return $this->fail('reauth_required', 403);
         }
-        $body = $this->getValidatedBody() ?? [];
         $error = match ($action) {
             'unlink' => LoginMethods::unlink($user, (int) ($body['id'] ?? 0)),
             'password-remove' => LoginMethods::removePassword($user),
@@ -55,12 +58,43 @@ class RestLoginMethods extends Handler
             'user_name' => $user->getName(),
             'has_password' => $status['has_password'],
             'socials' => $status['socials'],
+            'enabled_providers' => LoginMethods::enabledProviders(),
             'email_set' => $user->getEmail() !== '',
             'email_confirmed' => $user->isEmailConfirmed(),
             'reauth_ok' => LoginMethods::reauthOk(),
             'history' => LoginMethods::history($user),
         ]);
         $res->setHeader('Cache-Control', 'no-store');
+
+        return $res;
+    }
+
+    private function link(User $user, string $token): Response
+    {
+        if (! preg_match('/^[a-f0-9]{64}$/D', $token)) {
+            return $this->fail('invalid_token', 403);
+        }
+        $redis = PersistRedis::connect();
+        $key = 'sociallink:'.$token;
+        $raw = $redis->get($key);
+        $payload = is_string($raw) ? json_decode($raw, true) : null;
+        if (! is_array($payload) || ! SocialBind::matches($this->getRequest(), $payload)
+            || (int) ($payload['user_id'] ?? 0) !== $user->getId()) {
+            return $this->fail('invalid_token', 403);
+        }
+        $consumed = $redis->getDel($key);
+        if (! is_string($consumed) || $consumed !== $raw) {
+            return $this->fail('invalid_token', 403);
+        }
+        if (! LoginMethods::reauthOk()) {
+            return $this->fail('reauth_required', 403);
+        }
+        $error = LoginMethods::link($user, (int) ($payload['user_social_id'] ?? 0), (string) ($payload['provider'] ?? ''));
+        if ($error !== null) {
+            return $this->fail($error, 409);
+        }
+        $res = $this->statusResponse($user);
+        SocialBind::clear($res);
 
         return $res;
     }
@@ -86,6 +120,12 @@ class RestLoginMethods extends Handler
         }
 
         return $this->getTokenParamDefinition() + [
+            'link_token' => [
+                self::PARAM_SOURCE => 'body',
+                ParamValidator::PARAM_TYPE => 'string',
+                ParamValidator::PARAM_REQUIRED => false,
+                ParamValidator::PARAM_DEFAULT => '',
+            ],
             'id' => [
                 self::PARAM_SOURCE => 'body',
                 ParamValidator::PARAM_TYPE => 'integer',

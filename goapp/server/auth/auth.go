@@ -27,12 +27,23 @@ var (
 )
 
 func FetchUser(r *http.Request, cfg *config.Config) (models.MWUser, bool) {
+	return fetchUser(r, cfg, true)
+}
+
+// FetchUserFresh checks the current MediaWiki session without the short-lived user cache.
+func FetchUserFresh(r *http.Request, cfg *config.Config) (models.MWUser, bool) {
+	return fetchUser(r, cfg, false)
+}
+
+func fetchUser(r *http.Request, cfg *config.Config, useCache bool) (models.MWUser, bool) {
 	cookie := r.Header.Get("Cookie")
 	if cookie == "" {
 		return models.MWUser{}, false
 	}
-	if cached, ok := loadMWUserCache(cfg, cookie); ok {
-		return cached, true
+	if useCache {
+		if cached, ok := loadMWUserCache(cfg, cookie); ok {
+			return cached, true
+		}
 	}
 
 	apiServer := strings.TrimRight(cfg.App.APIServer, "/")
@@ -89,7 +100,9 @@ func FetchUser(r *http.Request, cfg *config.Config) (models.MWUser, bool) {
 		BlockedBy:   ui.BlockedBy,
 		BlockExpiry: ui.BlockExpiry,
 	}
-	saveMWUserCache(cfg, cookie, user)
+	if useCache {
+		saveMWUserCache(cfg, cookie, user)
+	}
 	return user, true
 }
 

@@ -11,6 +11,8 @@
   "group-eliminator-member": "삭제자",
   "log-description-loginmethods": "사용자가 소셜 계정 연결과 비밀번호를 바꾼 기록입니다. 관리자만 볼 수 있습니다.",
   "log-name-loginmethods": "로그인 수단 기록",
+  "logentry-loginmethods-link": "$1님이 $4 계정을 연결했습니다",
+  "zeta-loginmethods-mail-body-link": "$1 계정에 $2 계정이 연결되었습니다. 본인이 한 일이 아니라면 관리자에게 알려 주세요.",
   "prefs-loginmethods": "로그인 수단",
   "logentry-loginmethods-password-remove": "$1 님이 비밀번호를 제거했습니다",
   "logentry-loginmethods-unlink": "$1 님이 $4 소셜 계정 연결을 해제했습니다",

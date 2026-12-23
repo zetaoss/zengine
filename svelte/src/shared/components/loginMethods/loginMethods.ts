@@ -15,6 +15,7 @@ export interface Methods {
   user_name: string
   has_password: boolean
   socials: SocialLink[]
+  enabled_providers: string[]
   email_set: boolean
   email_confirmed: boolean
   reauth_ok: boolean
@@ -35,6 +36,10 @@ const MESSAGES: Record<string, string> = {
   no_password: '비밀번호가 설정되어 있지 않습니다.',
   not_found: '연결을 찾을 수 없습니다. 새로 고친 뒤 다시 시도하세요.',
   not_allowed: '이 계정에서는 비밀번호를 제거할 수 없습니다.',
+  linked_elsewhere: '이미 다른 계정에 연결된 소셜 계정입니다.',
+  provider_already_linked: '이 제공자의 다른 계정이 이미 연결되어 있습니다.',
+  provider_disabled: '이 소셜 로그인은 현재 사용할 수 없습니다.',
+  invalid_token: '연결 요청이 만료되었거나 유효하지 않습니다. 다시 시도하세요.',
 }
 
 export function errorMessage(code?: string): string {

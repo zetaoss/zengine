@@ -97,6 +97,12 @@
       "zetaAction": "status"
     },
     {
+      "path": "/social/link",
+      "method": "POST",
+      "class": "ZetaExtension\\Auth\\RestLoginMethods",
+      "zetaAction": "link"
+    },
+    {
       "path": "/social/unlink",
       "method": "POST",
       "class": "ZetaExtension\\Auth\\RestLoginMethods",

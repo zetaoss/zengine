@@ -61,6 +61,7 @@ type oauthState struct {
 const (
 	modeLogin  = "login"
 	modeReauth = "reauth"
+	modeLink   = "link"
 	stateTTL   = 600
 )
 
@@ -102,6 +103,13 @@ func Redirect(c *serverctx.Context) {
 			return
 		}
 		st.Mode, st.UserID, st.Level = modeReauth, user.ID, level
+	} else if q.Get("mode") == modeLink {
+		user, ok := auth.FetchUserFresh(c.R, c.Cfg)
+		if !ok || user.ID < 1 {
+			redirectLoginError(c, "social_auth_failed")
+			return
+		}
+		st.Mode, st.UserID = modeLink, user.ID
 	}
 
 	state, err := randomHex(16)
@@ -128,7 +136,7 @@ func Redirect(c *serverctx.Context) {
 		SameSite: http.SameSiteLaxMode,
 	})
 
-	authURL := p.BuildAuthorizeURL(cfg.ClientID, cfg.RedirectURL, state, st.Mode == modeReauth)
+	authURL := p.BuildAuthorizeURL(cfg.ClientID, cfg.RedirectURL, state, st.Mode == modeReauth || st.Mode == modeLink)
 	http.Redirect(c.W, c.R, authURL, http.StatusFound)
 }
 
@@ -167,7 +175,7 @@ func Callback(c *serverctx.Context) {
 		return
 	}
 	st, err := popState(c.Cfg, ck.State)
-	if err != nil || st.Provider != provider || (st.Mode != modeLogin && st.Mode != modeReauth) {
+	if err != nil || st.Provider != provider || (st.Mode != modeLogin && st.Mode != modeReauth && st.Mode != modeLink) {
 		redirectLoginError(c, "social_auth_failed")
 		return
 	}
@@ -193,6 +201,13 @@ func Callback(c *serverctx.Context) {
 		redirectLoginError(c, "invalid_social_id")
 		return
 	}
+	if st.Mode == modeLink {
+		user, ok := auth.FetchUserFresh(c.R, c.Cfg)
+		if !ok || user.ID != st.UserID {
+			redirectLoginError(c, "social_auth_failed")
+			return
+		}
+	}
 
 	row, err := findOrCreateUserSocial(c.DB, provider, socialID)
 	if err != nil || row.ID < 1 {
@@ -210,6 +225,17 @@ func Callback(c *serverctx.Context) {
 	bind, err := setBindCookie(c.W)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if st.Mode == modeLink {
+		token, err := putToken(c.Cfg, "sociallink", app.H{
+			"user_id": st.UserID, "user_social_id": row.ID, "provider": provider, "bind": bind,
+		}, socialJoinTTL)
+		if err != nil {
+			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(c.W, c.R, "/w/index.php?title=Special%3APreferences&zeta-link="+url.QueryEscape(token), http.StatusFound)
 		return
 	}
 

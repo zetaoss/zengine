@@ -2,6 +2,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { SvelteURL } from 'svelte/reactivity'
 
   import CButton from '#shared/ui/CButton.svelte'
   import ZSpinner from '#shared/ui/ZSpinner.svelte'
@@ -44,7 +45,7 @@
     return data.query?.tokens?.csrftoken ?? ''
   }
 
-  async function change(path: 'unlink' | 'password-remove', body: Record<string, unknown> = {}) {
+  async function change(path: 'link' | 'unlink' | 'password-remove', body: Record<string, unknown> = {}) {
     busy = true
     message = ''
     try {
@@ -62,7 +63,7 @@
         return
       }
       methods = data
-      message = path === 'unlink' ? '소셜 계정 연결을 해제했습니다.' : '비밀번호를 제거했습니다.'
+      message = path === 'link' ? '소셜 계정을 연결했습니다.' : path === 'unlink' ? '소셜 계정 연결을 해제했습니다.' : '비밀번호를 제거했습니다.'
       confirmPasswordRemove = false
     } catch (e) {
       console.error(e)
@@ -82,6 +83,14 @@
 
   onMount(async () => {
     try {
+      const url = new SvelteURL(window.location.href)
+      const linkToken = embedded ? url.searchParams.get('zeta-link') : null
+      if (linkToken) {
+        url.searchParams.delete('zeta-link')
+        url.hash = 'mw-prefsection-loginmethods'
+        window.history.replaceState(window.history.state, '', url)
+        await change('link', { link_token: linkToken })
+      }
       await load()
     } catch (e) {
       console.error(e)
@@ -164,6 +173,12 @@
               disabled={busy || !methods.reauth_ok || (social.usable && usableCount < 2)}
               onclick={() => void change('unlink', { id: social.id })}>연결 해제</CButton
             >
+          {:else if methods.enabled_providers.includes(provider)}
+            <CButton
+              variant="outline"
+              disabled={busy || !methods.reauth_ok}
+              href={`/auth/redirect/${provider}?mode=link`}>연결</CButton
+            >
           {/if}
         </li>
       {/each}
@@ -182,11 +197,13 @@
         <ul>
           {#each methods.history as h, i (i)}
             <li>
-              {formatTime(h.timestamp)} · {h.action === 'unlink'
-                ? `${providerLabel(h.provider)} 연결 해제`
-                : h.action === 'password-remove'
-                  ? '비밀번호 제거'
-                  : h.action}
+              {formatTime(h.timestamp)} · {h.action === 'link'
+                ? `${providerLabel(h.provider)} 연결`
+                : h.action === 'unlink'
+                  ? `${providerLabel(h.provider)} 연결 해제`
+                  : h.action === 'password-remove'
+                    ? '비밀번호 제거'
+                    : h.action}
             </li>
           {/each}
         </ul>
