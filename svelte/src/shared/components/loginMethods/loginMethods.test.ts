@@ -11,6 +11,12 @@ describe('loginMethods', () => {
     expect(u.searchParams.get('returnto')).toBe(':/account/login-methods')
   })
 
+  it('returns to the preferences login methods tab after reauthentication', () => {
+    const u = new URL(reauthHref('Special:Preferences', 'zeta-loginmethods=1'), 'https://example.org')
+    expect(u.searchParams.get('returnto')).toBe('Special:Preferences')
+    expect(u.searchParams.get('returntoquery')).toBe('zeta-loginmethods=1')
+  })
+
   it('maps error codes and falls back for unknown ones', () => {
     expect(errorMessage('last_method')).toContain('최소 하나')
     expect(errorMessage('nope')).toContain('다시 시도')

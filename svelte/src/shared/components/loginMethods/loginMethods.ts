@@ -46,7 +46,8 @@ export function unusableNote(provider: string, reason: SocialLink['reason']): st
   return `연결됨, 사용할 수 없음 (${providerLabel(provider)}로 다시 로그인하면 복구)`
 }
 
-export function reauthHref(returnto: string): string {
+export function reauthHref(returnto: string, returntoquery?: string): string {
   const q = new URLSearchParams({ title: 'Special:UserLogin', force: 'ZetaLoginMethods', returnto })
+  if (returntoquery) q.set('returntoquery', returntoquery)
   return `/w/index.php?${q.toString()}`
 }

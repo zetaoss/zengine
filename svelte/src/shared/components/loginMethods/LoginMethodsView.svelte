@@ -8,7 +8,8 @@
 
   import { errorMessage, PROVIDERS, providerLabel, reauthHref, unusableNote, type Methods } from './loginMethods.ts'
 
-  const RETURNTO = ':/account/login-methods'
+  let { embedded = false }: { embedded?: boolean } = $props()
+  const RETURNTO = $derived(embedded ? 'Special:Preferences' : ':/account/login-methods')
 
   let loading = $state(true)
   let busy = $state(false)
@@ -91,9 +92,11 @@
   })
 </script>
 
-<div class="z-card mx-auto my-6 w-full rounded border p-4 md:my-10 md:w-[50vw] md:min-w-100 md:p-7">
-  <div class="py-3 text-lg font-bold">로그인 수단</div>
-  <hr />
+<div class={embedded ? 'w-full' : 'z-card mx-auto my-6 w-full rounded border p-4 md:my-10 md:w-[50vw] md:min-w-100 md:p-7'}>
+  {#if !embedded}
+    <div class="py-3 text-lg font-bold">로그인 수단</div>
+    <hr />
+  {/if}
 
   {#if loading}
     <div class="inline-flex items-center gap-2 py-5"><ZSpinner /> 불러오는 중...</div>
@@ -105,7 +108,7 @@
     {#if !methods.reauth_ok}
       <div class="mb-4 flex items-center justify-between gap-3 rounded border p-3 text-sm">
         <span>로그인 수단을 바꾸려면 먼저 다시 인증해야 합니다.</span>
-        <CButton href={reauthHref(RETURNTO)}>재인증</CButton>
+        <CButton href={reauthHref(RETURNTO, embedded ? 'zeta-loginmethods=1' : undefined)}>재인증</CButton>
       </div>
     {/if}
 

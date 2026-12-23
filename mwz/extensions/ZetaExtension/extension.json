@@ -46,6 +46,7 @@
   "Hooks": {
     "BeforeInitialize": "ZetaExtension\\Cdn\\CdnHooks::onBeforeInitialize",
     "BeforePageDisplay": "ZetaExtension\\Description\\DescriptionHooks::onBeforePageDisplay",
+    "GetPreferences": "ZetaExtension\\Auth\\PreferencesHooks::onGetPreferences",
     "InternalParseBeforeLinks": "ZetaExtension\\Toc\\Toc::onInternalParseBeforeLinks",
     "MakeGlobalVariablesScript": "ZetaExtension\\Disambig\\DisambigHooks::onMakeGlobalVariablesScript",
     "PageSaveComplete": "ZetaExtension\\Collection\\CollectionHooks::onPageSaveComplete",

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LoginMethodsView from './LoginMethodsView.svelte'
+  import LoginMethodsView from '#shared/components/loginMethods/LoginMethodsView.svelte'
 </script>
 
 <LoginMethodsView />
