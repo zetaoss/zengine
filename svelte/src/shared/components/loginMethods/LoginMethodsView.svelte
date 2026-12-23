@@ -162,7 +162,7 @@
             <CButton
               variant="outline"
               disabled={busy || !methods.reauth_ok || (social.usable && usableCount < 2)}
-              onclick={() => void change('unlink', { id: social.id })}>떼기</CButton
+              onclick={() => void change('unlink', { id: social.id })}>연결 해제</CButton
             >
           {/if}
         </li>
