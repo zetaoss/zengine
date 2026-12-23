@@ -29,9 +29,6 @@ setTrackingGate(() => window.RLCONF?.wgAction === 'view' && (window.RLCONF?.wgUs
 
 const loginMethodsTarget = document.getElementById('zeta-loginmethods')
 if (loginMethodsTarget) {
-  if (new URLSearchParams(window.location.search).has('zeta-loginmethods')) {
-    window.location.hash = 'mw-prefsection-loginmethods'
-  }
   mount(LoginMethodsView, { target: loginMethodsTarget, props: { embedded: true } })
 }
 

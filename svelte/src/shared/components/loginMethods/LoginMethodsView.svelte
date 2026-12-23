@@ -86,9 +86,7 @@
       const linkToken = embedded ? url.searchParams.get('zeta-link') : null
       if (linkToken) {
         url.searchParams.delete('zeta-link')
-        url.hash = ''
         window.history.replaceState(window.history.state, '', url)
-        window.location.hash = 'mw-prefsection-loginmethods'
         await change('link', { link_token: linkToken })
       }
       await load()
