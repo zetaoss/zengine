@@ -6,7 +6,7 @@ use MediaWiki\Html\Html;
 
 final class PreferencesHooks
 {
-    private const TAB_SCRIPT = "if(!location.hash)location.hash='mw-prefsection-loginmethods'";
+    private const TAB_SCRIPT = "if(!location.hash.startsWith('#mw-'))location.hash='mw-prefsection-loginmethods'";
 
     public static function onSpecialPageBeforeExecute($special, $subPage): void
     {
