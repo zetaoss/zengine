@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/url"
 	"strings"
+
+	"github.com/zetaoss/zengine/goapp/server/handlers/auth/social/providers/label"
 )
 
 type Provider struct{}
@@ -48,6 +50,17 @@ func (Provider) ExtractSocialID(body []byte) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(out.Sub), nil
+}
+
+func (Provider) ExtractLabel(body []byte) string {
+	var out struct {
+		Email string `json:"email"`
+		Name  string `json:"name"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return ""
+	}
+	return label.First(label.MaskEmail(out.Email), out.Name)
 }
 
 func (Provider) SupportsDeauthorize() bool { return false }

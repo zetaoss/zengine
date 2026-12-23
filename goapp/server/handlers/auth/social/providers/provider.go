@@ -12,6 +12,9 @@ type Provider interface {
 	TokenURL() string
 	BuildUserRequest(accessToken string) (endpoint string, authHeader string)
 	ExtractSocialID(body []byte) (string, error)
+	// ExtractLabel returns text that lets a person recognize the account, or "". E-mail
+	// addresses are masked. It is only for display and must not be stored in the database.
+	ExtractLabel(body []byte) string
 	SupportsDeauthorize() bool
 }
 

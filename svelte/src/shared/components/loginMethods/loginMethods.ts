@@ -22,6 +22,16 @@ export interface Methods {
   history: HistoryEntry[]
 }
 
+export interface PendingLink {
+  user_name: string
+  provider: string
+  display_label: string
+  confirm_id: string
+}
+
+// Where the login sends the browser to finish connecting a social account from the signup page.
+export const PENDING_RETURNTO = ':/w/index.php?title=Special:Preferences&zeta-pending=1'
+
 export const PROVIDERS = ['google', 'github', 'facebook'] as const
 
 const LABELS: Record<string, string> = { google: 'Google', github: 'GitHub', facebook: 'Facebook' }
@@ -39,7 +49,15 @@ const MESSAGES: Record<string, string> = {
   linked_elsewhere: '이미 다른 계정에 연결된 소셜 계정입니다.',
   provider_already_linked: '이 제공자의 다른 계정이 이미 연결되어 있습니다.',
   provider_disabled: '이 소셜 로그인은 현재 사용할 수 없습니다.',
+  pending_expired: '연결 요청이 만료되었습니다. 연결할 소셜 계정으로 다시 로그인해 처음부터 진행하세요.',
+  pending_user_mismatch: '진행 중에 로그인한 계정이 바뀌어 연결을 취소했습니다. 처음부터 다시 진행하세요.',
+  stale_confirmation: '다른 탭에서 연결 요청이 바뀌었습니다. 아래 내용을 다시 확인하세요.',
   invalid_token: '연결 요청이 만료되었거나 유효하지 않습니다. 다시 시도하세요.',
+}
+
+export function pendingAccount(pending: PendingLink): string {
+  const provider = `${providerLabel(pending.provider)} 계정`
+  return pending.display_label ? `${provider} ${pending.display_label}` : provider
 }
 
 export function errorMessage(code?: string): string {

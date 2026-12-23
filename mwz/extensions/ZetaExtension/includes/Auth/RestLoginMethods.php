@@ -25,11 +25,17 @@ class RestLoginMethods extends Handler
 
         $this->validateToken();
         $body = $this->getValidatedBody() ?? [];
-        if ($action === 'link') {
+        if ($action === 'pending-confirm') {
+            return $this->confirmPending($user);
+        }
+        if ($action === 'link' && ! ($body['pending'] ?? false)) {
             return $this->link($user, (string) ($body['link_token'] ?? ''));
         }
         if (! LoginMethods::reauthOk()) {
             return $this->fail('reauth_required', 403);
+        }
+        if ($action === 'link') {
+            return $this->linkPending($user, (string) ($body['confirm_id'] ?? ''));
         }
         $error = match ($action) {
             'unlink' => LoginMethods::unlink($user, (int) ($body['id'] ?? 0)),
@@ -99,6 +105,47 @@ class RestLoginMethods extends Handler
         return $res;
     }
 
+    private function confirmPending(User $user): Response
+    {
+        $result = SocialPending::confirm($this->getRequest(), $user->getId());
+        if (isset($result['error'])) {
+            return $this->failPending($result['error']);
+        }
+        $res = $this->getResponseFactory()->createJson([
+            'status' => 'success',
+            'user_name' => $user->getName(),
+            'provider' => $result['record']['provider'],
+            'display_label' => $result['record']['display_label'],
+            'confirm_id' => $result['record']['confirm_id'],
+        ]);
+        $res->setHeader('Cache-Control', 'no-store');
+
+        return $res;
+    }
+
+    private function linkPending(User $user, string $confirmId): Response
+    {
+        $result = SocialPending::consume($this->getRequest(), $user->getId(), $confirmId);
+        if (isset($result['error'])) {
+            return $this->failPending($result['error']);
+        }
+        $error = LoginMethods::link($user, (int) $result['record']['user_social_id'], $result['record']['provider']);
+        $res = $error === null ? $this->statusResponse($user) : $this->fail($error, 409);
+        SocialPending::clear($res);
+
+        return $res;
+    }
+
+    private function failPending(string $code): Response
+    {
+        $res = $this->fail($code, 409);
+        if ($code !== 'stale_confirmation') {
+            SocialPending::clear($res);
+        }
+
+        return $res;
+    }
+
     private function fail(string $code, int $status): Response
     {
         $res = $this->getResponseFactory()->createJson(['status' => 'error', 'code' => $code]);
@@ -121,6 +168,18 @@ class RestLoginMethods extends Handler
 
         return $this->getTokenParamDefinition() + [
             'link_token' => [
+                self::PARAM_SOURCE => 'body',
+                ParamValidator::PARAM_TYPE => 'string',
+                ParamValidator::PARAM_REQUIRED => false,
+                ParamValidator::PARAM_DEFAULT => '',
+            ],
+            'pending' => [
+                self::PARAM_SOURCE => 'body',
+                ParamValidator::PARAM_TYPE => 'boolean',
+                ParamValidator::PARAM_REQUIRED => false,
+                ParamValidator::PARAM_DEFAULT => false,
+            ],
+            'confirm_id' => [
                 self::PARAM_SOURCE => 'body',
                 ParamValidator::PARAM_TYPE => 'string',
                 ParamValidator::PARAM_REQUIRED => false,
