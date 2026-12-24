@@ -51,6 +51,11 @@ export function unusableNote(provider: string, reason: SocialLink['reason']): st
   return `연결됨, 사용할 수 없음 (${providerLabel(provider)}로 다시 로그인하면 복구)`
 }
 
+// Coming back with the link token resumes a connection that was refused for lack of reauthentication.
+export function reauthReturnQuery(pendingLink: string): string {
+  return pendingLink ? `zeta-link=${encodeURIComponent(pendingLink)}` : 'zeta-loginmethods=1'
+}
+
 export function reauthHref(returnto: string, returntoquery?: string): string {
   const q = new URLSearchParams({ title: 'Special:UserLogin', force: 'ZetaLoginMethods', returnto })
   if (returntoquery) q.set('returntoquery', returntoquery)

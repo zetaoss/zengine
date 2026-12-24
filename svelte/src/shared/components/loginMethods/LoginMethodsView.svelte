@@ -8,7 +8,16 @@
   import { showConfirm } from '#shared/ui/confirm/confirm.ts'
   import ZSpinner from '#shared/ui/ZSpinner.svelte'
 
-  import { errorMessage, PROVIDERS, providerLabel, reauthHref, unusableNote, type Methods, type SocialLink } from './loginMethods.ts'
+  import {
+    errorMessage,
+    PROVIDERS,
+    providerLabel,
+    reauthHref,
+    reauthReturnQuery,
+    unusableNote,
+    type Methods,
+    type SocialLink,
+  } from './loginMethods.ts'
 
   let { embedded = false }: { embedded?: boolean } = $props()
   const RETURNTO = $derived(embedded ? 'Special:Preferences' : ':/account/login-methods')
@@ -17,6 +26,7 @@
   let busy = $state(false)
   let methods = $state<Methods | null>(null)
   let message = $state('')
+  let pendingLink = $state('')
 
   const usableCount = $derived(methods ? (methods.has_password ? 1 : 0) + methods.socials.filter((s) => s.usable).length : 0)
 
@@ -57,7 +67,13 @@
       const data = (await res.json()) as Methods & { code?: string }
       if (!res.ok) {
         message = errorMessage(data.code)
-        if (data.code === 'reauth_required') await load()
+        if (data.code === 'reauth_required') {
+          if (path === 'link') {
+            pendingLink = String(body.link_token)
+            message = '재인증하면 소셜 계정 연결을 이어서 진행합니다.'
+          }
+          await load()
+        }
         return
       }
       methods = data
@@ -133,7 +149,7 @@
     {#if !methods.reauth_ok}
       <div class="mb-4 flex items-center justify-between gap-3 rounded border p-3 text-sm">
         <span>비밀번호를 제거하거나 소셜 계정을 연결하려면 재인증이 필요합니다.</span>
-        <CButton href={reauthHref(RETURNTO, embedded ? 'zeta-loginmethods=1' : undefined)}>재인증</CButton>
+        <CButton href={reauthHref(RETURNTO, embedded ? reauthReturnQuery(pendingLink) : undefined)}>재인증</CButton>
       </div>
     {/if}
 

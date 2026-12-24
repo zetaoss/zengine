@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { errorMessage, providerLabel, reauthHref, unusableNote } from './loginMethods.ts'
+import { errorMessage, providerLabel, reauthHref, reauthReturnQuery, unusableNote } from './loginMethods.ts'
 
 describe('loginMethods', () => {
   it('builds the core reauthentication link for this page', () => {
@@ -15,6 +15,12 @@ describe('loginMethods', () => {
     const u = new URL(reauthHref('Special:Preferences', 'zeta-loginmethods=1'), 'https://example.org')
     expect(u.searchParams.get('returnto')).toBe('Special:Preferences')
     expect(u.searchParams.get('returntoquery')).toBe('zeta-loginmethods=1')
+  })
+
+  it('resumes a pending connection after reauthentication', () => {
+    expect(reauthReturnQuery('')).toBe('zeta-loginmethods=1')
+    const u = new URL(reauthHref('Special:Preferences', reauthReturnQuery('abc')), 'https://example.org')
+    expect(u.searchParams.get('returntoquery')).toBe('zeta-link=abc')
   })
 
   it('maps error codes and falls back for unknown ones', () => {

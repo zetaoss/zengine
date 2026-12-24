@@ -10,7 +10,7 @@ import (
 
 func TestSetBindCookie(t *testing.T) {
 	w := httptest.NewRecorder()
-	bind, err := setBindCookie(w)
+	bind, err := setBindCookie(w, bindCookie)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,5 +31,16 @@ func TestSetBindCookie(t *testing.T) {
 	}
 	if bind == c.Value {
 		t.Fatal("payload must not hold the nonce itself")
+	}
+}
+
+func TestLinkBindCookieIsSeparate(t *testing.T) {
+	w := httptest.NewRecorder()
+	if _, err := setBindCookie(w, linkBindCookie); err != nil {
+		t.Fatal(err)
+	}
+	cs := w.Result().Cookies()
+	if len(cs) != 1 || cs[0].Name != "social_link_bind" || cs[0].Name == bindCookie {
+		t.Fatalf("cookies = %v", cs)
 	}
 }

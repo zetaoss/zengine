@@ -7,11 +7,13 @@ use MediaWiki\Rest\Response;
 
 final class SocialBind
 {
-    private const COOKIE = 'social_bind';
+    public const LOGIN = 'social_bind';
 
-    public static function matches(RequestInterface $request, array $payload): bool
+    public const LINK = 'social_link_bind';
+
+    public static function matches(RequestInterface $request, array $payload, string $cookie = self::LOGIN): bool
     {
-        $nonce = $request->getCookieParams()[self::COOKIE] ?? '';
+        $nonce = $request->getCookieParams()[$cookie] ?? '';
         $bind = $payload['bind'] ?? '';
         if (! is_string($nonce) || $nonce === '' || ! is_string($bind) || $bind === '') {
             return false;
@@ -20,9 +22,9 @@ final class SocialBind
         return hash_equals($bind, hash('sha256', $nonce));
     }
 
-    public static function clear(Response $response): void
+    public static function clear(Response $response, string $cookie = self::LOGIN): void
     {
-        $response->setCookie(self::COOKIE, '', 1, [
+        $response->setCookie($cookie, '', 1, [
             'prefix' => '',
             'path' => '/',
             'httpOnly' => true,

@@ -78,23 +78,23 @@ class RestLoginMethods extends Handler
         $key = 'sociallink:'.$token;
         $raw = $redis->get($key);
         $payload = is_string($raw) ? json_decode($raw, true) : null;
-        if (! is_array($payload) || ! SocialBind::matches($this->getRequest(), $payload)
+        if (! is_array($payload) || ! SocialBind::matches($this->getRequest(), $payload, SocialBind::LINK)
             || (int) ($payload['user_id'] ?? 0) !== $user->getId()) {
-            return $this->fail('invalid_token', 403);
-        }
-        $consumed = $redis->getDel($key);
-        if (! is_string($consumed) || $consumed !== $raw) {
             return $this->fail('invalid_token', 403);
         }
         if (! LoginMethods::reauthOk()) {
             return $this->fail('reauth_required', 403);
+        }
+        $consumed = $redis->getDel($key);
+        if (! is_string($consumed) || $consumed !== $raw) {
+            return $this->fail('invalid_token', 403);
         }
         $error = LoginMethods::link($user, (int) ($payload['user_social_id'] ?? 0), (string) ($payload['provider'] ?? ''));
         if ($error !== null) {
             return $this->fail($error, 409);
         }
         $res = $this->statusResponse($user);
-        SocialBind::clear($res);
+        SocialBind::clear($res, SocialBind::LINK);
 
         return $res;
     }
