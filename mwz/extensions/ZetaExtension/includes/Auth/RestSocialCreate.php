@@ -56,6 +56,13 @@ class RestSocialCreate extends SimpleHandler
         return $token;
     }
 
+    private function renewJoinToken(array $payload): string
+    {
+        SocialPending::extend((string) $payload['provider'], (string) $payload['social_id'], self::SOCIALJOIN_TTL);
+
+        return $this->putToken('socialjoin', $payload, self::SOCIALJOIN_TTL);
+    }
+
     private function getToken(string $prefix, string $token): ?array
     {
         if ($token === '') {
@@ -158,19 +165,6 @@ class RestSocialCreate extends SimpleHandler
         return '/w/rest.php/social/bridge?token='.rawurlencode($token);
     }
 
-    private function updateUserSocial(IDatabase $dbw, int $userSocialId, int $userId): void
-    {
-        $dbw->newUpdateQueryBuilder()
-            ->update('user_social')
-            ->set(['user_id' => $userId])
-            ->where(['id' => $userSocialId, 'user_id' => null, 'deleted_at' => null])
-            ->caller(__METHOD__)
-            ->execute();
-        if ($dbw->affectedRows() !== 1) {
-            throw new \RuntimeException('social account is already linked');
-        }
-    }
-
     private function createUserDirect(string $finalName, ?string $email, ?string $realname): ?User
     {
         $u = User::newFromName($finalName, 'creatable');
@@ -209,6 +203,12 @@ class RestSocialCreate extends SimpleHandler
         if (! $payload || ! SocialBind::matches($this->getRequest(), $payload)) {
             return $this->json(['status' => 'error', 'code' => 'invalid_token', 'message' => 'invalid token'], 403);
         }
+        $provider = (string) ($payload['provider'] ?? '');
+        $socialId = (string) ($payload['social_id'] ?? '');
+        $pending = (string) ($payload['pending'] ?? '');
+        if (! SocialPending::isCurrent($provider, $socialId, $pending)) {
+            return $this->json(['status' => 'error', 'code' => 'invalid_token', 'message' => 'invalid token'], 403);
+        }
         if (! $dryrun && ! $this->popToken('socialjoin', $token)) {
             return $this->json(['status' => 'error', 'code' => 'invalid_token', 'message' => 'invalid token'], 403);
         }
@@ -216,7 +216,7 @@ class RestSocialCreate extends SimpleHandler
         $username = $this->normalizeInputUsername((string) ($data['username'] ?? ''));
         if ($username === '' || mb_strlen($username) > self::MAX_USERNAME_LEN) {
             if (! $dryrun) {
-                $newToken = $this->putToken('socialjoin', $payload, self::SOCIALJOIN_TTL);
+                $newToken = $this->renewJoinToken($payload);
 
                 return $this->json(['status' => 'error', 'message' => 'invalid username', 'token' => $newToken], 422);
             }
@@ -230,7 +230,7 @@ class RestSocialCreate extends SimpleHandler
 
         $dry = $this->dryRunUsername($username);
         if (! (($dry['status'] ?? '') === 'success' && ($dry['can_create'] ?? false) === true)) {
-            $newToken = $this->putToken('socialjoin', $payload, self::SOCIALJOIN_TTL);
+            $newToken = $this->renewJoinToken($payload);
 
             return $this->json([
                 'status' => 'error',
@@ -249,8 +249,6 @@ class RestSocialCreate extends SimpleHandler
         $lbFactory = $services->getDBLoadBalancerFactory();
         $dbw = $lbFactory->getMainLB()->getConnection(DB_PRIMARY);
 
-        $userSocialId = (int) ($payload['user_social_id'] ?? 0);
-
         $dbw->startAtomic(__METHOD__, IDatabase::ATOMIC_CANCELABLE);
         try {
             $user = $this->createUserDirect($finalName, $email, $realname);
@@ -259,12 +257,20 @@ class RestSocialCreate extends SimpleHandler
             }
 
             $userId = (int) $user->getId();
-            $this->updateUserSocial($dbw, $userSocialId, $userId);
+            $userSocialId = LoginMethods::claim($dbw, $provider, $socialId, $userId);
+            if ($userSocialId === null) {
+                throw new \RuntimeException('social account is already linked');
+            }
+            if (! SocialPending::isCurrent($provider, $socialId, $pending)) {
+                $dbw->cancelAtomic(__METHOD__);
+
+                return $this->json(['status' => 'error', 'code' => 'invalid_token', 'message' => 'invalid token'], 403);
+            }
 
             $dbw->endAtomic(__METHOD__);
         } catch (\Throwable $e) {
             $dbw->cancelAtomic(__METHOD__);
-            $newToken = $this->putToken('socialjoin', $payload, self::SOCIALJOIN_TTL);
+            $newToken = $this->renewJoinToken($payload);
 
             return $this->json([
                 'status' => 'error',

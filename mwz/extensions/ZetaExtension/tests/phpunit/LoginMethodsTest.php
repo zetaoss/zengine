@@ -115,4 +115,14 @@ final class LoginMethodsTest extends TestCase
         $this->assertFalse(LoginMethods::isLinkable($row('GitHub', '2026-01-01 00:00:00'), 'github'));
         $this->assertFalse(LoginMethods::isLinkable($row('GitHub', null, '2026-01-01 00:00:00'), 'github'));
     }
+
+    public function test_social_id_must_be_a_positive_decimal(): void
+    {
+        foreach (['1', '109876543210987654321', str_repeat('9', 25)] as $valid) {
+            $this->assertTrue(LoginMethods::isSocialId($valid), $valid);
+        }
+        foreach (['', '0', '-1', '1.5', '1e3', ' 1', "1\n", 'abc', str_repeat('9', 26)] as $invalid) {
+            $this->assertFalse(LoginMethods::isSocialId($invalid), json_encode($invalid));
+        }
+    }
 }

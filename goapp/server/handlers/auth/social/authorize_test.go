@@ -53,6 +53,12 @@ func TestBuildAuthorizeURLScope(t *testing.T) {
 	}
 }
 
+func TestPendingKeyMatchesExtension(t *testing.T) {
+	if got := pendingKey("facebook", "123"); got != "socialpending:facebook:123" {
+		t.Errorf("pendingKey = %q", got)
+	}
+}
+
 func TestReauthLevels(t *testing.T) {
 	for _, ok := range []string{"ZetaLoginMethods", "ChangeCredentials", "RemoveCredentials"} {
 		if !reauthLevels[ok] {
