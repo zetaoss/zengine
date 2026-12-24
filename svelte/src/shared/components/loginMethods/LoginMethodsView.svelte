@@ -5,9 +5,10 @@
   import { SvelteURL } from 'svelte/reactivity'
 
   import CButton from '#shared/ui/CButton.svelte'
+  import { showConfirm } from '#shared/ui/confirm/confirm.ts'
   import ZSpinner from '#shared/ui/ZSpinner.svelte'
 
-  import { errorMessage, PROVIDERS, providerLabel, reauthHref, unusableNote, type Methods } from './loginMethods.ts'
+  import { errorMessage, PROVIDERS, providerLabel, reauthHref, unusableNote, type Methods, type SocialLink } from './loginMethods.ts'
 
   let { embedded = false }: { embedded?: boolean } = $props()
   const RETURNTO = $derived(embedded ? 'Special:Preferences' : ':/account/login-methods')
@@ -16,7 +17,6 @@
   let busy = $state(false)
   let methods = $state<Methods | null>(null)
   let message = $state('')
-  let confirmPasswordRemove = $state(false)
 
   const usableCount = $derived(methods ? (methods.has_password ? 1 : 0) + methods.socials.filter((s) => s.usable).length : 0)
 
@@ -63,13 +63,29 @@
       methods = data
       message =
         path === 'link' ? '소셜 계정을 연결했습니다.' : path === 'unlink' ? '소셜 계정 연결을 해제했습니다.' : '비밀번호를 제거했습니다.'
-      confirmPasswordRemove = false
     } catch (e) {
       console.error(e)
       message = errorMessage()
     } finally {
       busy = false
     }
+  }
+
+  async function unlink(social: SocialLink) {
+    const label = providerLabel(social.provider)
+    const ok = await showConfirm(
+      `${label} 연결을 해제하시겠습니까? 해제하면 이 ${label} 계정으로 로그인할 수 없고, 다른 기기에서는 로그아웃됩니다.`,
+      { okText: '연결 해제', okVariant: 'destructive' },
+    )
+    if (ok) await change('unlink', { id: social.id })
+  }
+
+  async function removePassword() {
+    const ok = await showConfirm(
+      '비밀번호를 제거하시겠습니까? 제거하면 연결된 소셜 계정으로만 로그인할 수 있고, 다른 기기에서는 로그아웃됩니다. 이 계정의 봇 비밀번호도 모두 무효가 됩니다.',
+      { okText: '제거', okVariant: 'destructive' },
+    )
+    if (ok) await change('password-remove')
   }
 
   function socialOf(provider: string) {
@@ -131,23 +147,14 @@
         </div>
         {#if methods.has_password}
           <CButton
-            variant="outline"
+            variant="destructive"
             disabled={busy || !methods.reauth_ok || usableCount < 2 || !methods.socials.some((s) => s.usable)}
-            onclick={() => (confirmPasswordRemove = true)}>제거</CButton
+            onclick={() => void removePassword()}>제거</CButton
           >
         {:else}
           <CButton variant="outline" href="/wiki/특수:비밀번호바꾸기">설정</CButton>
         {/if}
       </li>
-      {#if confirmPasswordRemove}
-        <li class="p-3 text-sm">
-          <p class="mb-2">비밀번호를 제거하면 연결된 소셜 계정으로만 로그인합니다. 이 계정의 봇 비밀번호도 모두 무효가 됩니다.</p>
-          <div class="flex gap-2">
-            <CButton disabled={busy} onclick={() => void change('password-remove')}>비밀번호 제거</CButton>
-            <CButton variant="outline" onclick={() => (confirmPasswordRemove = false)}>취소</CButton>
-          </div>
-        </li>
-      {/if}
       {#each PROVIDERS as provider (provider)}
         {@const social = socialOf(provider)}
         <li class="flex items-center justify-between gap-3 p-3">
@@ -164,10 +171,8 @@
             </div>
           </div>
           {#if social}
-            <CButton
-              variant="outline"
-              disabled={busy || (social.usable && usableCount < 2)}
-              onclick={() => void change('unlink', { id: social.id })}>연결 해제</CButton
+            <CButton variant="destructive" disabled={busy || (social.usable && usableCount < 2)} onclick={() => void unlink(social)}
+              >연결 해제</CButton
             >
           {:else if methods.enabled_providers.includes(provider)}
             <CButton variant="outline" disabled={busy || !methods.reauth_ok} href={`/auth/redirect/${provider}?mode=link`}>연결</CButton>
