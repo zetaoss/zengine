@@ -42,7 +42,8 @@
 }
 
 .cn-button-variant-outline {
-  @apply border-border bg-background hover:bg-muted hover:text-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 aria-expanded:bg-muted aria-expanded:text-foreground;
+  border-color: var(--border-color-interactive);
+  @apply bg-background hover:bg-muted hover:text-foreground dark:bg-input/30 dark:hover:bg-input/50 aria-expanded:bg-muted aria-expanded:text-foreground;
 }
 
 .cn-button-variant-secondary {
