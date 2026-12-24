@@ -68,7 +68,6 @@ export default async function doLogin(
 }
 
 export function getContinueHref(returnto: string): string {
-  const q = new URLSearchParams({ title: 'Special:UserLogin', authAction: 'login-continue' })
-  if (returnto) q.set('returnto', returnto)
+  const q = new URLSearchParams({ title: 'Special:UserLogin', authAction: 'login-continue', returnto: returnto || ':/' })
   return `/w/index.php?${q}`
 }
