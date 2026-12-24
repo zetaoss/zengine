@@ -26,6 +26,7 @@ import (
 	"github.com/zetaoss/zengine/goapp/server/handlers/auth/social/providers"
 	"github.com/zetaoss/zengine/goapp/server/serverctx"
 
+	goredis "github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -53,11 +54,12 @@ type oauthCookie struct {
 // once by the callback. The browser cookie only proves that this browser started the flow;
 // the mode and the user it is for come from here, never from the cookie.
 type oauthState struct {
-	Provider string `json:"provider"`
-	Mode     string `json:"mode"`
-	UserID   int    `json:"user_id,omitempty"`
-	Level    string `json:"level,omitempty"`
-	Returnto string `json:"returnto"`
+	Provider  string `json:"provider"`
+	Mode      string `json:"mode"`
+	UserID    int    `json:"user_id,omitempty"`
+	Level     string `json:"level,omitempty"`
+	Returnto  string `json:"returnto"`
+	StartedAt int64  `json:"started_at"`
 }
 
 const (
@@ -113,6 +115,13 @@ func Redirect(c *serverctx.Context) {
 		}
 		st.Mode, st.UserID = modeLink, user.ID
 	}
+
+	startedAt, err := persistTime(c.Cfg)
+	if err != nil {
+		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	st.StartedAt = startedAt
 
 	state, err := randomHex(16)
 	if err != nil {
@@ -216,12 +225,34 @@ func Callback(c *serverctx.Context) {
 		redirectLoginError(c, "social_link_failed")
 		return
 	}
-	// Finishing the OAuth flow means the user approved the app again.
-	if err := c.DB.Table("zetawiki.user_social").
-		Where("id = ? AND deauthorized_at IS NOT NULL", row.ID).
-		Update("deauthorized_at", nil).Error; err != nil {
-		redirectLoginError(c, "social_link_failed")
-		return
+	if row.ID > 0 {
+		revoked, err := clearDeauthorized(c, provider, socialID, st.StartedAt)
+		if err != nil {
+			redirectLoginError(c, "social_link_failed")
+			return
+		}
+		if revoked {
+			redirectLoginError(c, "social_auth_failed")
+			return
+		}
+	}
+
+	pending := ""
+	if st.Mode == modeLink || (st.Mode == modeLogin && row.UserID.Int64 < 1) {
+		pending, err = putPending(c.Cfg, provider, socialID)
+		if err != nil {
+			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		revoked, err := revokedSince(c.Cfg, provider, socialID, st.StartedAt)
+		if err != nil {
+			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		if revoked {
+			redirectLoginError(c, "social_auth_failed")
+			return
+		}
 	}
 
 	cookieName := bindCookie
@@ -234,11 +265,6 @@ func Callback(c *serverctx.Context) {
 		return
 	}
 	if st.Mode == modeLink {
-		pending, err := putPending(c.Cfg, provider, socialID)
-		if err != nil {
-			http.Error(c.W, "internal server error", http.StatusInternalServerError)
-			return
-		}
 		token, err := putToken(c.Cfg, "sociallink", app.H{
 			"user_id": st.UserID, "provider": provider, "social_id": socialID, "pending": pending, "bind": bind,
 		}, socialJoinTTL)
@@ -286,11 +312,6 @@ func Callback(c *serverctx.Context) {
 		return
 	}
 
-	pending, err := putPending(c.Cfg, provider, socialID)
-	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
-		return
-	}
 	token, err := putToken(c.Cfg, "socialjoin", app.H{
 		"provider":  provider,
 		"social_id": socialID,
@@ -351,7 +372,7 @@ func Deauthorize(c *serverctx.Context) {
 		return
 	}
 
-	if err := dropPending(c.Cfg, provider, socialID); err != nil {
+	if err := revokePending(c.Cfg, provider, socialID); err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -382,6 +403,8 @@ func Deauthorize(c *serverctx.Context) {
 }
 
 const deletionCodeTTL = 90 * 24 * time.Hour
+
+const revokedTTL = 15 * time.Minute
 
 const deletionStatusPage = `<!DOCTYPE html>
 <html lang="ko">
@@ -418,7 +441,7 @@ func Deletion(c *serverctx.Context) {
 		return
 	}
 
-	if err := dropPending(c.Cfg, provider, socialID); err != nil {
+	if err := revokePending(c.Cfg, provider, socialID); err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -501,14 +524,68 @@ func putPending(cfg *config.Config, provider, socialID string) (string, error) {
 	return pending, client.Set(ctx, pendingKey(provider, socialID), pending, socialJoinTTL*time.Second).Err()
 }
 
-func dropPending(cfg *config.Config, provider, socialID string) error {
+func revokedKey(provider, socialID string) string {
+	return "socialrevoked:" + provider + ":" + socialID
+}
+
+func persistTime(cfg *config.Config) (int64, error) {
+	client, err := appredis.OpenPersist(cfg)
+	if err != nil {
+		return 0, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	now, err := client.Time(ctx).Result()
+	return now.UnixMicro(), err
+}
+
+func revokePending(cfg *config.Config, provider, socialID string) error {
+	now, err := persistTime(cfg)
+	if err != nil {
+		return err
+	}
 	client, err := appredis.OpenPersist(cfg)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	if err := client.Set(ctx, revokedKey(provider, socialID), now, revokedTTL).Err(); err != nil {
+		return err
+	}
 	return client.Del(ctx, pendingKey(provider, socialID)).Err()
+}
+
+func revokedSince(cfg *config.Config, provider, socialID string, startedAt int64) (bool, error) {
+	client, err := appredis.OpenPersist(cfg)
+	if err != nil {
+		return false, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	revokedAt, err := client.Get(ctx, revokedKey(provider, socialID)).Int64()
+	if errors.Is(err, goredis.Nil) {
+		return false, nil
+	}
+	return revokedAt >= startedAt, err
+}
+
+func clearDeauthorized(c *serverctx.Context, provider, socialID string, startedAt int64) (bool, error) {
+	revoked := false
+	err := c.DB.Transaction(func(tx *gorm.DB) error {
+		row, err := lockUserSocial(tx, provider, socialID)
+		if err != nil || row == nil {
+			return err
+		}
+		revoked, err = revokedSince(c.Cfg, provider, socialID, startedAt)
+		if err != nil || revoked {
+			return err
+		}
+		return tx.Table("zetawiki.user_social").
+			Where("id = ? AND deauthorized_at IS NOT NULL", row.ID).
+			Update("deauthorized_at", nil).Error
+	})
+	return revoked, err
 }
 
 func putDeletionCode(cfg *config.Config, code string) error {
@@ -639,10 +716,7 @@ func findUserSocial(db *gorm.DB, provider, socialID string) (userSocialRow, erro
 	err := db.Table("zetawiki.user_social").
 		Select("id", "user_id").
 		Where("provider = ? AND social_id = ?", provider, socialID).
-		Take(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return userSocialRow{}, nil
-	}
+		Limit(1).Find(&row).Error
 	return row, err
 }
 
