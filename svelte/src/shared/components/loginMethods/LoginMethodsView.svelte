@@ -73,10 +73,11 @@
 
   async function unlink(social: SocialLink) {
     const label = providerLabel(social.provider)
-    const ok = await showConfirm(
-      `${label} 연결을 해제하시겠습니까? 해제하면 이 ${label} 계정으로 로그인할 수 없고, 다른 기기에서는 로그아웃됩니다.`,
-      { okText: '연결 해제', okVariant: 'destructive' },
-    )
+    const ok = await showConfirm(`${label} 연결을 해제하시겠습니까?`, {
+      details: ['다른 기기에서 로그아웃됩니다.', `이 ${label} 계정으로 로그인할 수 없습니다.`],
+      okText: '연결 해제',
+      okVariant: 'destructive',
+    })
     if (ok) await change('unlink', { id: social.id })
   }
 
