@@ -234,8 +234,13 @@ func Callback(c *serverctx.Context) {
 		return
 	}
 	if st.Mode == modeLink {
+		pending, err := putPending(c.Cfg, provider, socialID)
+		if err != nil {
+			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			return
+		}
 		token, err := putToken(c.Cfg, "sociallink", app.H{
-			"user_id": st.UserID, "provider": provider, "social_id": socialID, "bind": bind,
+			"user_id": st.UserID, "provider": provider, "social_id": socialID, "pending": pending, "bind": bind,
 		}, socialJoinTTL)
 		if err != nil {
 			http.Error(c.W, "internal server error", http.StatusInternalServerError)
@@ -281,9 +286,15 @@ func Callback(c *serverctx.Context) {
 		return
 	}
 
+	pending, err := putPending(c.Cfg, provider, socialID)
+	if err != nil {
+		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		return
+	}
 	token, err := putToken(c.Cfg, "socialjoin", app.H{
 		"provider":  provider,
 		"social_id": socialID,
+		"pending":   pending,
 		"returnto":  st.Returnto,
 		"bind":      bind,
 	}, socialJoinTTL)
@@ -337,6 +348,11 @@ func Deauthorize(c *serverctx.Context) {
 
 	socialID, ok := extractFacebookSocialID(c)
 	if !ok {
+		return
+	}
+
+	if err := dropPending(c.Cfg, provider, socialID); err != nil {
+		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
@@ -402,6 +418,11 @@ func Deletion(c *serverctx.Context) {
 		return
 	}
 
+	if err := dropPending(c.Cfg, provider, socialID); err != nil {
+		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
 	err = c.DB.Transaction(func(tx *gorm.DB) error {
 		row, err := lockUserSocial(tx, provider, socialID)
 		if err != nil {
@@ -460,6 +481,34 @@ func DeletionStatus(c *serverctx.Context) {
 	c.W.Header().Set("Content-Type", "text/html; charset=utf-8")
 	c.W.Header().Set("Cache-Control", "no-store")
 	_, _ = fmt.Fprintf(c.W, deletionStatusPage, code)
+}
+
+func pendingKey(provider, socialID string) string {
+	return "socialpending:" + provider + ":" + socialID
+}
+
+func putPending(cfg *config.Config, provider, socialID string) (string, error) {
+	pending, err := randomHex(16)
+	if err != nil {
+		return "", err
+	}
+	client, err := appredis.OpenPersist(cfg)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return pending, client.Set(ctx, pendingKey(provider, socialID), pending, socialJoinTTL*time.Second).Err()
+}
+
+func dropPending(cfg *config.Config, provider, socialID string) error {
+	client, err := appredis.OpenPersist(cfg)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return client.Del(ctx, pendingKey(provider, socialID)).Err()
 }
 
 func putDeletionCode(cfg *config.Config, code string) error {

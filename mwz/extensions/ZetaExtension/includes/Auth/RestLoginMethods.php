@@ -89,9 +89,9 @@ class RestLoginMethods extends Handler
         if (! is_string($consumed) || $consumed !== $raw) {
             return $this->fail('invalid_token', 403);
         }
-        $error = LoginMethods::link($user, (string) ($payload['provider'] ?? ''), (string) ($payload['social_id'] ?? ''));
+        $error = LoginMethods::link($user, (string) ($payload['provider'] ?? ''), (string) ($payload['social_id'] ?? ''), (string) ($payload['pending'] ?? ''));
         if ($error !== null) {
-            return $this->fail($error, 409);
+            return $this->fail($error, $error === 'invalid_token' ? 403 : 409);
         }
         $res = $this->statusResponse($user);
         SocialBind::clear($res, SocialBind::LINK);

@@ -179,9 +179,9 @@ final class LoginMethods
         });
     }
 
-    public static function link(User $user, string $provider, string $socialId): ?string
+    public static function link(User $user, string $provider, string $socialId, string $pending): ?string
     {
-        return self::change($user, 'link', static function (IDatabase $db, bool $hasPassword, array $socials) use ($user, $provider, $socialId) {
+        return self::change($user, 'link', static function (IDatabase $db, bool $hasPassword, array $socials) use ($user, $provider, $socialId, $pending) {
             if (! in_array($provider, self::enabledProviders(), true)) {
                 return ['error' => 'provider_disabled'];
             }
@@ -205,6 +205,9 @@ final class LoginMethods
             }
             if (self::claim($db, $provider, $socialId, $user->getId()) === null) {
                 return ['error' => 'linked_elsewhere'];
+            }
+            if (! SocialPending::isCurrent($provider, $socialId, $pending)) {
+                return ['error' => 'invalid_token'];
             }
 
             return ['provider' => $provider];
