@@ -132,8 +132,8 @@
 
     {#if !methods.reauth_ok}
       <div class="mb-4 flex items-center justify-between gap-3 rounded border p-3 text-sm">
-        <span>로그인한 지 오래되어, 소셜 계정을 연결하거나 비밀번호를 제거하려면 본인 확인이 필요합니다.</span>
-        <CButton href={reauthHref(RETURNTO, embedded ? 'zeta-loginmethods=1' : undefined)}>본인 확인</CButton>
+        <span>비밀번호를 제거하거나 소셜 계정을 연결하려면 재인증이 필요합니다.</span>
+        <CButton href={reauthHref(RETURNTO, embedded ? 'zeta-loginmethods=1' : undefined)}>재인증</CButton>
       </div>
     {/if}
 
