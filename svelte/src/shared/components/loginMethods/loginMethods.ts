@@ -31,7 +31,7 @@ export function providerLabel(provider: string): string {
 }
 
 const MESSAGES: Record<string, string> = {
-  reauth_required: '다시 인증해야 합니다. 재인증 뒤 다시 시도하세요.',
+  reauth_required: '본인 확인이 필요합니다. 확인한 뒤 다시 시도하세요.',
   last_method: '로그인 방법은 최소 하나가 남아 있어야 합니다.',
   no_password: '비밀번호가 설정되어 있지 않습니다.',
   not_found: '연결을 찾을 수 없습니다. 새로 고친 뒤 다시 시도하세요.',

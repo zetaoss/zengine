@@ -28,7 +28,7 @@ class RestLoginMethods extends Handler
         if ($action === 'link') {
             return $this->link($user, (string) ($body['link_token'] ?? ''));
         }
-        if (! LoginMethods::reauthOk()) {
+        if ($action !== 'unlink' && ! LoginMethods::reauthOk()) {
             return $this->fail('reauth_required', 403);
         }
         $error = match ($action) {

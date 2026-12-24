@@ -114,8 +114,8 @@
 
     {#if !methods.reauth_ok}
       <div class="mb-4 flex items-center justify-between gap-3 rounded border p-3 text-sm">
-        <span>로그인 방법을 바꾸려면 먼저 다시 인증해야 합니다.</span>
-        <CButton href={reauthHref(RETURNTO, embedded ? 'zeta-loginmethods=1' : undefined)}>재인증</CButton>
+        <span>로그인한 지 오래되어, 소셜 계정을 연결하거나 비밀번호를 제거하려면 본인 확인이 필요합니다.</span>
+        <CButton href={reauthHref(RETURNTO, embedded ? 'zeta-loginmethods=1' : undefined)}>본인 확인</CButton>
       </div>
     {/if}
 
@@ -166,7 +166,7 @@
           {#if social}
             <CButton
               variant="outline"
-              disabled={busy || !methods.reauth_ok || (social.usable && usableCount < 2)}
+              disabled={busy || (social.usable && usableCount < 2)}
               onclick={() => void change('unlink', { id: social.id })}>연결 해제</CButton
             >
           {:else if methods.enabled_providers.includes(provider)}

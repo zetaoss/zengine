@@ -279,7 +279,9 @@ final class LoginMethods
         SessionManager::singleton()->invalidateSessionsForUser($user);
         $session->setUser($user);
         $session->resetId();
-        MediaWikiServices::getInstance()->getAuthManager()->securitySensitiveOperationDone(self::OPERATION);
+        if ($action !== 'unlink') {
+            MediaWikiServices::getInstance()->getAuthManager()->securitySensitiveOperationDone(self::OPERATION);
+        }
 
         if ($user->isEmailConfirmed()) {
             $ctx = RequestContext::getMain();

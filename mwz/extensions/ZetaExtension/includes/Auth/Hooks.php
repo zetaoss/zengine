@@ -57,6 +57,7 @@ class Hooks
     {
         $user->touch();
         $user->debouncedDBTouch();
+        SocialReauth::recordLogin(\RequestContext::getMain()->getRequest()->getSession(), $user->getId());
     }
 
     public static function onUserLogoutComplete($user, $inject_html, $old_name)
