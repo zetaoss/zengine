@@ -15,7 +15,6 @@ func (Provider) BuildAuthorizeURL(clientID, redirectURL, state string, selectAcc
 	q.Set("client_id", clientID)
 	q.Set("redirect_uri", redirectURL)
 	q.Set("state", state)
-	q.Set("scope", "read:user user:email")
 	if selectAccount {
 		q.Set("prompt", "select_account")
 	}

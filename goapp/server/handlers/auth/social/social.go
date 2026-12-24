@@ -366,6 +366,26 @@ func Deauthorize(c *serverctx.Context) {
 	c.JSON(app.H{"status": "ok"})
 }
 
+const deletionCodeTTL = 90 * 24 * time.Hour
+
+const deletionStatusPage = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>데이터 삭제 완료 - Data deletion completed</title>
+</head>
+<body>
+<h1>데이터 삭제 완료</h1>
+<p>Facebook에서 받은 회원님의 데이터(Facebook 사용자 ID)를 삭제했습니다.</p>
+<h2 lang="en">Data deletion completed</h2>
+<p lang="en">The data we received from Facebook about you (your Facebook user ID) has been deleted.</p>
+<p>확인 코드 / Confirmation code: <code>%s</code></p>
+</body>
+</html>
+`
+
 func Deletion(c *serverctx.Context) {
 	provider := strings.TrimSpace(c.R.PathValue("provider"))
 	if provider != "facebook" {
@@ -391,11 +411,7 @@ func Deletion(c *serverctx.Context) {
 		if row == nil {
 			return nil
 		}
-		res := tx.Table("zetawiki.user_social").Where("id = ?", row.ID).Updates(app.H{
-			"social_id":     nil,
-			"deletion_code": confirmationCode,
-			"deleted_at":    time.Now(),
-		})
+		res := tx.Exec(`DELETE FROM zetawiki.user_social WHERE id = ?`, row.ID)
 		if res.Error != nil {
 			return res.Error
 		}
@@ -405,6 +421,11 @@ func Deletion(c *serverctx.Context) {
 		return nil
 	})
 	if err != nil {
+		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	if err := putDeletionCode(c.Cfg, confirmationCode); err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -427,24 +448,40 @@ func DeletionStatus(c *serverctx.Context) {
 		return
 	}
 
-	var row struct {
-		ID int `gorm:"column:id"`
-	}
-	err := c.DB.Table("zetawiki.user_social").Select("id").Where("provider = ? AND deletion_code = ?", "facebook", code).Take(&row).Error
+	found, err := hasDeletionCode(c.Cfg, code)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			http.NotFound(c.W, c.R)
-			return
-		}
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
+	if !found {
+		http.NotFound(c.W, c.R)
+		return
+	}
 
-	c.JSON(app.H{
-		"status":            "completed",
-		"confirmation_code": code,
-		"deleted_links":     1,
-	})
+	c.W.Header().Set("Content-Type", "text/html; charset=utf-8")
+	c.W.Header().Set("Cache-Control", "no-store")
+	_, _ = fmt.Fprintf(c.W, deletionStatusPage, code)
+}
+
+func putDeletionCode(cfg *config.Config, code string) error {
+	client, err := appredis.OpenPersist(cfg)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return client.Set(ctx, "socialdeletion:"+code, "completed", deletionCodeTTL).Err()
+}
+
+func hasDeletionCode(cfg *config.Config, code string) (bool, error) {
+	client, err := appredis.OpenPersist(cfg)
+	if err != nil {
+		return false, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	n, err := client.Exists(ctx, "socialdeletion:"+code).Result()
+	return n == 1, err
 }
 
 type providerCred struct {

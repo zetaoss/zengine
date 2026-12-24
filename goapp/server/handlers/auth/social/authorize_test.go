@@ -37,6 +37,22 @@ func TestBuildAuthorizeURLSelectAccount(t *testing.T) {
 	}
 }
 
+func TestBuildAuthorizeURLScope(t *testing.T) {
+	for provider, want := range map[string]string{"google": "openid", "github": "", "facebook": "public_profile"} {
+		p, ok := providers.Get(provider)
+		if !ok {
+			t.Fatalf("provider %s missing", provider)
+		}
+		u, err := url.Parse(p.BuildAuthorizeURL("id", "https://example.org/cb", "st", false))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := u.Query().Get("scope"); got != want {
+			t.Errorf("%s: scope = %q, want %q", provider, got, want)
+		}
+	}
+}
+
 func TestReauthLevels(t *testing.T) {
 	for _, ok := range []string{"ZetaLoginMethods", "ChangeCredentials", "RemoveCredentials"} {
 		if !reauthLevels[ok] {
