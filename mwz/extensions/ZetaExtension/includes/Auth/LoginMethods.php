@@ -164,9 +164,8 @@ final class LoginMethods
                 return ['error' => $error];
             }
             $provider = $socials[array_search($userSocialId, array_column($socials, 'id'), true)]['provider'];
-            $db->newUpdateQueryBuilder()
-                ->update('user_social')
-                ->set(['user_id' => null])
+            $db->newDeleteQueryBuilder()
+                ->deleteFrom('user_social')
                 ->where(['id' => $userSocialId, 'user_id' => $user->getId()])
                 ->caller(__METHOD__)
                 ->execute();

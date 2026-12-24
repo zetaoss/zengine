@@ -15,7 +15,7 @@ func (Provider) BuildAuthorizeURL(clientID, redirectURL, state string, _ bool) s
 	q.Set("client_id", clientID)
 	q.Set("redirect_uri", redirectURL)
 	q.Set("state", state)
-	q.Set("scope", "email")
+	q.Set("scope", "public_profile")
 	return "https://www.facebook.com/v19.0/dialog/oauth?" + q.Encode()
 }
 
