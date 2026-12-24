@@ -67,7 +67,6 @@ export default async function doLogin(
   return [data.clientlogin, null]
 }
 
-// MediaWiki's own login page finishes a login that needs another step, such as a two-factor code.
 export function getContinueHref(returnto: string): string {
   const q = new URLSearchParams({ title: 'Special:UserLogin', authAction: 'login-continue' })
   if (returnto) q.set('returnto', returnto)

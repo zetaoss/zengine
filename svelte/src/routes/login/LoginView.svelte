@@ -1,11 +1,11 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
   import { mdiAccount, mdiGithub, mdiGoogle, mdiLock } from '@mdi/js'
 
   import { page } from '$app/state'
   import useAuthStore from '#lib/stores/auth.ts'
+  import { getReturntoHref } from '#lib/utils/returnto.ts'
   import CButton from '#shared/ui/CButton.svelte'
   import ZIcon from '#shared/ui/ZIcon.svelte'
 
@@ -32,20 +32,7 @@
   }
 
   function redirectAfterLogin() {
-    if (returnto.startsWith(':/')) {
-      const route = returnto.slice(1)
-      if (!route.startsWith('//')) {
-        window.location.href = route
-        return
-      }
-    }
-
-    if (returnto) {
-      window.location.href = getWikiViewHref(returnto)
-      return
-    }
-
-    window.location.href = '/'
+    window.location.href = getReturntoHref(returnto, window.location.origin)
   }
 
   function socialHref(provider: 'google' | 'github' | 'facebook') {

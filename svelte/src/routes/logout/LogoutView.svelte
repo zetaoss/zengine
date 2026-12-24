@@ -1,7 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-  import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
+  import { getReturntoHref } from '#lib/utils/returnto.ts'
   import { onMount } from 'svelte'
 
   import { page } from '$app/state'
@@ -27,15 +27,7 @@
   let errorMessage = $state('')
 
   function getReturnto() {
-    const returnto = (page.url.searchParams.get('returnto') ?? '').trim()
-    if (returnto.startsWith(':')) {
-      const route = returnto.slice(1)
-      if (route.startsWith('/') && !route.startsWith('//')) {
-        return route
-      }
-    }
-
-    return returnto.length > 0 ? getWikiViewHref(returnto) : '/'
+    return getReturntoHref((page.url.searchParams.get('returnto') ?? '').trim(), window.location.origin)
   }
 
   async function getCsrfToken(): Promise<[string, HttpyError | null]> {

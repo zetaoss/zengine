@@ -32,9 +32,6 @@ class Hooks
     public static function onSpecialPageBeforeExecute($special, $subPage)
     {
         if ($special instanceof \SpecialUserLogin) {
-            // MediaWiki uses `force` for security-sensitive reauthentication, and
-            // `login-continue` for the step after the password, such as a two-factor code.
-            // Keep those requests on the native login page so AuthManager can handle them.
             $req = $special->getRequest();
             if ($req->getVal('force', '') !== '' || $req->getVal('authAction', '') === 'login-continue') {
                 return true;
@@ -81,8 +78,9 @@ class Hooks
     private static function returnTo()
     {
         $target = (string) (\RequestContext::getMain()->getRequest()->getVal('returnto', ''));
-        if (str_starts_with($target, ':/') && ! str_starts_with($target, '://')) {
-            header('Location: '.substr($target, 1));
+        $route = ReturnTo::route($target);
+        if ($route !== null) {
+            header('Location: '.$route);
             exit;
         }
 
