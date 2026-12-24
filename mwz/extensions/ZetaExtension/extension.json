@@ -49,6 +49,7 @@
     }
   },
   "Hooks": {
+    "AuthChangeFormFields": "ZetaExtension\\Auth\\Hooks::onAuthChangeFormFields",
     "BeforeInitialize": "ZetaExtension\\Cdn\\CdnHooks::onBeforeInitialize",
     "BeforePageDisplay": "ZetaExtension\\Description\\DescriptionHooks::onBeforePageDisplay",
     "GetPreferences": "preferences",
