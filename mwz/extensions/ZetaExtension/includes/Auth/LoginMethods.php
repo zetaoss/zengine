@@ -73,6 +73,20 @@ final class LoginMethods
         return self::countUsableMethods(false, $socials) < 1 ? 'last_method' : null;
     }
 
+    public static function linkError(?int $ownerId, int $userId, string $provider, array $socials): ?string
+    {
+        if ($ownerId !== null) {
+            return $ownerId === $userId ? null : 'linked_elsewhere';
+        }
+        foreach ($socials as $social) {
+            if ($social['provider'] === $provider) {
+                return 'provider_already_linked';
+            }
+        }
+
+        return null;
+    }
+
     public static function socials(IDatabase $db, int $userId, bool $forUpdate = false): array
     {
         $qb = $db->newSelectQueryBuilder()
@@ -156,6 +170,39 @@ final class LoginMethods
         });
     }
 
+    public static function link(User $user, int $userSocialId, string $provider): ?string
+    {
+        return self::change($user, 'link', static function (IDatabase $db, bool $hasPassword, array $socials) use ($user, $userSocialId, $provider) {
+            if (! in_array($provider, self::enabledProviders(), true)) {
+                return ['error' => 'provider_disabled'];
+            }
+            $row = $db->newSelectQueryBuilder()
+                ->select(['user_id', 'provider', 'deleted_at', 'deauthorized_at'])
+                ->from('user_social')->where(['id' => $userSocialId])->forUpdate()
+                ->caller(__METHOD__)->fetchRow();
+            if (! $row || $row->provider !== $provider || $row->deleted_at !== null || $row->deauthorized_at !== null) {
+                return ['error' => 'not_found'];
+            }
+            $ownerId = $row->user_id === null ? null : (int) $row->user_id;
+            $error = self::linkError($ownerId, $user->getId(), $provider, $socials);
+            if ($error !== null) {
+                return ['error' => $error];
+            }
+            if ($ownerId !== null) {
+                return ['unchanged' => true];
+            }
+            $db->newUpdateQueryBuilder()->update('user_social')
+                ->set(['user_id' => $user->getId()])
+                ->where(['id' => $userSocialId, 'user_id' => null])
+                ->caller(__METHOD__)->execute();
+            if ($db->affectedRows() !== 1) {
+                return ['error' => 'linked_elsewhere'];
+            }
+
+            return ['provider' => $provider];
+        });
+    }
+
     public static function removePassword(User $user): ?string
     {
         return self::change($user, 'password-remove', static function (IDatabase $db, bool $hasPassword, array $socials) use ($user) {
@@ -205,6 +252,11 @@ final class LoginMethods
 
                 return $result['error'];
             }
+            if (! empty($result['unchanged'])) {
+                $db->endAtomic(__METHOD__);
+
+                return null;
+            }
             $entry = new ManualLogEntry('loginmethods', $action);
             $entry->setPerformer($user);
             $entry->setTarget($user->getUserPage());
@@ -227,7 +279,9 @@ final class LoginMethods
         SessionManager::singleton()->invalidateSessionsForUser($user);
         $session->setUser($user);
         $session->resetId();
-        MediaWikiServices::getInstance()->getAuthManager()->securitySensitiveOperationDone(self::OPERATION);
+        if ($action !== 'unlink') {
+            MediaWikiServices::getInstance()->getAuthManager()->securitySensitiveOperationDone(self::OPERATION);
+        }
 
         if ($user->isEmailConfirmed()) {
             $ctx = RequestContext::getMain();

@@ -63,6 +63,16 @@ final class LoginMethodsTest extends TestCase
         $this->assertSame('disabled', LoginMethods::unusableReason('google', null, ['github']));
     }
 
+    public function testLinkOwnershipAndProviderConstraints(): void
+    {
+        $google = [self::social(1, 'google')];
+        $this->assertNull(LoginMethods::linkError(null, 10, 'google', []));
+        $this->assertNull(LoginMethods::linkError(10, 10, 'google', $google));
+        $this->assertSame('linked_elsewhere', LoginMethods::linkError(20, 10, 'google', []));
+        $this->assertSame('provider_already_linked', LoginMethods::linkError(null, 10, 'google', $google));
+        $this->assertNull(LoginMethods::linkError(null, 10, 'github', $google));
+    }
+
     public function testEnabledProvidersNeedBothCredentials(): void
     {
         $saved = [];

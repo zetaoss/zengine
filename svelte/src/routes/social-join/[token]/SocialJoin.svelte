@@ -20,6 +20,8 @@
   let username = $state('')
   let status = $state<Status>(Status.Unknown)
 
+  const loginHref = `/login?returnto=${encodeURIComponent(':/w/index.php?title=Special:Preferences&zeta-loginmethods=1')}`
+
   const token = $derived(String(page.params.token ?? ''))
 
   const statusClass = $derived(
@@ -226,4 +228,10 @@
       가입
     </CButton>
   </div>
+
+  <hr class="my-6" />
+
+  <p class="text-sm">
+    이미 계정이 있다면, 그 계정으로 <a class="underline" href={loginHref}>로그인</a>한 후 환경 설정 → 로그인 방법에서 연결하세요.
+  </p>
 </div>

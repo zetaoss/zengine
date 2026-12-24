@@ -43,9 +43,15 @@
     "TagMagic": "magic/TagMagic.php"
   },
   "ExtensionFunctions": ["ZetaExtension\\Stat\\RequestKind::sendHeader"],
+  "HookHandlers": {
+    "preferences": {
+      "class": "ZetaExtension\\Auth\\PreferencesHooks"
+    }
+  },
   "Hooks": {
     "BeforeInitialize": "ZetaExtension\\Cdn\\CdnHooks::onBeforeInitialize",
     "BeforePageDisplay": "ZetaExtension\\Description\\DescriptionHooks::onBeforePageDisplay",
+    "GetPreferences": "preferences",
     "InternalParseBeforeLinks": "ZetaExtension\\Toc\\Toc::onInternalParseBeforeLinks",
     "MakeGlobalVariablesScript": "ZetaExtension\\Disambig\\DisambigHooks::onMakeGlobalVariablesScript",
     "PageSaveComplete": "ZetaExtension\\Collection\\CollectionHooks::onPageSaveComplete",
@@ -55,7 +61,10 @@
     "SpecialSearchNogomatch": "ZetaExtension\\WriteRequest\\SearchHooks::onSpecialSearchNogomatch",
     "ParserFirstCallInit": "ZetaExtension\\Tag\\Tag::onParserFirstCallInit",
     "PostLoginRedirect": "ZetaExtension\\Auth\\Hooks::onPostLoginRedirect",
-    "SpecialPageBeforeExecute": "ZetaExtension\\Auth\\Hooks::onSpecialPageBeforeExecute",
+    "SpecialPageBeforeExecute": [
+      "ZetaExtension\\Auth\\Hooks::onSpecialPageBeforeExecute",
+      "ZetaExtension\\Auth\\PreferencesHooks::onSpecialPageBeforeExecute"
+    ],
     "UserLoggedIn": "ZetaExtension\\Auth\\Hooks::onUserLoggedIn",
     "UserLogoutComplete": "ZetaExtension\\Auth\\Hooks::onUserLogoutComplete",
     "SecuritySensitiveOperationStatus": "ZetaExtension\\Auth\\SocialReauth::onSecuritySensitiveOperationStatus",
@@ -94,6 +103,12 @@
       "method": "GET",
       "class": "ZetaExtension\\Auth\\RestLoginMethods",
       "zetaAction": "status"
+    },
+    {
+      "path": "/social/link",
+      "method": "POST",
+      "class": "ZetaExtension\\Auth\\RestLoginMethods",
+      "zetaAction": "link"
     },
     {
       "path": "/social/unlink",

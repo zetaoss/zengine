@@ -32,6 +32,11 @@ final class SocialReauth
         $session->set(self::SESSION_KEY, $data);
     }
 
+    public static function recordLogin(Session $session, int $userId): void
+    {
+        self::record($session, $userId, LoginMethods::OPERATION, time());
+    }
+
     public static function startLogin(Session $session, int $userId): void
     {
         if ($session->getUser()->getId() !== $userId) {

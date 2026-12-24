@@ -60,6 +60,7 @@ class RestSocialBridge extends SimpleHandler
             $session->resetAllTokens();
             $session->setUser($user);
             $session->setRememberUser(true);
+            SocialReauth::recordLogin($session, $userId);
             $session->persist();
             $user->invalidateCache();
             $user->debouncedDBTouch();

@@ -7,6 +7,7 @@ const defaultOptions = {
   okVariant: 'default' as ConfirmVariant,
   cancelText: '취소',
   closable: true,
+  details: [] as string[],
 }
 
 export type ConfirmState = typeof defaultOptions & {

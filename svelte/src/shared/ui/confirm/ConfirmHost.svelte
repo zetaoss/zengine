@@ -12,6 +12,13 @@
     ></button>
     <div class="relative w-full max-w-md rounded-lg bg-background p-6 shadow-lg border">
       <div class="text-sm text-a-slate-700">{$confirmState.message}</div>
+      {#if $confirmState.details.length > 0}
+        <ul class="m-0 mt-2 list-disc pl-5 text-sm text-a-slate-700">
+          {#each $confirmState.details as detail (detail)}
+            <li>{detail}</li>
+          {/each}
+        </ul>
+      {/if}
       <div class="mt-6 flex justify-end gap-2">
         <CButton variant="ghost" class="px-4 py-2" onclick={handleConfirmCancel}>
           {$confirmState.cancelText}
