@@ -208,7 +208,7 @@ One `asynq.Server` in each worker process consumes all queues.
 - `default` and `runbox` each have a weight of 1, so they are selected equally when both have pending tasks.
 - Increasing worker replicas increases total concurrency by the same factor.
 
-On SIGINT or SIGTERM, active handlers are drained for up to 30 seconds.
+On SIGINT, SIGTERM or SIGQUIT (the stop signal the image inherits from php-fpm), active handlers are drained for up to 30 seconds.
 
 ### Registered tasks
 

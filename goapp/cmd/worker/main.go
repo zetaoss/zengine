@@ -26,7 +26,7 @@ func main() {
 		os.Exit(1)
 	}
 	slog.Info("starting worker")
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
 	defer stop()
 	runErr := wkr.Run(ctx)
 	closeErr := wkr.Close()
