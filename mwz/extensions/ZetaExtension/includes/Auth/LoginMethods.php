@@ -73,6 +73,11 @@ final class LoginMethods
         return self::countUsableMethods(false, $socials) < 1 ? 'last_method' : null;
     }
 
+    public static function isLinkable(object $row, string $provider): bool
+    {
+        return strtolower((string) $row->provider) === $provider && $row->deleted_at === null && $row->deauthorized_at === null;
+    }
+
     public static function linkError(?int $ownerId, int $userId, string $provider, array $socials): ?string
     {
         if ($ownerId !== null) {
@@ -180,7 +185,7 @@ final class LoginMethods
                 ->select(['user_id', 'provider', 'deleted_at', 'deauthorized_at'])
                 ->from('user_social')->where(['id' => $userSocialId])->forUpdate()
                 ->caller(__METHOD__)->fetchRow();
-            if (! $row || $row->provider !== $provider || $row->deleted_at !== null || $row->deauthorized_at !== null) {
+            if (! $row || ! self::isLinkable($row, $provider)) {
                 return ['error' => 'not_found'];
             }
             $ownerId = $row->user_id === null ? null : (int) $row->user_id;

@@ -102,4 +102,17 @@ final class LoginMethodsTest extends TestCase
         $this->assertFalse(LoginMethods::hasPasswordHash(null));
         $this->assertFalse(LoginMethods::hasPasswordHash(':null:'));
     }
+
+    public function testIsLinkable(): void
+    {
+        $row = static fn (string $provider, ?string $deletedAt = null, ?string $deauthorizedAt = null): object => (object) [
+            'provider' => $provider, 'deleted_at' => $deletedAt, 'deauthorized_at' => $deauthorizedAt,
+        ];
+
+        $this->assertTrue(LoginMethods::isLinkable($row('github'), 'github'));
+        $this->assertTrue(LoginMethods::isLinkable($row('GitHub'), 'github'));
+        $this->assertFalse(LoginMethods::isLinkable($row('Google'), 'github'));
+        $this->assertFalse(LoginMethods::isLinkable($row('GitHub', '2026-01-01 00:00:00'), 'github'));
+        $this->assertFalse(LoginMethods::isLinkable($row('GitHub', null, '2026-01-01 00:00:00'), 'github'));
+    }
 }
