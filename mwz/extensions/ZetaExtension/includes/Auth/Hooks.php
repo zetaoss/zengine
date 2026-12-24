@@ -32,9 +32,11 @@ class Hooks
     public static function onSpecialPageBeforeExecute($special, $subPage)
     {
         if ($special instanceof \SpecialUserLogin) {
-            // MediaWiki uses `force` for security-sensitive reauthentication. Keep
-            // those requests on the native login page so AuthManager can handle it.
-            if ($special->getRequest()->getVal('force', '') !== '') {
+            // MediaWiki uses `force` for security-sensitive reauthentication, and
+            // `login-continue` for the step after the password, such as a two-factor code.
+            // Keep those requests on the native login page so AuthManager can handle them.
+            $req = $special->getRequest();
+            if ($req->getVal('force', '') !== '' || $req->getVal('authAction', '') === 'login-continue') {
                 return true;
             }
 
@@ -46,6 +48,17 @@ class Hooks
         }
 
         return true;
+    }
+
+    public static function onAuthChangeFormFields($requests, $fieldInfo, &$formDescriptor, $action): void
+    {
+        $out = \RequestContext::getMain()->getOutput();
+        if ($action === 'login-continue' && isset($fieldInfo['auth_info'])) {
+            $out->addModules('ext.webauthn.login');
+        }
+        if (isset($fieldInfo['newModule'])) {
+            $out->addInlineStyle('.emptyPortlet { display: none; }');
+        }
     }
 
     public static function onPostLoginRedirect($returnTo, $returnToQuery, $type)

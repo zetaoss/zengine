@@ -9,7 +9,7 @@
   import CButton from '#shared/ui/CButton.svelte'
   import ZIcon from '#shared/ui/ZIcon.svelte'
 
-  import doLogin from './login'
+  import doLogin, { getContinueHref } from './login'
 
   const auth = useAuthStore()
 
@@ -80,6 +80,11 @@
     if (clientLogin.status === 'PASS') {
       await auth.update()
       redirectAfterLogin()
+      return
+    }
+
+    if (clientLogin.status === 'UI') {
+      window.location.href = getContinueHref(returnto)
       return
     }
 
