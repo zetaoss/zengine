@@ -539,21 +539,21 @@ func persistTime(cfg *config.Config) (int64, error) {
 	return now.UnixMicro(), err
 }
 
+var revokeScript = goredis.NewScript(`
+local now = redis.call('TIME')
+redis.call('SET', KEYS[1], string.format('%.0f', now[1] * 1000000 + now[2]), 'PX', ARGV[1])
+return redis.call('DEL', KEYS[2])
+`)
+
 func revokePending(cfg *config.Config, provider, socialID string) error {
-	now, err := persistTime(cfg)
-	if err != nil {
-		return err
-	}
 	client, err := appredis.OpenPersist(cfg)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := client.Set(ctx, revokedKey(provider, socialID), now, revokedTTL).Err(); err != nil {
-		return err
-	}
-	return client.Del(ctx, pendingKey(provider, socialID)).Err()
+	keys := []string{revokedKey(provider, socialID), pendingKey(provider, socialID)}
+	return revokeScript.Run(ctx, client, keys, revokedTTL.Milliseconds()).Err()
 }
 
 func revokedSince(cfg *config.Config, provider, socialID string, startedAt int64) (bool, error) {
