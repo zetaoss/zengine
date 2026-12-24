@@ -81,10 +81,11 @@
   }
 
   async function removePassword() {
-    const ok = await showConfirm(
-      '비밀번호를 제거하시겠습니까? 제거하면 연결된 소셜 계정으로만 로그인할 수 있고, 다른 기기에서는 로그아웃됩니다. 이 계정의 봇 비밀번호도 모두 무효가 됩니다.',
-      { okText: '제거', okVariant: 'destructive' },
-    )
+    const ok = await showConfirm('비밀번호를 제거하시겠습니까?', {
+      details: ['다른 기기에서 로그아웃됩니다.', '봇 비밀번호가 무효화됩니다.', '연결된 소셜 계정으로만 로그인할 수 있습니다.'],
+      okText: '제거',
+      okVariant: 'destructive',
+    })
     if (ok) await change('password-remove')
   }
 
