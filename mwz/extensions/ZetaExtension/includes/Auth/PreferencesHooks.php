@@ -19,7 +19,7 @@ final class PreferencesHooks
         }
     }
 
-    public static function onGetPreferences($user, &$preferences): void
+    public function onGetPreferences($user, &$preferences): void
     {
         $preferences['zeta-loginmethods'] = [
             'type' => 'info',

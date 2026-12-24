@@ -43,10 +43,15 @@
     "TagMagic": "magic/TagMagic.php"
   },
   "ExtensionFunctions": ["ZetaExtension\\Stat\\RequestKind::sendHeader"],
+  "HookHandlers": {
+    "preferences": {
+      "class": "ZetaExtension\\Auth\\PreferencesHooks"
+    }
+  },
   "Hooks": {
     "BeforeInitialize": "ZetaExtension\\Cdn\\CdnHooks::onBeforeInitialize",
     "BeforePageDisplay": "ZetaExtension\\Description\\DescriptionHooks::onBeforePageDisplay",
-    "GetPreferences": "ZetaExtension\\Auth\\PreferencesHooks::onGetPreferences",
+    "GetPreferences": "preferences",
     "InternalParseBeforeLinks": "ZetaExtension\\Toc\\Toc::onInternalParseBeforeLinks",
     "MakeGlobalVariablesScript": "ZetaExtension\\Disambig\\DisambigHooks::onMakeGlobalVariablesScript",
     "PageSaveComplete": "ZetaExtension\\Collection\\CollectionHooks::onPageSaveComplete",
