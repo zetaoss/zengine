@@ -73,6 +73,11 @@ final class LoginMethods
         return self::countUsableMethods(false, $socials) < 1 ? 'last_method' : null;
     }
 
+    public static function isSocialId(string $socialId): bool
+    {
+        return preg_match('/^[1-9][0-9]{0,24}$/D', $socialId) === 1;
+    }
+
     public static function isLinkable(object $row, string $provider): bool
     {
         return strtolower((string) $row->provider) === $provider && $row->deleted_at === null && $row->deauthorized_at === null;
@@ -174,20 +179,23 @@ final class LoginMethods
         });
     }
 
-    public static function link(User $user, int $userSocialId, string $provider): ?string
+    public static function link(User $user, string $provider, string $socialId): ?string
     {
-        return self::change($user, 'link', static function (IDatabase $db, bool $hasPassword, array $socials) use ($user, $userSocialId, $provider) {
+        return self::change($user, 'link', static function (IDatabase $db, bool $hasPassword, array $socials) use ($user, $provider, $socialId) {
             if (! in_array($provider, self::enabledProviders(), true)) {
                 return ['error' => 'provider_disabled'];
             }
-            $row = $db->newSelectQueryBuilder()
-                ->select(['user_id', 'provider', 'deleted_at', 'deauthorized_at'])
-                ->from('user_social')->where(['id' => $userSocialId])->forUpdate()
-                ->caller(__METHOD__)->fetchRow();
-            if (! $row || ! self::isLinkable($row, $provider)) {
+            if (! self::isSocialId($socialId)) {
                 return ['error' => 'not_found'];
             }
-            $ownerId = $row->user_id === null ? null : (int) $row->user_id;
+            $row = $db->newSelectQueryBuilder()
+                ->select(['user_id', 'provider', 'deleted_at', 'deauthorized_at'])
+                ->from('user_social')->where(['provider' => $provider, 'social_id' => $socialId])
+                ->caller(__METHOD__)->fetchRow();
+            if ($row && ! self::isLinkable($row, $provider)) {
+                return ['error' => 'not_found'];
+            }
+            $ownerId = $row && $row->user_id !== null ? (int) $row->user_id : null;
             $error = self::linkError($ownerId, $user->getId(), $provider, $socials);
             if ($error !== null) {
                 return ['error' => $error];
@@ -195,16 +203,44 @@ final class LoginMethods
             if ($ownerId !== null) {
                 return ['unchanged' => true];
             }
-            $db->newUpdateQueryBuilder()->update('user_social')
-                ->set(['user_id' => $user->getId()])
-                ->where(['id' => $userSocialId, 'user_id' => null])
-                ->caller(__METHOD__)->execute();
-            if ($db->affectedRows() !== 1) {
+            if (self::claim($db, $provider, $socialId, $user->getId()) === null) {
                 return ['error' => 'linked_elsewhere'];
             }
 
             return ['provider' => $provider];
         });
+    }
+
+    public static function claim(IDatabase $db, string $provider, string $socialId, int $userId): ?int
+    {
+        if (! in_array($provider, self::PROVIDERS, true) || ! self::isSocialId($socialId) || $userId < 1) {
+            return null;
+        }
+        $db->newInsertQueryBuilder()
+            ->insertInto('user_social')
+            ->ignore()
+            ->row(['provider' => $provider, 'social_id' => $socialId, 'user_id' => $userId])
+            ->caller(__METHOD__)
+            ->execute();
+        if ($db->affectedRows() === 1) {
+            return $db->insertId();
+        }
+        $db->newUpdateQueryBuilder()
+            ->update('user_social')
+            ->set(['user_id' => $userId])
+            ->where(['provider' => $provider, 'social_id' => $socialId, 'user_id' => null, 'deleted_at' => null, 'deauthorized_at' => null])
+            ->caller(__METHOD__)
+            ->execute();
+        if ($db->affectedRows() !== 1) {
+            return null;
+        }
+
+        return (int) $db->newSelectQueryBuilder()
+            ->select('id')
+            ->from('user_social')
+            ->where(['provider' => $provider, 'social_id' => $socialId])
+            ->caller(__METHOD__)
+            ->fetchField();
     }
 
     public static function removePassword(User $user): ?string

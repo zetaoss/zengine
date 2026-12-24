@@ -89,7 +89,7 @@ class RestLoginMethods extends Handler
         if (! is_string($consumed) || $consumed !== $raw) {
             return $this->fail('invalid_token', 403);
         }
-        $error = LoginMethods::link($user, (int) ($payload['user_social_id'] ?? 0), (string) ($payload['provider'] ?? ''));
+        $error = LoginMethods::link($user, (string) ($payload['provider'] ?? ''), (string) ($payload['social_id'] ?? ''));
         if ($error !== null) {
             return $this->fail($error, 409);
         }

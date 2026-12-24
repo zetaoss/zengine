@@ -211,8 +211,8 @@ func Callback(c *serverctx.Context) {
 		}
 	}
 
-	row, err := findOrCreateUserSocial(c.DB, provider, socialID)
-	if err != nil || row.ID < 1 {
+	row, err := findUserSocial(c.DB, provider, socialID)
+	if err != nil {
 		redirectLoginError(c, "social_link_failed")
 		return
 	}
@@ -235,7 +235,7 @@ func Callback(c *serverctx.Context) {
 	}
 	if st.Mode == modeLink {
 		token, err := putToken(c.Cfg, "sociallink", app.H{
-			"user_id": st.UserID, "user_social_id": row.ID, "provider": provider, "bind": bind,
+			"user_id": st.UserID, "provider": provider, "social_id": socialID, "bind": bind,
 		}, socialJoinTTL)
 		if err != nil {
 			http.Error(c.W, "internal server error", http.StatusInternalServerError)
@@ -282,11 +282,10 @@ func Callback(c *serverctx.Context) {
 	}
 
 	token, err := putToken(c.Cfg, "socialjoin", app.H{
-		"user_social_id": row.ID,
-		"provider":       provider,
-		"social_id":      socialID,
-		"returnto":       st.Returnto,
-		"bind":           bind,
+		"provider":  provider,
+		"social_id": socialID,
+		"returnto":  st.Returnto,
+		"bind":      bind,
 	}, socialJoinTTL)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
@@ -586,29 +585,15 @@ type userSocialRow struct {
 	UserID sql.NullInt64 `gorm:"column:user_id"`
 }
 
-func findOrCreateUserSocial(db *gorm.DB, provider, socialID string) (userSocialRow, error) {
+func findUserSocial(db *gorm.DB, provider, socialID string) (userSocialRow, error) {
 	var row userSocialRow
 	err := db.Table("zetawiki.user_social").
 		Select("id", "user_id").
 		Where("provider = ? AND social_id = ?", provider, socialID).
 		Take(&row).Error
-	if err == nil {
-		return row, nil
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return userSocialRow{}, nil
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return userSocialRow{}, err
-	}
-
-	_ = db.Table("zetawiki.user_social").Create(app.H{
-		"provider":  provider,
-		"social_id": socialID,
-		"user_id":   nil,
-	}).Error
-
-	err = db.Table("zetawiki.user_social").
-		Select("id", "user_id").
-		Where("provider = ? AND social_id = ?", provider, socialID).
-		Take(&row).Error
 	return row, err
 }
 
