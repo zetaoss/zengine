@@ -2,7 +2,7 @@
 
 <script lang="ts">
   import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
-  import { mdiAccount, mdiFacebook, mdiGithub, mdiGoogle, mdiLock } from '@mdi/js'
+  import { mdiAccount, mdiGithub, mdiGoogle, mdiLock } from '@mdi/js'
 
   import { page } from '$app/state'
   import useAuthStore from '#lib/stores/auth.ts'
@@ -108,11 +108,6 @@
       <CButton class="py-5 w-full" size="lg" href={socialHref('github')} rel="external" data-sveltekit-reload>
         <ZIcon path={mdiGithub} />
         Log in with GitHub
-      </CButton>
-
-      <CButton class="py-5 w-full" size="lg" href={socialHref('facebook')} rel="external" data-sveltekit-reload>
-        <ZIcon path={mdiFacebook} />
-        Log in with Facebook
       </CButton>
     </div>
 
