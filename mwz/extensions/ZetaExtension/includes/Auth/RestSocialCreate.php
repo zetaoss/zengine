@@ -58,8 +58,6 @@ class RestSocialCreate extends SimpleHandler
 
     private function renewJoinToken(array $payload): string
     {
-        SocialPending::extend((string) $payload['provider'], (string) $payload['social_id'], self::SOCIALJOIN_TTL);
-
         return $this->putToken('socialjoin', $payload, self::SOCIALJOIN_TTL);
     }
 
@@ -205,10 +203,6 @@ class RestSocialCreate extends SimpleHandler
         }
         $provider = (string) ($payload['provider'] ?? '');
         $socialId = (string) ($payload['social_id'] ?? '');
-        $pending = (string) ($payload['pending'] ?? '');
-        if (! SocialPending::isCurrent($provider, $socialId, $pending)) {
-            return $this->json(['status' => 'error', 'code' => 'invalid_token', 'message' => 'invalid token'], 403);
-        }
         if (! $dryrun && ! $this->popToken('socialjoin', $token)) {
             return $this->json(['status' => 'error', 'code' => 'invalid_token', 'message' => 'invalid token'], 403);
         }
@@ -260,11 +254,6 @@ class RestSocialCreate extends SimpleHandler
             $userSocialId = LoginMethods::claim($dbw, $provider, $socialId, $userId);
             if ($userSocialId === null) {
                 throw new \RuntimeException('social account is already linked');
-            }
-            if (! SocialPending::isCurrent($provider, $socialId, $pending)) {
-                $dbw->cancelAtomic(__METHOD__);
-
-                return $this->json(['status' => 'error', 'code' => 'invalid_token', 'message' => 'invalid token'], 403);
             }
 
             $dbw->endAtomic(__METHOD__);

@@ -22,7 +22,6 @@
   "zeta-loginmethods-mail-subject": "Your ZetaWiki login methods changed",
   "zeta-reauth-social-button": "Reauthenticate with $1",
   "zeta-reauth-social-intro": "You can also reauthenticate with a linked social account.",
-  "zeta-social-provider-facebook": "Facebook",
   "zeta-social-provider-github": "GitHub",
   "zeta-social-provider-google": "Google"
 }

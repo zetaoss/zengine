@@ -110,9 +110,6 @@ func RegisterRoutes(mux *http.ServeMux, serverCtx *serverctx.Context, components
 	authThrottle := r.Throttle(30, time.Minute, "auth-social")
 	r.GET("/auth/redirect/{provider}", social.Redirect, authThrottle)
 	r.GET("/auth/callback/{provider}", social.Callback, authThrottle)
-	r.POST("/auth/deauthorize/{provider}", social.Deauthorize, authThrottle)
-	r.POST("/auth/deletion/{provider}", social.Deletion, authThrottle)
-	r.GET("/auth/deletion/{provider}/status/{code}", social.DeletionStatus, authThrottle)
 
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.Handle("/", components.RootHandler)

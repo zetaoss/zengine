@@ -29,13 +29,13 @@ describe('loginMethods', () => {
     expect(errorMessage()).toContain('다시 시도')
   })
 
-  it('tells a disabled provider from a deauthorized link', () => {
-    expect(unusableNote('facebook', 'deauthorized')).toContain('다시 로그인하면 복구')
-    expect(unusableNote('facebook', 'disabled')).toContain('지원하지 않음')
+  it('explains a disabled provider', () => {
+    expect(unusableNote('github')).toContain('지원하지 않음')
   })
 
   it('labels providers', () => {
     expect(providerLabel('github')).toBe('GitHub')
+    expect(providerLabel('facebook')).toBe('Facebook')
     expect(providerLabel('x')).toBe('x')
   })
 })

@@ -49,5 +49,3 @@ func (Provider) ExtractSocialID(body []byte) (string, error) {
 	}
 	return strings.TrimSpace(out.Sub), nil
 }
-
-func (Provider) SupportsDeauthorize() bool { return false }

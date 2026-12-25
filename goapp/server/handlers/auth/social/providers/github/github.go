@@ -48,5 +48,3 @@ func (Provider) ExtractSocialID(body []byte) (string, error) {
 	}
 	return fmt.Sprintf("%d", out.ID), nil
 }
-
-func (Provider) SupportsDeauthorize() bool { return false }

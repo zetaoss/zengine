@@ -184,7 +184,7 @@
               {:else if social.usable}
                 연결됨
               {:else}
-                {unusableNote(provider, social.reason)}
+                {unusableNote(provider)}
               {/if}
             </div>
           </div>
