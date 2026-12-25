@@ -22,7 +22,6 @@
   "zeta-loginmethods-mail-subject": "제타위키 로그인 방법이 바뀌었습니다",
   "zeta-reauth-social-button": "$1 재인증",
   "zeta-reauth-social-intro": "연결된 소셜 계정으로 재인증할 수도 있습니다.",
-  "zeta-social-provider-facebook": "Facebook",
   "zeta-social-provider-github": "GitHub",
   "zeta-social-provider-google": "Google"
 }

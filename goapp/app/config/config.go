@@ -62,12 +62,10 @@ type APIConfig struct {
 }
 
 type OAuthConfig struct {
-	FacebookClientID     string
-	FacebookClientSecret string
-	GithubClientID       string
-	GithubClientSecret   string
-	GoogleClientID       string
-	GoogleClientSecret   string
+	GithubClientID     string
+	GithubClientSecret string
+	GoogleClientID     string
+	GoogleClientSecret string
 }
 
 func Load() (*Config, error) {
@@ -108,8 +106,6 @@ func Load() (*Config, error) {
 	cfg.API.BobEndpoint = strings.TrimRight(lookup("BOB_ENDPOINT"), "/")
 	cfg.API.GSCInspectPerDay = lookupInt("GSC_INSPECT_PER_DAY", 0)
 
-	cfg.OAuth.FacebookClientID = lookup("FACEBOOK_CLIENT_ID")
-	cfg.OAuth.FacebookClientSecret = lookup("FACEBOOK_CLIENT_SECRET")
 	cfg.OAuth.GithubClientID = lookup("GITHUB_CLIENT_ID")
 	cfg.OAuth.GithubClientSecret = lookup("GITHUB_CLIENT_SECRET")
 	cfg.OAuth.GoogleClientID = lookup("GOOGLE_CLIENT_ID")

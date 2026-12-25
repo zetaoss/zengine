@@ -16,7 +16,7 @@ final class LoginMethods
 {
     public const OPERATION = 'ZetaLoginMethods';
 
-    public const PROVIDERS = ['google', 'github', 'facebook'];
+    public const PROVIDERS = ['google', 'github'];
 
     public static function hasPasswordHash(?string $hash): bool
     {
@@ -34,13 +34,9 @@ final class LoginMethods
         }));
     }
 
-    public static function unusableReason(string $provider, ?string $deauthorizedAt, array $enabledProviders): ?string
+    public static function unusableReason(string $provider, array $enabledProviders): ?string
     {
-        if (! in_array($provider, $enabledProviders, true)) {
-            return 'disabled';
-        }
-
-        return $deauthorizedAt === null ? null : 'deauthorized';
+        return in_array($provider, $enabledProviders, true) ? null : 'disabled';
     }
 
     public static function countUsableMethods(bool $hasPassword, array $socials, ?int $excludeSocialId = null): int
@@ -80,7 +76,7 @@ final class LoginMethods
 
     public static function isLinkable(object $row, string $provider): bool
     {
-        return strtolower((string) $row->provider) === $provider && $row->deleted_at === null && $row->deauthorized_at === null;
+        return strtolower((string) $row->provider) === $provider && $row->deleted_at === null;
     }
 
     public static function linkError(?int $ownerId, int $userId, string $provider, array $socials): ?string
@@ -100,7 +96,7 @@ final class LoginMethods
     public static function socials(IDatabase $db, int $userId, bool $forUpdate = false): array
     {
         $qb = $db->newSelectQueryBuilder()
-            ->select(['id', 'provider', 'deauthorized_at'])
+            ->select(['id', 'provider'])
             ->from('user_social')
             ->where(['user_id' => $userId, 'deleted_at' => null])
             ->orderBy('id')
@@ -112,7 +108,7 @@ final class LoginMethods
         $out = [];
         foreach ($qb->fetchResultSet() as $row) {
             $provider = strtolower((string) $row->provider);
-            $reason = self::unusableReason($provider, $row->deauthorized_at === null ? null : (string) $row->deauthorized_at, $enabled);
+            $reason = self::unusableReason($provider, $enabled);
             $out[] = [
                 'id' => (int) $row->id,
                 'provider' => $provider,
@@ -137,12 +133,11 @@ final class LoginMethods
                 'id' => $userSocialId,
                 'user_id' => $userId,
                 'deleted_at' => null,
-                'deauthorized_at' => null,
             ])
             ->caller(__METHOD__)
             ->fetchField();
 
-        return is_string($provider) && self::unusableReason(strtolower($provider), null, self::enabledProviders()) === null;
+        return is_string($provider) && self::unusableReason(strtolower($provider), self::enabledProviders()) === null;
     }
 
     public static function status(User $user): array
@@ -179,9 +174,9 @@ final class LoginMethods
         });
     }
 
-    public static function link(User $user, string $provider, string $socialId, string $pending): ?string
+    public static function link(User $user, string $provider, string $socialId): ?string
     {
-        return self::change($user, 'link', static function (IDatabase $db, bool $hasPassword, array $socials) use ($user, $provider, $socialId, $pending) {
+        return self::change($user, 'link', static function (IDatabase $db, bool $hasPassword, array $socials) use ($user, $provider, $socialId) {
             if (! in_array($provider, self::enabledProviders(), true)) {
                 return ['error' => 'provider_disabled'];
             }
@@ -189,7 +184,7 @@ final class LoginMethods
                 return ['error' => 'not_found'];
             }
             $row = $db->newSelectQueryBuilder()
-                ->select(['user_id', 'provider', 'deleted_at', 'deauthorized_at'])
+                ->select(['user_id', 'provider', 'deleted_at'])
                 ->from('user_social')->where(['provider' => $provider, 'social_id' => $socialId])
                 ->caller(__METHOD__)->fetchRow();
             if ($row && ! self::isLinkable($row, $provider)) {
@@ -205,9 +200,6 @@ final class LoginMethods
             }
             if (self::claim($db, $provider, $socialId, $user->getId()) === null) {
                 return ['error' => 'linked_elsewhere'];
-            }
-            if (! SocialPending::isCurrent($provider, $socialId, $pending)) {
-                return ['error' => 'invalid_token'];
             }
 
             return ['provider' => $provider];
@@ -231,7 +223,7 @@ final class LoginMethods
         $db->newUpdateQueryBuilder()
             ->update('user_social')
             ->set(['user_id' => $userId])
-            ->where(['provider' => $provider, 'social_id' => $socialId, 'user_id' => null, 'deleted_at' => null, 'deauthorized_at' => null])
+            ->where(['provider' => $provider, 'social_id' => $socialId, 'user_id' => null, 'deleted_at' => null])
             ->caller(__METHOD__)
             ->execute();
         if ($db->affectedRows() !== 1) {

@@ -15,7 +15,6 @@ func TestBuildAuthorizeURLSelectAccount(t *testing.T) {
 	}{
 		{"google", "select_account"},
 		{"github", "select_account"},
-		{"facebook", ""},
 	} {
 		p, ok := providers.Get(tc.provider)
 		if !ok {
@@ -38,7 +37,7 @@ func TestBuildAuthorizeURLSelectAccount(t *testing.T) {
 }
 
 func TestBuildAuthorizeURLScope(t *testing.T) {
-	for provider, want := range map[string]string{"google": "openid", "github": "", "facebook": "public_profile"} {
+	for provider, want := range map[string]string{"google": "openid", "github": ""} {
 		p, ok := providers.Get(provider)
 		if !ok {
 			t.Fatalf("provider %s missing", provider)
@@ -50,12 +49,6 @@ func TestBuildAuthorizeURLScope(t *testing.T) {
 		if got := u.Query().Get("scope"); got != want {
 			t.Errorf("%s: scope = %q, want %q", provider, got, want)
 		}
-	}
-}
-
-func TestPendingKeyMatchesExtension(t *testing.T) {
-	if got := pendingKey("facebook", "123"); got != "socialpending:facebook:123" {
-		t.Errorf("pendingKey = %q", got)
 	}
 }
 
@@ -78,7 +71,6 @@ func TestProviderConfigNeedsCredentials(t *testing.T) {
 	cfg.OAuth.GoogleClientID = "id"
 	cfg.OAuth.GoogleClientSecret = "secret"
 	cfg.OAuth.GithubClientID = "id"
-	cfg.OAuth.FacebookClientSecret = "secret"
 	for provider, want := range map[string]bool{"google": true, "github": false, "facebook": false, "myspace": false} {
 		cred, ok := providerConfig(cfg, provider)
 		if ok != want {

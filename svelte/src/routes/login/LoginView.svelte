@@ -35,7 +35,7 @@
     window.location.href = getReturntoHref(returnto, window.location.origin)
   }
 
-  function socialHref(provider: 'google' | 'github' | 'facebook') {
+  function socialHref(provider: 'google' | 'github') {
     let href = `/auth/redirect/${provider}`
 
     if (returnto) {

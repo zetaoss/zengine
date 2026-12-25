@@ -12,7 +12,6 @@ type Provider interface {
 	TokenURL() string
 	BuildUserRequest(accessToken string) (endpoint string, authHeader string)
 	ExtractSocialID(body []byte) (string, error)
-	SupportsDeauthorize() bool
 }
 
 type ctxKey struct{}
