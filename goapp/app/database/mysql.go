@@ -2,17 +2,21 @@ package database
 
 import (
 	"fmt"
+	"io"
+	"log"
+	"os"
 	"time"
 
 	"github.com/zetaoss/zengine/goapp/app/config"
 
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 func Open(cfg *config.Config) (*gorm.DB, error) {
 	dsn := buildMySQLDSN(cfg)
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{Logger: newLogger(os.Stdout)})
 	if err != nil {
 		return nil, err
 	}
@@ -28,6 +32,15 @@ func Open(cfg *config.Config) (*gorm.DB, error) {
 		return nil, err
 	}
 	return db, nil
+}
+
+func newLogger(w io.Writer) logger.Interface {
+	return logger.New(log.New(w, "\r\n", log.LstdFlags), logger.Config{
+		SlowThreshold:             200 * time.Millisecond,
+		LogLevel:                  logger.Warn,
+		IgnoreRecordNotFoundError: true,
+		Colorful:                  true,
+	})
 }
 
 // dbName is goapp's own database, fixed like the port; MediaWiki's tables are named with their database (zetawiki.page).
