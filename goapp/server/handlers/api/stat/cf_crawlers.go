@@ -36,15 +36,10 @@ func CFCrawlersHourly(c *serverctx.Context) {
 	c.JSON(buildCrawlerPayload(timeslots, rows))
 }
 
-// CFCrawlersDaily serves search crawler responses per UTC date for the last {days} dates.
+// CFCrawlersDaily serves search crawler responses per UTC date for the last dailyDays dates.
 func CFCrawlersDaily(c *serverctx.Context) {
-	days, ok := parseDays(c.R)
-	if !ok {
-		http.NotFound(c.W, c.R)
-		return
-	}
 	to := dailyEndUTC(time.Now().UTC())
-	from := to.AddDate(0, 0, -(days - 1))
+	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectCrawlerRows(c.DB, "DATE_FORMAT(timeslot, '%Y-%m-%d')", from, to.AddDate(0, 0, 1))
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
@@ -70,14 +65,14 @@ func selectCrawlerRows(db *gorm.DB, slotExpr string, from, until time.Time) ([]c
 }
 
 // buildCrawlerPayload gives, per crawler, <bot>_requests and the shares (percent of the slot's
-// requests) of refusals (403, 429), missing pages (404) and server errors (5xx, including the
-// 503 Varnish answers over the backend cap). Slots without requests are null.
+// requests) of refusals (403), rate limits (429), missing pages (404), 503 (mostly what Varnish
+// answers over the backend cap) and the other server errors. Slots without requests are null.
 func buildCrawlerPayload(timeslots []string, rows []crawlerSlotRow) app.H {
 	index := map[string]int{}
 	for i, s := range timeslots {
 		index[s] = i
 	}
-	type tally struct{ total, refused, notFound, failed int64 }
+	type tally struct{ total, forbidden, limited, notFound, unavailable, failed int64 }
 	tallies := map[string][]tally{}
 	for _, bot := range crawlerBots {
 		tallies[bot] = make([]tally, len(timeslots))
@@ -90,17 +85,21 @@ func buildCrawlerPayload(timeslots []string, rows []crawlerSlotRow) app.H {
 		}
 		t[i].total += r.Requests
 		switch {
-		case r.Status == 403 || r.Status == 429:
-			t[i].refused += r.Requests
+		case r.Status == 403:
+			t[i].forbidden += r.Requests
+		case r.Status == 429:
+			t[i].limited += r.Requests
 		case r.Status == 404:
 			t[i].notFound += r.Requests
+		case r.Status == 503:
+			t[i].unavailable += r.Requests
 		case r.Status >= 500:
 			t[i].failed += r.Requests
 		}
 	}
 	var names []string
 	for _, bot := range crawlerBots {
-		names = append(names, bot+"_requests", bot+"_refused_ratio", bot+"_not_found_ratio", bot+"_error_ratio")
+		names = append(names, bot+"_requests", bot+"_forbidden_ratio", bot+"_limited_ratio", bot+"_not_found_ratio", bot+"_unavailable_ratio", bot+"_error_ratio")
 	}
 	series := emptySeriesByNames(names, len(timeslots))
 	percent := func(part, total int64) float64 { return float64(int(float64(part)*10000/float64(total)+0.5)) / 100 }
@@ -110,8 +109,10 @@ func buildCrawlerPayload(timeslots []string, rows []crawlerSlotRow) app.H {
 				continue
 			}
 			series[bot+"_requests"][i] = t.total
-			series[bot+"_refused_ratio"][i] = percent(t.refused, t.total)
+			series[bot+"_forbidden_ratio"][i] = percent(t.forbidden, t.total)
+			series[bot+"_limited_ratio"][i] = percent(t.limited, t.total)
 			series[bot+"_not_found_ratio"][i] = percent(t.notFound, t.total)
+			series[bot+"_unavailable_ratio"][i] = percent(t.unavailable, t.total)
 			series[bot+"_error_ratio"][i] = percent(t.failed, t.total)
 		}
 	}

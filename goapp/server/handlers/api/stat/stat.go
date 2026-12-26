@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/zetaoss/zengine/goapp/app"
@@ -14,14 +13,6 @@ import (
 
 	"gorm.io/gorm"
 )
-
-func parseDays(r *http.Request) (int, bool) {
-	days, err := strconv.Atoi(r.PathValue("days"))
-	if err != nil || days != 240 {
-		return 0, false
-	}
-	return days, true
-}
 
 func CFHourly(c *serverctx.Context) {
 	to := hourlyEndUTC(time.Now().UTC(), 10)
@@ -35,13 +26,8 @@ func CFHourly(c *serverctx.Context) {
 }
 
 func CFDaily(c *serverctx.Context) {
-	days, ok := parseDays(c.R)
-	if !ok {
-		http.NotFound(c.W, c.R)
-		return
-	}
 	to := dailyEndUTC(time.Now().UTC())
-	from := to.AddDate(0, 0, -(days - 1))
+	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectCFRows(c.DB, []string{"stat_cf_daily"}, from, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
@@ -50,193 +36,137 @@ func CFDaily(c *serverctx.Context) {
 	c.JSON(buildCFDailyPayload(from, to, rows))
 }
 
+// GA dates are in the property's time zone, so the range ends at the latest stored date.
+func gaDailyEnd(db *gorm.DB) time.Time {
+	var latest sql.NullTime
+	if err := db.Raw("SELECT MAX(timeslot) FROM stat_ga_daily").Scan(&latest).Error; err == nil && latest.Valid {
+		return dailyEndUTC(latest.Time)
+	}
+	return dailyEndUTC(time.Now().UTC())
+}
+
 func GAHourly(c *serverctx.Context) {
 	to := hourlyEndUTC(time.Now().UTC(), 10)
 	from := to.Add(-47 * time.Hour)
-	rows, err := selectNumericRows(c.DB, "stat_ga_hourly", []string{"active_users", "screen_page_views", "sessions"}, from, to, false)
+	rows, err := selectNumericRows(c.DB, "stat_ga_hourly", statmodels.StatGAMetricNames, from, to, false)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericHourlyPayload(from, to, rows, statmodels.StatGAMetricNames, func(row statmodels.StatNumeric, name string) *float64 {
-		switch name {
-		case "active_users":
-			return row.ActiveUsers
-		case "screen_page_views":
-			return row.ScreenPageViews
-		case "sessions":
-			return row.Sessions
-		default:
-			return nil
-		}
-	}))
+	c.JSON(buildNumericHourlyPayload(from, to, rows, statmodels.StatGAMetricNames, pickGA))
 }
 
 func GADaily(c *serverctx.Context) {
-	days, ok := parseDays(c.R)
-	if !ok {
-		http.NotFound(c.W, c.R)
-		return
-	}
-	// GA dates are in the property's time zone, so the range ends at the latest stored date.
-	to := dailyEndUTC(time.Now().UTC())
-	var latest sql.NullTime
-	if err := c.DB.Raw("SELECT MAX(timeslot) FROM stat_ga_daily").Scan(&latest).Error; err == nil && latest.Valid {
-		to = dailyEndUTC(latest.Time)
-	}
-	from := to.AddDate(0, 0, -(days - 1))
-	rows, err := selectNumericRows(c.DB, "stat_ga_daily", []string{"active_users", "screen_page_views", "sessions"}, from, to, true)
+	to := gaDailyEnd(c.DB)
+	from := to.AddDate(0, 0, -(dailyDays - 1))
+	rows, err := selectNumericRows(c.DB, "stat_ga_daily", statmodels.StatGAMetricNames, from, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericDailyPayload(from, to, rows, statmodels.StatGAMetricNames, func(row statmodels.StatNumeric, name string) *float64 {
-		switch name {
-		case "active_users":
-			return row.ActiveUsers
-		case "screen_page_views":
-			return row.ScreenPageViews
-		case "sessions":
-			return row.Sessions
-		default:
-			return nil
-		}
-	}))
+	c.JSON(buildNumericDailyPayload(from, to, rows, statmodels.StatGAMetricNames, pickGA))
 }
 
 func GSCHourly(c *serverctx.Context) {
 	to := hourlyEndUTC(time.Now().UTC(), 10)
 	from := to.Add(-47 * time.Hour)
-	rows, err := selectNumericRows(c.DB, "stat_gsc_hourly", []string{"clicks", "impressions", "ctr", "position"}, from, to, false)
+	rows, err := selectNumericRows(c.DB, "stat_gsc_hourly", statmodels.StatGSCMetricNames, from, to, false)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericHourlyPayload(from, to, rows, statmodels.StatGSCMetricNames, func(row statmodels.StatNumeric, name string) *float64 {
-		switch name {
-		case "clicks":
-			return row.Clicks
-		case "impressions":
-			return row.Impressions
-		case "ctr":
-			return row.Ctr
-		case "position":
-			return row.Position
-		default:
-			return nil
-		}
-	}))
+	c.JSON(buildNumericHourlyPayload(from, to, rows, statmodels.StatGSCMetricNames, pickGSC))
 }
 
 func GSCDaily(c *serverctx.Context) {
-	days, ok := parseDays(c.R)
-	if !ok {
-		http.NotFound(c.W, c.R)
-		return
-	}
 	gscLoc, _ := time.LoadLocation("America/Los_Angeles")
 	to := dailyEndInLocation(time.Now(), gscLoc)
-	from := to.AddDate(0, 0, -(days - 1))
-	rows, err := selectNumericRows(c.DB, "stat_gsc_daily", []string{"clicks", "impressions", "ctr", "position"}, from, to, true)
+	from := to.AddDate(0, 0, -(dailyDays - 1))
+	rows, err := selectNumericRows(c.DB, "stat_gsc_daily", statmodels.StatGSCMetricNames, from, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericDailyPayload(from, to, rows, statmodels.StatGSCMetricNames, func(row statmodels.StatNumeric, name string) *float64 {
-		switch name {
-		case "clicks":
-			return row.Clicks
-		case "impressions":
-			return row.Impressions
-		case "ctr":
-			return row.Ctr
-		case "position":
-			return row.Position
-		default:
-			return nil
-		}
-	}))
+	c.JSON(buildNumericDailyPayload(from, to, rows, statmodels.StatGSCMetricNames, pickGSC))
 }
 
 func MWHourly(c *serverctx.Context) {
 	to := hourlyEndUTC(time.Now().UTC(), 10)
 	from := to.Add(-47 * time.Hour)
-	rows, err := selectNumericRows(c.DB, "stat_mw_hourly", []string{"pages", "articles", "edits", "images", "users", "activeusers", "admins", "jobs", "main_pages", "main_lt300", "main_lt600"}, from, to, false)
+	rows, err := selectNumericRows(c.DB, "stat_mw_hourly", statmodels.StatMWMetricNames, from, to, false)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericHourlyPayload(from, to, rows, statmodels.StatMWMetricNames, func(row statmodels.StatNumeric, name string) *float64 {
-		switch name {
-		case "pages":
-			return row.Pages
-		case "articles":
-			return row.Articles
-		case "edits":
-			return row.Edits
-		case "images":
-			return row.Images
-		case "users":
-			return row.Users
-		case "activeusers":
-			return row.ActiveUsersMW
-		case "admins":
-			return row.Admins
-		case "jobs":
-			return row.Jobs
-		case "main_pages":
-			return row.MainPages
-		case "main_lt300":
-			return row.MainLt300
-		case "main_lt600":
-			return row.MainLt600
-		default:
-			return nil
-		}
-	}))
+	c.JSON(buildNumericHourlyPayload(from, to, rows, statmodels.StatMWMetricNames, pickMW))
 }
 
 func MWDaily(c *serverctx.Context) {
-	days, ok := parseDays(c.R)
-	if !ok {
-		http.NotFound(c.W, c.R)
-		return
-	}
 	to := dailyEndUTC(time.Now().UTC())
-	from := to.AddDate(0, 0, -(days - 1))
-	rows, err := selectNumericRows(c.DB, "stat_mw_daily", []string{"pages", "articles", "edits", "images", "users", "activeusers", "admins", "jobs", "main_pages", "main_lt300", "main_lt600"}, from, to, true)
+	from := to.AddDate(0, 0, -(dailyDays - 1))
+	rows, err := selectNumericRows(c.DB, "stat_mw_daily", statmodels.StatMWMetricNames, from, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericDailyPayload(from, to, rows, statmodels.StatMWMetricNames, func(row statmodels.StatNumeric, name string) *float64 {
-		switch name {
-		case "pages":
-			return row.Pages
-		case "articles":
-			return row.Articles
-		case "edits":
-			return row.Edits
-		case "images":
-			return row.Images
-		case "users":
-			return row.Users
-		case "activeusers":
-			return row.ActiveUsersMW
-		case "admins":
-			return row.Admins
-		case "jobs":
-			return row.Jobs
-		case "main_pages":
-			return row.MainPages
-		case "main_lt300":
-			return row.MainLt300
-		case "main_lt600":
-			return row.MainLt600
-		default:
-			return nil
-		}
-	}))
+	c.JSON(buildNumericDailyPayload(from, to, rows, statmodels.StatMWMetricNames, pickMW))
+}
+
+func pickGA(row statmodels.StatNumeric, name string) *float64 {
+	switch name {
+	case "active_users":
+		return row.ActiveUsers
+	case "screen_page_views":
+		return row.ScreenPageViews
+	case "sessions":
+		return row.Sessions
+	default:
+		return nil
+	}
+}
+
+func pickGSC(row statmodels.StatNumeric, name string) *float64 {
+	switch name {
+	case "clicks":
+		return row.Clicks
+	case "impressions":
+		return row.Impressions
+	case "ctr":
+		return row.Ctr
+	case "position":
+		return row.Position
+	default:
+		return nil
+	}
+}
+
+func pickMW(row statmodels.StatNumeric, name string) *float64 {
+	switch name {
+	case "pages":
+		return row.Pages
+	case "articles":
+		return row.Articles
+	case "edits":
+		return row.Edits
+	case "images":
+		return row.Images
+	case "users":
+		return row.Users
+	case "activeusers":
+		return row.ActiveUsersMW
+	case "admins":
+		return row.Admins
+	case "jobs":
+		return row.Jobs
+	case "main_pages":
+		return row.MainPages
+	case "main_lt300":
+		return row.MainLt300
+	case "main_lt600":
+		return row.MainLt600
+	default:
+		return nil
+	}
 }
 
 func K8sHourly(c *serverctx.Context) {
@@ -268,21 +198,23 @@ func K8s10m(c *serverctx.Context) {
 }
 
 func K8sDaily(c *serverctx.Context) {
-	days, ok := parseDays(c.R)
-	if !ok {
-		http.NotFound(c.W, c.R)
+	to := dailyEndUTC(time.Now().UTC())
+	from := to.AddDate(0, 0, -(dailyDays - 1))
+	rows, err := selectK8sDailyRows(c.DB, from, to)
+	if err != nil {
+		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	to := dailyEndUTC(time.Now().UTC())
-	from := to.AddDate(0, 0, -(days - 1))
-	var rows []statmodels.K8sDaily
-	if c.DB.Migrator().HasTable("stat_k8s_daily") {
-		if err := c.DB.Table("stat_k8s_daily").Where("timeslot >= ? AND timeslot <= ?", from.Format("2006-01-02"), to.Format("2006-01-02")).Order("timeslot ASC").Find(&rows).Error; err != nil {
-			http.Error(c.W, "internal server error", http.StatusInternalServerError)
-			return
-		}
-	}
 	c.JSON(buildK8sDailyPayload(from, to, rows))
+}
+
+func selectK8sDailyRows(db *gorm.DB, from, to time.Time) ([]statmodels.K8sDaily, error) {
+	var rows []statmodels.K8sDaily
+	if !db.Migrator().HasTable("stat_k8s_daily") {
+		return nil, nil
+	}
+	err := db.Table("stat_k8s_daily").Where("timeslot >= ? AND timeslot <= ?", from.Format("2006-01-02"), to.Format("2006-01-02")).Order("timeslot ASC").Find(&rows).Error
+	return rows, err
 }
 
 func buildK8sPayload(from time.Time, to time.Time, step time.Duration, rows []statmodels.K8sHourly) app.H {

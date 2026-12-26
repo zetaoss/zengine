@@ -1,7 +1,6 @@
 package stat
 
 import (
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -157,18 +156,6 @@ func TestBuildK8sDailyPayloadIncludesPVCStorage(t *testing.T) {
 		values, ok := payload[name].([]any)
 		if !ok || values[0] != want || values[1] != nil {
 			t.Fatalf("%s=%v", name, payload[name])
-		}
-	}
-}
-
-func TestParseDays(t *testing.T) {
-	t.Parallel()
-
-	for days, ok := range map[string]bool{"240": true, "28": false, "180": false, "365": false, "x": false} {
-		r := httptest.NewRequest("GET", "/api/stat/cf-analytics/daily/"+days, nil)
-		r.SetPathValue("days", days)
-		if got, gotOK := parseDays(r); gotOK != ok || (ok && got != 240) {
-			t.Errorf("parseDays(%q) = %d, %v; want ok=%v", days, got, gotOK, ok)
 		}
 	}
 }

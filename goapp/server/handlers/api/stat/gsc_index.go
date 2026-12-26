@@ -2,7 +2,6 @@ package stat
 
 import (
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/zetaoss/zengine/goapp/app"
@@ -31,23 +30,18 @@ type gscSitemapDay struct {
 	LastDownloaded *time.Time `gorm:"column:last_downloaded"`
 }
 
-// GSCIndex serves the daily sample of URL inspections and the sitemap snapshots for the last
-// {days} Pacific dates (14 or 240).
-func GSCIndex(c *serverctx.Context) {
-	days, err := strconv.Atoi(c.R.PathValue("days"))
-	if err != nil || (days != 14 && days != 240) {
-		http.NotFound(c.W, c.R)
-		return
-	}
+// GSCIndexDaily serves the daily sample of URL inspections and the sitemap snapshots for the last
+// dailyDays Pacific dates.
+func GSCIndexDaily(c *serverctx.Context) {
 	gscLoc, _ := time.LoadLocation("America/Los_Angeles")
 	to := dailyEndInLocation(time.Now(), gscLoc)
-	from := to.AddDate(0, 0, -(days - 1))
+	from := to.AddDate(0, 0, -(dailyDays - 1))
 	inspections, sitemaps, err := selectGSCIndex(c.DB, from, to)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildGSCIndexPayload(from, to, inspections, sitemaps))
+	c.JSON(buildGSCIndexPayload(dateSlots(from, to), time.DateOnly, inspections, sitemaps))
 }
 
 func selectGSCIndex(db *gorm.DB, from, to time.Time) ([]gscInspectionDay, []gscSitemapDay, error) {
@@ -74,31 +68,40 @@ func selectGSCIndex(db *gorm.DB, from, to time.Time) ([]gscInspectionDay, []gscS
 	return inspections, sitemaps, nil
 }
 
-// buildGSCIndexPayload lays the rows on the dates from..to; dates without data are null. Ratios
-// are percentages of the day's inspected sample.
-func buildGSCIndexPayload(from, to time.Time, inspections []gscInspectionDay, sitemaps []gscSitemapDay) app.H {
-	timeslots := []string{}
+// buildGSCIndexPayload lays the rows on the timeslots, which are dates or months in the layout;
+// slots without data are null. Ratios are percentages of the slot's inspected sample, and the
+// sitemap values are the slot's last ones.
+func buildGSCIndexPayload(timeslots []string, layout string, inspections []gscInspectionDay, sitemaps []gscSitemapDay) app.H {
 	index := map[string]int{}
-	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
-		index[d.Format(time.DateOnly)] = len(timeslots)
-		timeslots = append(timeslots, d.Format(time.DateOnly))
+	for i, slot := range timeslots {
+		index[slot] = i
 	}
 	names := []string{"inspected", "indexed_ratio", "crawled_not_indexed_ratio", "discovered_not_indexed_ratio", "sitemap_submitted", "sitemap_errors"}
 	series := emptySeriesByNames(names, len(timeslots))
 	percent := func(part, total int64) float64 { return float64(int(float64(part)*10000/float64(total)+0.5)) / 100 }
+	totals := make([]gscInspectionDay, len(timeslots))
 	for _, r := range inspections {
-		i, ok := index[r.Day.Format(time.DateOnly)]
-		if !ok || r.Inspected == 0 {
+		i, ok := index[r.Day.Format(layout)]
+		if !ok {
 			continue
 		}
-		series["inspected"][i] = r.Inspected
-		series["indexed_ratio"][i] = percent(r.Indexed, r.Inspected)
-		series["crawled_not_indexed_ratio"][i] = percent(r.Crawled, r.Inspected)
-		series["discovered_not_indexed_ratio"][i] = percent(r.Discovered, r.Inspected)
+		totals[i].Inspected += r.Inspected
+		totals[i].Indexed += r.Indexed
+		totals[i].Crawled += r.Crawled
+		totals[i].Discovered += r.Discovered
+	}
+	for i, t := range totals {
+		if t.Inspected == 0 {
+			continue
+		}
+		series["inspected"][i] = t.Inspected
+		series["indexed_ratio"][i] = percent(t.Indexed, t.Inspected)
+		series["crawled_not_indexed_ratio"][i] = percent(t.Crawled, t.Inspected)
+		series["discovered_not_indexed_ratio"][i] = percent(t.Discovered, t.Inspected)
 	}
 	var lastDownloaded any
 	for _, r := range sitemaps {
-		i, ok := index[r.Timeslot.Format(time.DateOnly)]
+		i, ok := index[r.Timeslot.Format(layout)]
 		if !ok {
 			continue
 		}

@@ -6,14 +6,23 @@
   import { onDestroy, onMount } from 'svelte'
   import uPlot from 'uplot'
 
-  type Unit = 'count' | 'bytes' | 'cores' | 'percent' | 'rank'
+  import { formatDateLabel, formatHourLabel } from './slotLabel'
+
+  type Unit = 'count' | 'bytes' | 'cores' | 'percent' | 'rank' | 'money' | 'ms'
 
   interface LineSeries {
     label: string
     color?: string
     area?: boolean
     layer?: 'main' | 'sub'
+    currency?: string
     values: Array<number | null>
+  }
+
+  interface ValueRow {
+    line: LineSeries
+    value: number | null
+    change?: boolean
   }
 
   // A change drawn as a dashed vertical line at a slot; its name shows while that slot is hovered.
@@ -29,20 +38,23 @@
     series: LineSeries[]
     barValues?: Array<number | null> | null
     barColor?: string
+    negativeBarColor?: string | null
     color?: string
     fillArea?: boolean
     showRatioPercent?: boolean
-    valueMode?: 'compact' | 'exact'
+    currency?: string
     height?: number
     hoveredIndex?: number | null
     onHoverIndex?: (index: number | null) => void
-    selectedLabelMode?: 'date' | 'hour'
+    selectedLabelMode?: 'date' | 'hour' | 'month'
     markers?: Marker[]
     // Draws the main series on top of each other, in order, with the others as lines above them.
     stacked?: boolean
     // What the hover label shows instead of the series; the series are listed in the legend.
     summary?: LineSeries[] | null
     notes?: Array<string | null>
+    totals?: Array<number | null> | null
+    restIndex?: number | null
   }
 
   const {
@@ -52,10 +64,11 @@
     series,
     barValues = null,
     barColor = '#0891b2',
+    negativeBarColor = null,
     color = '#0891b2',
     fillArea = true,
     showRatioPercent = false,
-    valueMode = 'compact',
+    currency = '',
     height = 80,
     hoveredIndex = null,
     onHoverIndex,
@@ -64,7 +77,11 @@
     stacked = false,
     summary = null,
     notes = [],
+    totals = null,
+    restIndex = null,
   }: Props = $props()
+
+  const TOTAL_COLOR = '#7d7d7d'
 
   let hostEl = $state<HTMLDivElement | null>(null)
   let chartEl = $state<HTMLDivElement | null>(null)
@@ -77,6 +94,7 @@
   let width = $state(0)
   let renderedSignature = $state('')
   let applyingExternalSync = $state(false)
+  let pointerInside = $state(false)
   let valueLabelX = $state(0)
   let valueLabelY = $state(0)
   let destroyed = false
@@ -88,7 +106,7 @@
 
   const structureSignature = $derived.by(
     () =>
-      `${unit}::${renderedSeries.map((s) => `${s.label}:${s.color ?? color}:${s.area ?? fillArea}:${s.layer ?? ''}`).join('|')}::${barColor}::${barValues ? barValues.length : 0}::${stackCount}`,
+      `${unit}::${renderedSeries.map((s) => `${s.label}:${s.color ?? color}:${s.area ?? fillArea}:${s.layer ?? ''}`).join('|')}::${barColor}::${barValues ? barValues.length : 0}::${negativeBarColor ?? ''}::${stackCount}::${totals ? 'totals' : ''}`,
   )
 
   const hasAnyData = $derived.by(() => series.some((line) => line.values.some((v) => typeof v === 'number' && Number.isFinite(v))))
@@ -99,9 +117,11 @@
     return hoveredIndex
   })
 
+  const selectedTotal = $derived.by(() => (selectedIdx == null ? null : toNumber(totals?.[selectedIdx] ?? null)))
+
   const valueLabelVisible = $derived.by(() => {
-    if (selectedIdx == null) return false
-    return series.some((line) => toNumber(line.values[selectedIdx] ?? null) !== null)
+    if (selectedIdx == null || !pointerInside) return false
+    return selectedTotal != null || series.some((line) => toNumber(line.values[selectedIdx] ?? null) !== null)
   })
 
   const selectedLabel = $derived.by(() => {
@@ -120,36 +140,56 @@
     }))
   })
 
-  // The legend shows the hovered slot, else the last slot with data.
-  const legendRows = $derived.by(() => {
-    if (series.length <= 2) return []
-    let idx = selectedIdx ?? labels.length - 1
-    if (selectedIdx == null) while (idx > 0 && series.every((line) => toNumber(line.values[idx] ?? null) == null)) idx -= 1
+  function totalRows(idx: number): ValueRow[] {
+    return [
+      { line: { label: 'Total', color: TOTAL_COLOR, values: [] }, value: toNumber(totals?.[idx] ?? null) },
+      { line: { label: 'Change', color: barColor, values: [] }, value: toNumber(series[0]?.values[idx] ?? null), change: true },
+    ]
+  }
+
+  const hasLegend = $derived(totals != null || series.length > (showRatioPercent && !stacked ? 2 : 1))
+
+  const latestIdx = $derived.by(() => {
+    let idx = restIndex ?? labels.length - 1
+    if (restIndex == null && !totals) while (idx > 0 && series.every((line) => toNumber(line.values[idx] ?? null) == null)) idx -= 1
+    return idx
+  })
+
+  function rowsAt(idx: number): ValueRow[] {
+    if (totals) return totalRows(idx)
     return series.map((line) => ({ line, value: toNumber(line.values[idx] ?? null) }))
+  }
+
+  // The legend follows the hovered slot, else shows the headline's slot or the last one with data.
+  const legendRows = $derived(hasLegend ? rowsAt(selectedIdx ?? latestIdx) : [])
+
+  const legendWidths = $derived.by(() => {
+    const widths: number[] = []
+    if (!hasLegend) return widths
+    for (let idx = 0; idx < labels.length; idx += 1) {
+      rowsAt(idx).forEach((row, i) => {
+        widths[i] = Math.max(widths[i] ?? 0, legendValue(row).length)
+      })
+    }
+    return widths
+  })
+
+  const listRows = $derived.by<ValueRow[]>(() => {
+    if (!pointerInside || selectedIdx == null || !hasLegend) return []
+    const rows = rowsAt(selectedIdx).filter((row) => row.value != null)
+    if (totals) return rows
+    if (!stacked) return rows.sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
+    return [...rows.filter((row) => row.line.layer !== 'main'), ...rows.filter((row) => row.line.layer === 'main').reverse()]
   })
 
   const selectedNote = $derived.by(() => (selectedIdx == null ? null : (notes[selectedIdx] ?? null)))
 
-  function formatValue(value: number | null) {
+  function formatValue(value: number | null, valueCurrency = currency) {
     if (value == null) return '-'
 
     if (unit === 'cores') return `${Math.round(value * 1000)}m`
-
-    if (valueMode === 'exact') {
-      if (unit === 'percent') {
-        return `${formatExactNumber(value, 4)}%`
-      }
-
-      if (unit === 'bytes') {
-        return `${formatExactNumber(value)} B`
-      }
-
-      if (unit === 'rank') {
-        return formatExactNumber(value, 2)
-      }
-
-      return formatExactNumber(value)
-    }
+    if (unit === 'ms') return value >= 1000 ? `${stripZero((value / 1000).toFixed(1))}s` : `${Math.round(value)}ms`
+    if (unit === 'money') return value.toLocaleString('en-US', { style: 'currency', currency: valueCurrency })
 
     if (unit === 'percent') {
       return `${value.toFixed(1)}%`
@@ -182,10 +222,22 @@
     return `${rounded}`
   }
 
-  function formatExactNumber(value: number, maxFractionDigits = 4) {
-    return value.toLocaleString('en-US', {
-      maximumFractionDigits: maxFractionDigits,
-    })
+  function formatHoverValue(value: number | null, valueCurrency = currency) {
+    if (value == null) return '-'
+    if (unit === 'count') return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+    if (unit === 'ms') return `${Math.round(value).toLocaleString('en-US')}ms`
+    if (unit === 'percent' || unit === 'rank') {
+      return `${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}${unit === 'percent' ? '%' : ''}`
+    }
+    return formatValue(value, valueCurrency)
+  }
+
+  function signed(value: number | null, text: string) {
+    return value != null && value > 0 ? `+${text}` : text
+  }
+
+  function legendValue(row: ValueRow) {
+    return row.change ? signed(row.value, formatValue(row.value)) : formatValue(row.value)
   }
 
   function formatRatioPercent(usage: number | null, limit: number | null) {
@@ -196,30 +248,6 @@
 
   function stripZero(value: string) {
     return value.replace(/\.?0+$/, '')
-  }
-
-  function formatDateLabel(value: string | undefined) {
-    if (!value) return '-'
-    const dayPart = value.trim().slice(0, 10)
-    const compact = dayPart.replace(/[^0-9]/g, '')
-    if (compact.length >= 8) {
-      const m = Number(compact.slice(4, 6))
-      const d = Number(compact.slice(6, 8))
-      if (!Number.isFinite(m) || !Number.isFinite(d)) return '-'
-      return `${m}.${d}`
-    }
-    return '-'
-  }
-
-  function formatHourLabel(value: string | undefined) {
-    if (!value) return '-'
-    const d = new Date(value)
-    if (Number.isNaN(d.getTime())) return '-'
-    return d.toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    })
   }
 
   function toNumber(value: number | null) {
@@ -257,6 +285,16 @@
     return value
   }
 
+  function isolatedPoints(u: uPlot, seriesIdx: number) {
+    if (destroyed) return null
+    const values = u.data[seriesIdx] ?? []
+    const found: number[] = []
+    for (let i = 0; i < values.length; i += 1) {
+      if (values[i] != null && values[i - 1] == null && values[i + 1] == null) found.push(i)
+    }
+    return found.length > 0 ? found : null
+  }
+
   function buildData(): uPlot.AlignedData {
     const x = labels.map((_, i) => i)
     const ys = renderedSeries.map((line) => line.values.map((v) => toNumber(v)))
@@ -266,7 +304,22 @@
         return v == null || below == null ? null : v + below
       })
     }
+    if (totals) ys.push(totals.map((v) => toNumber(v)))
     return [x, ...ys]
+  }
+
+  function drawZeroLine(u: uPlot) {
+    if (!negativeBarColor) return
+    const ctx = u.ctx
+    const y = Math.round(u.valToPos(0, 'y', true)) + 0.5
+    ctx.save()
+    ctx.strokeStyle = 'rgba(120, 120, 120, 0.5)'
+    ctx.lineWidth = Math.max(1, Math.round(devicePixelRatio))
+    ctx.beginPath()
+    ctx.moveTo(u.bbox.left, y)
+    ctx.lineTo(u.bbox.left + u.bbox.width, y)
+    ctx.stroke()
+    ctx.restore()
   }
 
   function drawBars(u: uPlot) {
@@ -277,26 +330,28 @@
     const count = labels.length
     if (count === 0) return
 
-    const barWidth = Math.max(4, Math.min(18, plotWidth / Math.max(count * 1.8, 1)))
+    const slotWidth = plotWidth / count
+    const barWidth = Math.max(Math.min(4, slotWidth), Math.min(18, slotWidth / 1.8))
 
     ctx.save()
     ctx.beginPath()
     ctx.rect(left, top, plotWidth, plotHeight)
     ctx.clip()
-    ctx.fillStyle = fillColor(barColor, 0.32)
 
     for (let i = 0; i < count; i += 1) {
       const value = toNumber(barValues[i] ?? null)
-      if (value == null || value < 0) continue
+      if (value == null || (value < 0 && !negativeBarColor) || (value === 0 && totals)) continue
 
       const xCenter = u.valToPos(i, 'x', true)
-      const yTop = u.valToPos(value, 'y', true)
+      const yEnd = u.valToPos(value, 'y', true)
       const yBase = u.valToPos(0, 'y', true)
-      const barHeight = yBase - yTop
+      const barHeight = Math.max(Math.abs(yBase - yEnd), 2 * devicePixelRatio)
+      const yTop = value < 0 ? yBase : yBase - barHeight
 
-      if (!Number.isFinite(xCenter) || !Number.isFinite(yTop) || !Number.isFinite(yBase) || barHeight < 0) continue
+      if (!Number.isFinite(xCenter) || !Number.isFinite(yTop) || !Number.isFinite(barHeight)) continue
 
-      ctx.fillRect(xCenter - barWidth / 2, yTop, barWidth, Math.max(barHeight, 1))
+      ctx.fillStyle = fillColor(value < 0 && negativeBarColor ? negativeBarColor : barColor, 0.32)
+      ctx.fillRect(xCenter - barWidth / 2, yTop, barWidth, barHeight)
     }
 
     ctx.restore()
@@ -382,37 +437,14 @@
     return Math.max(Math.floor(base), 320)
   }
 
-  function placeValueLabel(anchorLeft: number, anchorTop: number) {
-    const chartH = chartEl?.clientHeight ?? height
-    const chartOffsetLeft = chartEl?.offsetLeft ?? 0
-    const chartOffsetTop = chartEl?.offsetTop ?? 0
-    const containerW = hostEl?.clientWidth ?? width
-    const containerH = chartOffsetTop + chartH
-    const labelW = valueLabelEl?.offsetWidth ?? 50
-    const labelH = valueLabelEl?.offsetHeight ?? 28
+  function placeValueLabel(idx: number) {
+    if (!chart || idx < 0 || idx >= labels.length) return
     const gap = 14
-
-    let x = chartOffsetLeft + anchorLeft - labelW / 2
-    if (x + labelW > containerW - 4) x = containerW - labelW - 4
-    if (x < 4) x = 4
-
-    let y = chartOffsetTop + anchorTop - labelH - gap
-    if (y < chartOffsetTop + 4) y = chartOffsetTop + anchorTop + gap
-    if (y + labelH > containerH - 4) y = Math.max(chartOffsetTop + 4, containerH - labelH - 4)
-
-    valueLabelX = x
-    valueLabelY = y
-  }
-
-  function placeValueLabelForIndex(idx: number) {
-    if (!chart) return
-    if (idx < 0 || idx >= labels.length) return
-
-    const anchorValue = (summary ?? series).map((line) => toNumber(line.values[idx] ?? null)).find((v): v is number => v !== null) ?? 0
-
-    const x = chart.valToPos(idx, 'x')
-    const y = chart.valToPos(anchorValue, 'y')
-    placeValueLabel(x, y)
+    const anchor = (chartEl?.offsetLeft ?? 0) + chart.valToPos(idx, 'x')
+    const labelW = valueLabelEl?.offsetWidth ?? 50
+    const right = anchor + gap
+    valueLabelX = right + labelW <= (hostEl?.clientWidth ?? width) ? right : Math.max(anchor - gap - labelW, 0)
+    valueLabelY = chartEl?.offsetTop ?? 0
   }
 
   function updateHoverIndex(u: uPlot) {
@@ -431,7 +463,7 @@
     }
 
     if (!applyingExternalSync) {
-      placeValueLabelForIndex(idx)
+      placeValueLabel(idx)
       onHoverIndex?.(idx)
     }
   }
@@ -449,7 +481,7 @@
       height,
       legend: { show: false },
       scales: {
-        x: { time: false },
+        x: { time: false, range: () => [-0.5, Math.max(labels.length, 1) - 0.5] },
         y: {
           range: (_, min, max) => {
             if (destroyed) return [min, max]
@@ -459,10 +491,13 @@
               return [upper, lower]
             }
 
+            if (negativeBarColor) return [Math.min(min ?? 0, 0), Math.max(max ?? 0, 0) || 1]
+
             const upper = Number.isFinite(max) && max > 0 ? max : 1
             return [0, upper]
           },
         },
+        total: { range: (_, _min, max) => [0, Number.isFinite(max) && max > 0 ? max : 1] },
       },
       axes: [
         {
@@ -474,7 +509,7 @@
             const len = labels.length
             if (len <= 0) return []
             if (len === 1) return [0]
-            // A grid line per slot, except for 10-minute slots (48h k8s, 288 slots): one per hour.
+            // A grid line per slot, except for 10-minute slots (hourly k8s, 288 slots): one per hour.
             const hourly = selectedLabelMode === 'hour' && len > 48
             const ticks: number[] = []
             for (let i = 0; i < len; i += 1) {
@@ -506,9 +541,19 @@
               return unit === 'rank' ? max : 0
             },
             width: lineIdx < stackCount ? 0 : stackCount > 0 ? 1.5 : 2.2,
-            points: { show: false },
+            points: { show: false, size: 6, stroke: seriesColor, fill: seriesColor, filter: isolatedPoints },
           }
         }),
+        ...(totals
+          ? [
+              {
+                scale: 'total',
+                stroke: TOTAL_COLOR,
+                width: 1.5,
+                points: { show: false, size: 5, stroke: TOTAL_COLOR, fill: TOTAL_COLOR, filter: isolatedPoints },
+              },
+            ]
+          : []),
       ],
       cursor: {
         drag: { x: false, y: false },
@@ -520,6 +565,7 @@
             if (destroyed) return
             drawWeekendBands(u)
             drawBars(u)
+            drawZeroLine(u)
           },
         ],
         draw: [
@@ -602,9 +648,20 @@
     applyingExternalSync = true
     chart.setCursor({ left, top }, false)
     applyingExternalSync = false
-    placeValueLabelForIndex(hoveredIndex)
+    placeValueLabel(hoveredIndex)
   })
 </script>
+
+{#snippet swatch({ line, change }: ValueRow)}
+  <span
+    class={[
+      'inline-block shrink-0',
+      change || (stacked && line.layer === 'main') ? 'size-2 rounded-xs' : 'h-0.5 w-3',
+      change && 'opacity-45',
+    ]}
+    style={`background:${line.color ?? color}`}
+  ></span>
+{/snippet}
 
 <div class="relative" bind:this={hostEl}>
   <span class="hidden text-a-gray-300" bind:this={grayStrokeProbeEl}></span>
@@ -614,7 +671,11 @@
     class="relative"
     aria-label={`${title} line chart`}
     role="img"
+    onmouseenter={() => {
+      pointerInside = true
+    }}
     onmouseleave={() => {
+      pointerInside = false
       onHoverIndex?.(null)
     }}
   ></div>
@@ -622,19 +683,20 @@
   {#if valueLabelVisible}
     <div
       bind:this={valueLabelEl}
-      class={[
-        'pointer-events-none absolute z-15 min-w-[78px] whitespace-nowrap text-center text-[15px] font-semibold leading-[1.2]',
-        stackCount > 0 && 'rounded-sm bg-background/85 px-1',
-      ]}
+      class="pointer-events-none absolute z-20 min-w-[78px] whitespace-nowrap rounded border border-a-gray-200 bg-background px-2 py-1.5 text-[15px] font-semibold leading-[1.2] shadow-lg"
       style={`left:${valueLabelX}px; top:${valueLabelY}px;`}
     >
       <span class="mr-1.5 font-medium text-a-gray-500">{selectedLabel}</span>
-      {#if tooltipRows.length === 1}
-        <span>{formatValue(tooltipRows[0]?.value ?? null)}</span>
+      {#if listRows.length > 0 && !summary}{:else if tooltipRows.length === 1}
+        <span>{formatHoverValue(tooltipRows[0]?.value ?? null)}</span>
       {:else}
-        <span>{formatValue(tooltipRows[0]?.value ?? null)}</span>
+        <span>{formatHoverValue(tooltipRows[0]?.value ?? null)}</span>
         <span class="ml-1 text-[0.85rem] font-medium text-a-gray-500">
-          / {formatValue(tooltipRows[1]?.value ?? null)}
+          {#if tooltipRows[1]?.line.currency}
+            ({formatHoverValue(tooltipRows[1].value, tooltipRows[1].line.currency)})
+          {:else}
+            {showRatioPercent ? '/' : '·'} {formatHoverValue(tooltipRows[1]?.value ?? null)}
+          {/if}
           {#if showRatioPercent}
             ({formatRatioPercent(tooltipRows[0]?.value ?? null, tooltipRows[1]?.value ?? null)})
           {/if}
@@ -646,19 +708,29 @@
       {#if selectedNote}
         <div class="text-[0.8rem] font-medium text-a-gray-500">{selectedNote}</div>
       {/if}
+      {#if listRows.length > 0}
+        <ul class="m-0 mt-1 list-none p-0 text-[0.8rem] font-medium">
+          {#each listRows as row (row.line.label)}
+            <li class="m-0 flex items-center gap-1.5">
+              {@render swatch(row)}
+              <span class="text-a-gray-500">{row.line.label}</span>
+              <span class="ml-auto pl-3 tabular-nums"
+                >{row.change ? signed(row.value, formatHoverValue(row.value)) : formatHoverValue(row.value)}</span
+              >
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </div>
   {/if}
 
-  {#if hasAnyData && legendRows.length > 0}
+  {#if hasAnyData && hasLegend}
     <ul class="m-0 flex list-none flex-wrap gap-x-3 p-0 text-[0.75rem] text-a-gray-500">
-      {#each legendRows as row (row.line.label)}
+      {#each legendRows as row, i (row.line.label)}
         <li class="m-0 flex items-center gap-1">
-          <span
-            class={row.line.layer === 'main' ? 'inline-block size-2 rounded-xs' : 'inline-block h-0.5 w-3'}
-            style={`background:${row.line.color ?? color}`}
-          ></span>
+          {@render swatch(row)}
           {row.line.label}
-          <span class="font-medium tabular-nums text-a-gray-900">{formatValue(row.value)}</span>
+          <span class="font-medium tabular-nums text-a-gray-900" style={`min-width:${legendWidths[i] ?? 0}ch`}>{legendValue(row)}</span>
         </li>
       {/each}
     </ul>

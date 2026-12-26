@@ -50,6 +50,9 @@ func Get(ctx context.Context, bobEndpoint, path string, params url.Values, out a
 		Result json.RawMessage `json:"result"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		if resp.StatusCode != http.StatusOK {
+			return &StatusError{Path: path, Status: resp.StatusCode, Message: http.StatusText(resp.StatusCode)}
+		}
 		return fmt.Errorf("bob %s: status %d: %w", path, resp.StatusCode, err)
 	}
 	if resp.StatusCode != http.StatusOK || body.Status != "ok" {

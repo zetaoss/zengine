@@ -27,8 +27,6 @@ var appRoutes = []string{
 	"/tool/frontplay",
 	"/tool/metric",
 	"/tool/metric/[range]",
-	"/tool/stat",
-	"/tool/stat/[range]",
 	"/tool/write-request",
 	"/tool/write-request/[mode]",
 	"/user/[user_name]",
