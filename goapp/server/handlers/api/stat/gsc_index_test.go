@@ -10,7 +10,7 @@ func TestBuildGSCIndexPayload(t *testing.T) {
 
 	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC) }
 	last := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
-	payload := buildGSCIndexPayload(day(3), day(5),
+	payload := buildGSCIndexPayload(dateSlots(day(3), day(5)), time.DateOnly,
 		[]gscInspectionDay{{Day: day(4), Inspected: 200, Indexed: 123, Crawled: 40, Discovered: 7}, {Day: day(5)}},
 		[]gscSitemapDay{{Timeslot: day(5), Submitted: 31000, Errors: 0, LastDownloaded: &last}},
 	)

@@ -17,8 +17,11 @@ import (
 	"github.com/zetaoss/zengine/goapp/tasks/pingdb"
 	"github.com/zetaoss/zengine/goapp/tasks/pingredis"
 	"github.com/zetaoss/zengine/goapp/tasks/runbox"
+	"github.com/zetaoss/zengine/goapp/tasks/stat/adsense"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/cf"
+	"github.com/zetaoss/zengine/goapp/tasks/stat/fx"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/ga"
+	"github.com/zetaoss/zengine/goapp/tasks/stat/gcp"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/gsc"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/k8s"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/mw"
@@ -49,11 +52,14 @@ type Registry struct{ specs map[string]Spec }
 
 func New() *Registry {
 	r := &Registry{specs: make(map[string]Spec)}
+	register(r, "stat-adsense-payments", 2*time.Minute, adsense.NewPaymentsTask(), cron("25 */6 * * *"), unique(12*time.Hour), revokeOnFinalFail())
 	register(r, "stat-cf-daily", 5*time.Minute, cf.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-cf-hourly", 5*time.Minute, cf.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-cf-crawler", 5*time.Minute, cf.NewCrawlerTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-ga-daily", 5*time.Minute, ga.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-ga-hourly", 5*time.Minute, ga.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
+	register(r, "stat-exchange-rates", 2*time.Minute, fx.NewRatesTask(), cron("45 */6 * * *"), unique(12*time.Hour), revokeOnFinalFail())
+	register(r, "stat-gcp-costs", 2*time.Minute, gcp.NewCostsTask(), cron("35 */6 * * *"), unique(12*time.Hour), revokeOnFinalFail())
 	register(r, "stat-gsc-daily", 5*time.Minute, gsc.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-gsc-hourly", 5*time.Minute, gsc.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-gsc-inspect", 2*time.Minute, gsc.NewInspectTask(), cron("*/5 * * * *"), maxRetry(0), unique(15*time.Minute), revokeOnFinalFail())

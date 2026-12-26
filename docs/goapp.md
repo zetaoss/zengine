@@ -224,11 +224,16 @@ On SIGINT, SIGTERM or SIGQUIT (the stop signal the image inherits from php-fpm),
 | `request-pruner` | 5 min | 3 | `0 0 * * *` | `default` |
 | `runbox` | 2 min | 0 | - | `runbox`, API |
 | `runbox-pruner` | 1 min | 3 | `* * * * *` | `default`, every minute |
+| `stat-adsense-payments` | 2 min | 3 | `25 */6 * * *` | `default`, amounts AdSense has paid; does nothing when bob has no AdSense credentials |
+| `stat-exchange-rates` | 2 min | 3 | `45 */6 * * *` | `default`, USD to KRW on the 23rd of each month (or the last rate before it) from [Frankfurter](https://frankfurter.dev), for `/api/stat/money/monthly`; does nothing without AdSense payments in USD |
+| `stat-gcp-costs` | 2 min | 3 | `35 */6 * * *` | `default`, Google Cloud cost per invoice month; does nothing when bob has no billing export |
 | `stat-{cf,ga,gsc,k8s,mw}-{daily,hourly}` | 5 min | 3 | `5 * * * *` | `default` |
 | `stat-cf-crawler` | 5 min | 3 | `5 * * * *` | `default`, Cloudflare-verified search crawler responses of the last 48 hours (30 days when the table is empty) |
 | `stat-k8s-10m` | 5 min | 3 | `1-59/10 * * * *` | `default`, fills missing 10-minute slots of the last 48 hours |
 
 The `daily` statistics tasks also run at 5 minutes past every hour; each task determines the collection time range internally.
+
+`/api/stat/money/monthly` estimates won amounts. Income is each month's USD payments, less a $5 wire fee per payment day, at 1% below the month's stored rate (the bank buys dollars below the market rate). Expense is the KRW cost plus 10% VAT. Other currencies are left out. Net is income less expense of the same calendar month, so AdSense earnings count in the month they are paid, not earned.
 
 ### Operations CLI
 
