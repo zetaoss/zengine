@@ -986,6 +986,7 @@
 
   // Cross-source ratios live in the numerator's section, with the denominator source named in the label.
   function buildGaRows(resp: GaResp, cf: AnalyticsResp): RowDef[] {
+    const ended = lastSlotEnded(resp.timeslots)
     const views = seriesOfGa(resp, 'screen_page_views')
     const users = seriesOfGa(resp, 'active_users').map(roundOrNull)
     const cfViews = cfPageViewsOnGaSlots(resp, cf)
@@ -993,14 +994,14 @@
       {
         key: 'ga-active-users',
         label: `Active Users${range === 'monthly' ? ' / day' : ''}`,
-        ...headline(users),
+        ...headline(users, undefined, ended),
         unit: 'count',
         series: [{ label: 'Active Users', values: users }],
       },
       {
         key: 'ga-views',
         label: 'Views, Sessions',
-        ...headline(views),
+        ...headline(views, undefined, ended),
         unit: 'count',
         series: [
           { label: 'Views', values: views, layer: 'main' },
@@ -1010,7 +1011,7 @@
       {
         key: 'ga-coverage',
         label: 'GA Views / CF Page Views',
-        ...headline(ratioSeries(views, cfViews)),
+        ...headline(ratioSeries(views, cfViews), undefined, ended),
         unit: 'percent',
         series: [{ label: 'GA Views / CF Page Views', values: ratioSeries(views, cfViews) }],
       },
@@ -1334,6 +1335,13 @@
       slotValues: values,
       ...(secondary ? { secondaryValue: secondary[restIndex] ?? null, slotSecondary: secondary } : {}),
     }
+  }
+
+  function lastSlotEnded(timeslots: string[]) {
+    if (range === 'hourly' || timeslots.length === 0) return false
+    const [year, month, day] = timeslots[timeslots.length - 1].split('-').map(Number)
+    const end = range === 'monthly' ? Date.UTC(year, month, 1) : Date.UTC(year, month - 1, day + 1)
+    return Date.now() >= end + 12 * 60 * 60 * 1000
   }
 
   function k8sHeadline(values: Array<number | null>, secondary?: Array<number | null>) {
