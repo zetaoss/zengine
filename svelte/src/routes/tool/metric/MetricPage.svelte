@@ -516,7 +516,7 @@
       {
         key: 'expense',
         label: 'Expense',
-        info: 'Google Cloud 비용에 세금 10%를 더한 금액입니다. 괄호 안은 세금을 더하기 전 금액입니다.',
+        info: 'Cloud 비용에 세금 10%를 더한 금액입니다. 괄호 안은 세전 금액입니다.',
         value: expense.reduce<number>((total, v) => total + (v ?? 0), 0),
         slotValues: expense,
         unit: 'money',
@@ -1169,7 +1169,7 @@
     const rejected = percentOf(seriesOfK8s(resp, 'origin_rejected'), requests)
     const errors = seriesOfK8s(resp, 'origin_5xx')
     const shed = seriesOfK8s(resp, 'origin_shed').map((v, idx) => (v == null || errors[idx] == null ? null : Math.min(v, errors[idx])))
-    const other = errors.map((v, idx) => (v == null || shed[idx] == null ? null : v - shed[idx]))
+    const other = errors.map((v, idx) => (v == null ? null : v - (shed[idx] ?? 0)))
     const failed = percentOf(errors, requests)
     const rounded = requests.map((v) => (v == null ? null : Math.round(v)))
     const p95 = seriesOfK8s(resp, 'origin_p95_ms').map((v) => (v == null ? null : Math.round(v)))

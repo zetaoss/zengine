@@ -301,7 +301,7 @@
     for (let s = 1; s < stackCount; s += 1) {
       ys[s] = ys[s].map((v, i) => {
         const below = ys[s - 1][i]
-        return v == null || below == null ? null : v + below
+        return v == null ? below : v + (below ?? 0)
       })
     }
     if (totals) ys.push(totals.map((v) => toNumber(v)))
