@@ -16,12 +16,14 @@
  @background-color-interactive--hover: #dadde3;
  @background-color-interactive--active: #c8ccd1;
 -@background-color-interactive-subtle: #f9f9f9;
-+@background-color-interactive-subtle: var(--background-color-interactive-subtle);
- @background-color-interactive-subtle--hover: #eaecf0;
- @background-color-interactive-subtle--active: #dadde3;
+-@background-color-interactive-subtle--hover: #eaecf0;
+-@background-color-interactive-subtle--active: #dadde3;
 -@background-color-inverted: #000;
 -@background-color-disabled: #ccc;
 -@background-color-disabled-subtle: #eee;
++@background-color-interactive-subtle: var(--background-color-interactive-subtle);
++@background-color-interactive-subtle--hover: var(--background-color-interactive-subtle--hover);
++@background-color-interactive-subtle--active: var(--background-color-interactive-subtle--active);
 +@background-color-inverted: var(--background-color-inverted);
 +@background-color-disabled: var(--background-color-disabled);
 +@background-color-disabled-subtle: var(--background-color-disabled-subtle);
@@ -80,10 +82,11 @@
  @color-base-fixed: #222;
 -@color-base--hover: #444;
 -@color-emphasized: #000;
+-@color-neutral: #404244;
+-@color-subtle: #555;
 +@color-base--hover: var(--color-base--hover);
 +@color-emphasized: var(--color-emphasized);
- @color-neutral: #404244;
--@color-subtle: #555;
++@color-neutral: var(--color-neutral);
 +@color-subtle: var(--color-subtle);
  @color-placeholder: #767676;
  @color-disabled: #767676;
@@ -136,6 +139,17 @@
  @color-icon-error: #f54739;
  @color-icon-warning: #ab7f2a;
  @color-icon-success: #099979;
+@@ -328,8 +328,8 @@
+ @border-color-content-added: #afb6e9;
+ @border-color-content-removed: #fc3;
+ @border-color-interactive: #767676;
+-@border-color-interactive--hover: #27292d;
+-@border-color-interactive--active: #222;
++@border-color-interactive--hover: var(--border-color-interactive--hover);
++@border-color-interactive--active: var(--border-color-interactive--active);
+ @border-color-subtle: #ccc;
+ @border-color-muted: #eee;
+ @border-color-disabled: #ccc;
 @@ -485,5 +485,5 @@
  @line-height-xx-small: 1.375;
  
