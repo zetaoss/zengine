@@ -10,6 +10,7 @@
 
   import InfoTip from './InfoTip.svelte'
   import LineChart from './LineChart.svelte'
+  import { dateSlotEnded } from './slotEnd'
   import { formatDateLabel, formatHourLabel } from './slotLabel'
 
   type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_pageViews' | 'sum_bytes' | 'sum_cachedBytes' | 'sum_cachedRequests'
@@ -986,7 +987,7 @@
 
   // Cross-source ratios live in the numerator's section, with the denominator source named in the label.
   function buildGaRows(resp: GaResp, cf: AnalyticsResp): RowDef[] {
-    const ended = lastSlotEnded(resp.timeslots)
+    const ended = range !== 'hourly' && dateSlotEnded(resp.timeslots.at(-1), Date.now())
     const views = seriesOfGa(resp, 'screen_page_views')
     const users = seriesOfGa(resp, 'active_users').map(roundOrNull)
     const cfViews = cfPageViewsOnGaSlots(resp, cf)
@@ -1335,13 +1336,6 @@
       slotValues: values,
       ...(secondary ? { secondaryValue: secondary[restIndex] ?? null, slotSecondary: secondary } : {}),
     }
-  }
-
-  function lastSlotEnded(timeslots: string[]) {
-    if (range === 'hourly' || timeslots.length === 0) return false
-    const [year, month, day] = timeslots[timeslots.length - 1].split('-').map(Number)
-    const end = range === 'monthly' ? Date.UTC(year, month, 1) : Date.UTC(year, month - 1, day + 1)
-    return Date.now() >= end + 12 * 60 * 60 * 1000
   }
 
   function k8sHeadline(values: Array<number | null>, secondary?: Array<number | null>) {
