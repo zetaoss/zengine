@@ -496,7 +496,7 @@
       {
         key: 'income',
         label: 'Income',
-        info: 'Google AdSense가 지급한 달러에서 중개수수료 $5를 빼고 원화로 환산한 금액입니다. 환율은 해당 달 23일경 환율보다 1% 낮게 계산합니다. 괄호 안은 실제 지급액입니다.',
+        info: '광고 수익금. 달러는 지급일 무렵의 환율과 수수료를 반영해 원화로 환산. 괄호 안은 실제 지급액',
         value: income.reduce<number>((total, v) => total + (v ?? 0), 0),
         slotValues: income,
         unit: 'money',
@@ -516,7 +516,7 @@
       {
         key: 'expense',
         label: 'Expense',
-        info: 'Cloud 비용에 세금 10%를 더한 금액입니다. 괄호 안은 세전 금액입니다.',
+        info: 'Cloud 비용에 세금 10%를 더한 금액. 괄호 안은 세전 금액',
         value: expense.reduce<number>((total, v) => total + (v ?? 0), 0),
         slotValues: expense,
         unit: 'money',
@@ -544,7 +544,7 @@
       {
         key: 'net-income',
         label: 'Net Income',
-        info: 'Income에서 Expense를 뺀 금액입니다. 이번 달은 지금까지의 금액입니다.',
+        info: 'Income에서 Expense를 뺀 금액. 이번 달은 지금까지의 금액',
         value: net.reduce<number>((total, v) => total + (v ?? 0), 0),
         slotValues: net,
         unit: 'money',
@@ -590,7 +590,7 @@
       {
         key: 'crawler-requests',
         label: 'Crawler Requests',
-        info: 'Cloudflare가 확인한 검색엔진 크롤러의 요청만 셉니다. 이름만 흉내 낸 봇은 들어가지 않습니다.',
+        info: 'Cloudflare가 확인한 검색엔진 크롤러의 요청 수. 이름만 흉내 낸 봇은 제외',
         ...headline(total),
         unit: 'count',
         stacked: true,
@@ -656,7 +656,7 @@
       {
         key: 'gsc-index-status',
         label: 'Index Status',
-        info: `무작위로 고른 문서를 Google URL 검사로 확인한 표본의 비율입니다. 큰 숫자는 색인된 비율입니다.${range === 'hourly' ? ' 각 시각의 값은 직전 24시간의 표본입니다.' : ''}`,
+        info: `무작위 표본 문서의 Google 색인 상태${range === 'hourly' ? ' (직전 24시간)' : ''}. 큰 숫자는 색인된 비율`,
         ...headline(indexed),
         unit: 'percent',
         stacked: true,
@@ -966,7 +966,7 @@
       {
         key: 'mw-jobs',
         label: 'Jobs',
-        info: range === 'monthly' ? '일별 값의 평균입니다.' : undefined,
+        info: `대기 중인 백그라운드 작업 수${range === 'monthly' ? ' (일별 평균)' : ''}`,
         ...headline(seriesOfMw(resp, 'jobs'), undefined, range !== 'monthly'),
         unit: 'count',
         series: [{ label: 'Jobs', values: seriesOfMw(resp, 'jobs') }],
@@ -1117,7 +1117,7 @@
       {
         key: 'php-cpu',
         label: 'PHP CPU',
-        info: '요청 종류별로 측정한 CPU의 합계와 PHP 컨테이너 전체가 쓴 CPU입니다. 괄호 안은 그중 측정된 비율이며, 낮으면 일부 요청이 집계되지 않은 것입니다. POST edit는 문서 저장 요청이고, API로 저장한 것도 여기에 들어갑니다.',
+        info: '요청 종류별 CPU 합계와 PHP 컨테이너 전체 CPU. 괄호 안은 측정된 비율이며, 낮으면 일부 요청이 집계되지 않은 것. POST edit는 문서 저장 요청(API로 저장한 것 포함)',
         ...k8sHeadline(cpu, actual),
         unit: 'cores',
         stacked: true,
@@ -1195,7 +1195,7 @@
         ],
         summary: [{ label: 'Total', values: sumOf(failed, rejected) }],
       },
-      latencyRow('ingress-p95', 'p95 Latency', p95, unit),
+      latencyRow('ingress-p95', 'p95 Latency', '요청의 95%가 끝나는 시간', p95, unit),
     ]
   }
 
@@ -1217,6 +1217,7 @@
       {
         key: 'varnish-shed',
         label: 'Shed Ratio',
+        info: '연결 한도 초과로 거절한 비율 (503)',
         ...k8sHeadline(anonRatio),
         unit: 'percent',
         series: [
@@ -1231,7 +1232,7 @@
         'Backend Error Ratio',
         percentOf(seriesOfK8s(resp, 'backend_errors'), seriesOfK8s(resp, 'backend_requests')),
       ),
-      latencyRow('varnish-backend-p95', 'Backend p95 Latency', backendP95, unit),
+      latencyRow('varnish-backend-p95', 'Backend p95 Latency', '캐시에 없는 요청의 95%가 끝나는 시간', backendP95, unit),
     ]
   }
 
@@ -1289,7 +1290,7 @@
     return {
       key,
       label,
-      info: range === 'monthly' ? '일별 최댓값의 중앙값입니다.' : undefined,
+      info: `동시 연결 최대 수와 한도${range === 'monthly' ? ' (일별 중앙값)' : ''}`,
       ...k8sHeadline(peak, limit),
       unit: 'count',
       series: [
@@ -1303,12 +1304,8 @@
     return { key, label, ...k8sHeadline(values), unit: 'percent', series: [{ label, values }] }
   }
 
-  function latencyRow(key: string, label: string, values: Array<number | null>, unit: Range): RowDef {
-    const info = {
-      hourly: undefined,
-      daily: '시간별 p95의 중앙값입니다. 잠깐 느려진 것은 드러나지 않습니다.',
-      monthly: '일별 p95의 중앙값입니다. 며칠만 느려진 것은 드러나지 않습니다.',
-    }[unit]
+  function latencyRow(key: string, label: string, meaning: string, values: Array<number | null>, unit: Range): RowDef {
+    const info = meaning + { hourly: '', daily: ' (시간별 중앙값)', monthly: ' (일별 중앙값)' }[unit]
     return { key, label, info, ...k8sHeadline(values), unit: 'ms', series: [{ label, values }] }
   }
 
