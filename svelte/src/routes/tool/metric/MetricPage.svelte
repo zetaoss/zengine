@@ -496,7 +496,7 @@
       {
         key: 'income',
         label: 'Income',
-        info: '광고 수익금(지급된 달 기준). 달러는 지급일 무렵의 환율과 수수료를 반영해 원화로 환산. 괄호 안은 실제 지급액. 평소 값은 24개월 합계',
+        info: '광고 수익금(지급된 달 기준). 달러는 지급일 무렵의 환율과 수수료를 반영해 원화로 환산. 괄호 안은 실제 지급액. 대표값은 24개월 합계',
         value: income.reduce<number>((total, v) => total + (v ?? 0), 0),
         slotValues: income,
         unit: 'money',
@@ -516,7 +516,7 @@
       {
         key: 'expense',
         label: 'Expense',
-        info: 'Cloud 비용에 세금 10%를 더한 금액. 괄호 안은 세전 금액. 평소 값은 24개월 합계',
+        info: 'Cloud 비용에 세금 10%를 더한 금액. 괄호 안은 세전 금액. 대표값은 24개월 합계',
         value: expense.reduce<number>((total, v) => total + (v ?? 0), 0),
         slotValues: expense,
         unit: 'money',
@@ -544,7 +544,7 @@
       {
         key: 'net-income',
         label: 'Net Income',
-        info: 'Income에서 Expense를 뺀 금액. 이번 달은 지금까지의 금액. 평소 값은 24개월 합계',
+        info: 'Income에서 Expense를 뺀 금액. 이번 달은 지금까지의 금액. 대표값은 24개월 합계',
         value: net.reduce<number>((total, v) => total + (v ?? 0), 0),
         slotValues: net,
         unit: 'money',
