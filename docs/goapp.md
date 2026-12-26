@@ -233,6 +233,8 @@ On SIGINT, SIGTERM or SIGQUIT (the stop signal the image inherits from php-fpm),
 
 The `daily` statistics tasks also run at 5 minutes past every hour; each task determines the collection time range internally.
 
+`/api/stat/money/monthly` estimates won amounts. Income is each month's USD payments, less a $5 wire fee per payment day, at 1% below the month's stored rate (the bank buys dollars below the market rate). Expense is the KRW cost plus 10% VAT. Other currencies are left out. Net is income less expense of the same calendar month, so AdSense earnings count in the month they are paid, not earned.
+
 ### Operations CLI
 
 ```bash
