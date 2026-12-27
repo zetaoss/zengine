@@ -17,6 +17,8 @@
   "prefs-loginmethods": "Login methods",
   "right-loginmethods-log": "View the login methods log",
   "zeta-loginmethods-mail-body-password-remove": "The password of the account $1 was removed. You now log in with your linked social account.\n\nIf you did not do this, tell an administrator.",
+  "zeta-google-search-loading": "Loading…",
+  "zeta-google-search-title": "Google results",
   "zeta-loginmethods-mail-body-link": "A $2 social account was linked to $1. If you did not do this, tell an administrator.",
   "zeta-loginmethods-mail-body-unlink": "The $2 social account was unlinked from the account $1.\n\nIf you did not do this, change your password and tell an administrator.",
   "zeta-loginmethods-mail-subject": "Your ZetaWiki login methods changed",

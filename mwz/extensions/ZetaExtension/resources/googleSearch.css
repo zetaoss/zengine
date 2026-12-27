@@ -1,0 +1,64 @@
+#zeta-google-search {
+	clear: both;
+	margin-top: 2rem;
+}
+
+#zeta-google-search .zeta-google-search-results {
+	min-height: 6rem;
+}
+
+#zeta-google-search .gsc-control-cse,
+#zeta-google-search .gsc-control-cse .gsc-table-result {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	font-family: inherit;
+}
+
+#zeta-google-search .gsc-webResult.gsc-result,
+#zeta-google-search .gsc-webResult.gsc-result:hover,
+#zeta-google-search .gsc-results .gsc-imageResult {
+	border-color: transparent;
+	background: transparent;
+}
+
+#zeta-google-search .gsc-above-wrapper-area,
+#zeta-google-search .gsc-table-result,
+#zeta-google-search .gsc-result-info,
+#zeta-google-search .gsc-orderby-label,
+#zeta-google-search .gs-webResult .gs-snippet,
+#zeta-google-search .gs-fileFormatType,
+#zeta-google-search .gs-no-results-result .gs-snippet {
+	border-color: var(--color-border);
+	background: transparent;
+	color: var(--color-foreground);
+}
+
+#zeta-google-search .gs-webResult div.gs-visibleUrl,
+#zeta-google-search .gcsc-find-more-on-google {
+	color: var(--color-muted-foreground);
+}
+
+#zeta-google-search .gs-webResult.gs-result a.gs-title,
+#zeta-google-search .gs-webResult.gs-result a.gs-title b {
+	color: light-dark(#0645ad, #8ab4f8);
+}
+
+#zeta-google-search .gsc-selected-option-container,
+#zeta-google-search .gsc-option-menu,
+#zeta-google-search .gsc-option-menu-item-highlighted {
+	border-color: var(--color-border);
+	background: var(--color-card);
+	color: var(--color-foreground);
+}
+
+#zeta-google-search .gsc-results .gsc-cursor-box .gsc-cursor-page {
+	border-color: transparent;
+	background: transparent;
+	color: light-dark(#0645ad, #8ab4f8);
+}
+
+#zeta-google-search .gsc-results .gsc-cursor-box .gsc-cursor-current-page {
+	color: var(--color-foreground);
+	font-weight: bold;
+}

@@ -42,6 +42,12 @@
   "ExtensionMessagesFiles": {
     "TagMagic": "magic/TagMagic.php"
   },
+  "config": {
+    "ZetaGoogleSearchEngineId": {
+      "value": "",
+      "description": "Google Programmable Search Engine ID whose results are added to Special:Search. Empty turns it off."
+    }
+  },
   "ExtensionFunctions": ["ZetaExtension\\Stat\\RequestKind::sendHeader"],
   "HookHandlers": {
     "preferences": {
@@ -59,6 +65,7 @@
     "PageDeleteComplete": "ZetaExtension\\Collection\\CollectionHooks::onPageDeleteComplete",
     "PageUndeleteComplete": "ZetaExtension\\Collection\\CollectionHooks::onPageUndeleteComplete",
     "PageMoveComplete": "ZetaExtension\\Collection\\CollectionHooks::onPageMoveComplete",
+    "SpecialSearchResultsAppend": "ZetaExtension\\Search\\GoogleSearchHooks::onSpecialSearchResultsAppend",
     "SpecialSearchNogomatch": "ZetaExtension\\WriteRequest\\SearchHooks::onSpecialSearchNogomatch",
     "ParserFirstCallInit": "ZetaExtension\\Tag\\Tag::onParserFirstCallInit",
     "PostLoginRedirect": "ZetaExtension\\Auth\\Hooks::onPostLoginRedirect",
@@ -135,6 +142,14 @@
   "GroupPermissions": {
     "sysop": {
       "loginmethods-log": true
+    }
+  },
+  "ResourceModules": {
+    "ext.zeta.googleSearch": {
+      "scripts": ["resources/googleSearch.js"]
+    },
+    "ext.zeta.googleSearch.styles": {
+      "styles": ["resources/googleSearch.css"]
     }
   },
   "ResourceFileModulePaths": {
