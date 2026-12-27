@@ -14,12 +14,12 @@ function load() {
 		searchCallbacks: {
 			web: {
 				ready(gname, query, promotions, results) {
+					clearTimeout(timer);
 					section.hidden = !results || results.length === 0;
 				},
 			},
 		},
 		initializationCallback() {
-			clearTimeout(timer);
 			target.textContent = '';
 			const api = window.google.search.cse.element;
 			api.render({

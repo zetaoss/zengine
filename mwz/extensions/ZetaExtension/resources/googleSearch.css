@@ -1,3 +1,7 @@
+.client-nojs #zeta-google-search {
+	display: none;
+}
+
 #zeta-google-search {
 	clear: both;
 	margin-top: 2rem;
@@ -41,7 +45,12 @@
 
 #zeta-google-search .gs-webResult.gs-result a.gs-title,
 #zeta-google-search .gs-webResult.gs-result a.gs-title b {
-	color: light-dark(#0645ad, #8ab4f8);
+	color: var(--color-link);
+}
+
+#zeta-google-search .gs-webResult.gs-result a.gs-title:hover,
+#zeta-google-search .gs-webResult.gs-result a.gs-title:hover b {
+	color: var(--color-link-hover);
 }
 
 #zeta-google-search .gsc-selected-option-container,
@@ -55,7 +64,7 @@
 #zeta-google-search .gsc-results .gsc-cursor-box .gsc-cursor-page {
 	border-color: transparent;
 	background: transparent;
-	color: light-dark(#0645ad, #8ab4f8);
+	color: var(--color-link);
 }
 
 #zeta-google-search .gsc-results .gsc-cursor-box .gsc-cursor-current-page {
