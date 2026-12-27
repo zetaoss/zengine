@@ -67,8 +67,6 @@ jobs:
             ${{ runner.os }}-checks-${{ matrix.group }}-${{ hashFiles('**/pnpm-lock.yaml', 'goapp/go.sum', 'mwz/extensions.lock') }}-
             ${{ runner.os }}-checks-${{ matrix.group }}-
       - run: make checks GROUP=${{ matrix.group }}
-        env:
-          CHECKS_CACHE_DIR: /tmp/no-results
 
   docker-build:
     if: github.event_name == 'pull_request'
