@@ -143,6 +143,25 @@ RUN set -eux \
     && ln -s ../../mwz/skins/ZetaSkin           /app/w/skins/ZetaSkin \
     && chown www-data:www-data -R /app/w
 
+# SyntaxHighlight starts its bundled Pygments once per code block. The bundle is a zip file, which Python has to
+# unpack and compile on every start. Unpacked and compiled here, it starts in less than half the time.
+RUN <<'EOF'
+set -eux
+cd /app/w/extensions/SyntaxHighlight_GeSHi/pygments
+python3 -c 'import zipfile; zipfile.ZipFile("pygmentize").extractall("lib")'
+rm lib/__main__.py
+python3 -m compileall -q --invalidation-mode unchecked-hash lib
+cat > pygmentize <<'PY'
+#!/usr/bin/python3 -IS
+import os.path
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), 'lib'))
+from pygments.cmdline import main
+sys.exit(main(sys.argv))
+PY
+./pygmentize -V | grep -F "Pygments version $(cat VERSION),"
+EOF
+
 # MediaWiki settings (docs/config.md). The deployment provides SiteSettings.php and SiteExtensionSettings.php.
 # Copied after the move, so a settings change does not rebuild the MediaWiki layer.
 COPY --link --chown=33:33 mwz/settings/LocalSettings.php mwz/settings/BaseSettings.php mwz/settings/BaseExtensionSettings.php /app/w/
