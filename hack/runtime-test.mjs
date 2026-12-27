@@ -221,10 +221,18 @@ const tests = {
   },
   "login page in a browser": () => browse(async (page) => {
     await page.route((url) => url.origin !== URL_BASE, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "outside" }));
+    // page.route() sees only the first request of a redirect chain, so the redirect to Google is stopped here.
+    let target;
+    await page.route("**/auth/redirect/google", async (route) => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      target = `${response.status()} ${response.headers().location}`;
+      await route.fulfill({ status: 200, contentType: "text/html", body: "outside" });
+    });
     await page.goto("/login");
     expectEqual(await page.getByRole("link", { name: "Log in with GitHub" }).getAttribute("href"), "/auth/redirect/github", "GitHub link");
     await page.getByRole("link", { name: "Login with Google" }).click();
-    await page.waitForURL((url) => url.host === "accounts.google.com");
+    await page.waitForURL("**/auth/redirect/google");
+    expect(target?.startsWith("302 https://accounts.google.com/"), `the Google button leads to ${target}`);
     await page.goto("/login");
     await page.getByRole("textbox", { name: "username" }).fill(USERNAME);
     await page.getByLabel("password").fill(PASSWORD);
