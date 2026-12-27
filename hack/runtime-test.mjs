@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -144,12 +145,34 @@ class Client {
     return data;
   }
 
+  async edit(title, text) {
+    const { query } = await this.api({ action: "query", meta: "tokens" });
+    const { edit } = await this.api({ action: "edit", title, text, token: query.tokens.csrftoken });
+    expectEqual(edit.result, "Success", `edit ${title}`);
+    return edit;
+  }
+
   async login() {
     const { query } = await this.api({ action: "query", meta: "tokens", type: "login" });
     const { clientlogin } = await this.api({
       action: "clientlogin", username: USERNAME, password: PASSWORD, logintoken: query.tokens.logintoken, loginreturnurl: `${URL_BASE}/`, rememberMe: "1",
     });
     expectEqual(clientlogin.status, "PASS", "login");
+  }
+}
+
+// Chrome is the browser that GitHub's runners have.
+async function browse(action) {
+  const { chromium } = createRequire(new URL("runtime-test/", import.meta.url))("playwright-core");
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" });
+  try {
+    const page = await browser.newPage({ baseURL: URL_BASE });
+    page.setDefaultTimeout(20_000);
+    // Answer the cookie consent dialog, which would cover the page.
+    await page.context().addCookies([{ name: "consent", value: "analytics_storage=denied&ad_storage=denied&ad_user_data=denied&ad_personalization=denied", url: URL_BASE }]);
+    await action(page);
+  } finally {
+    await browser.close();
   }
 }
 
@@ -180,13 +203,44 @@ const tests = {
   "binder from a saved page": async () => {
     const client = new Client();
     await client.login();
-    const { query } = await client.api({ action: "query", meta: "tokens" });
-    const { edit } = await client.api({ action: "edit", title: "Binder:Runtime test", text: "* [[Runtime A]]\n* [[Runtime B]]", token: query.tokens.csrftoken });
-    expectEqual(edit.result, "Success", "edit");
+    const edit = await client.edit("Binder:Runtime test", "* [[Runtime A]]\n* [[Runtime B]]");
     const { text } = await client.request("/api/binders");
     const binder = JSON.parse(text).find(({ id }) => id === edit.pageid);
     expectEqual(binder?.title, "Runtime_test", `binder ${edit.pageid} in ${text}`);
   },
+  "edited page": async () => {
+    const editor = new Client();
+    await editor.login();
+    const reader = new Client();
+    for (const text of ["First version", "Second version"]) {
+      await editor.edit("Runtime edit", text);
+      const page = await reader.request("/wiki/Runtime_edit");
+      expectEqual(page.status, 200, "page");
+      expect(page.text.includes(text), `a reader does not see "${text}" after the edit`);
+    }
+  },
+  "login page in a browser": () => browse(async (page) => {
+    await page.route((url) => url.origin !== URL_BASE, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "outside" }));
+    // page.route() sees only the first request of a redirect chain, so the redirect to Google is stopped here.
+    let target;
+    await page.route("**/auth/redirect/google", async (route) => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      target = `${response.status()} ${response.headers().location}`;
+      await route.fulfill({ status: 200, contentType: "text/html", body: "outside" });
+    });
+    await page.goto("/login");
+    expectEqual(await page.getByRole("link", { name: "Log in with GitHub" }).getAttribute("href"), "/auth/redirect/github", "GitHub link");
+    await page.getByRole("link", { name: "Login with Google" }).click();
+    await page.waitForURL("**/auth/redirect/google");
+    expect(target?.startsWith("302 https://accounts.google.com/"), `the Google button leads to ${target}`);
+    await page.goto("/login");
+    await page.getByRole("textbox", { name: "username" }).fill(USERNAME);
+    await page.getByLabel("password").fill(PASSWORD);
+    await page.getByRole("button", { name: "로그인", exact: true }).click();
+    await page.waitForURL((url) => url.pathname !== "/login");
+    const me = await (await page.request.get("/api/me")).json();
+    expectEqual(me.me?.name, USERNAME, "/api/me after the login form");
+  }),
   "article page with the skin": async () => {
     const client = new Client();
     const { query } = await client.api({ action: "query", list: "allpages", aplimit: "1" });
