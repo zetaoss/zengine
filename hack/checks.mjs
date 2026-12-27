@@ -44,6 +44,20 @@ async function checkExtension(run, path) {
   await run("composer", ["test"], { cwd: resolve(ROOT, path), fix: `cd ${path} && composer fix` });
 }
 
+// phpFiles lists the PHP files of this repository, new ones included and dependencies excluded.
+// Without -z, git escapes names such as Korean ones.
+function phpFiles() {
+  const git = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.php"], { cwd: ROOT, encoding: "utf8" });
+  if (git.status !== 0) throw new Error(`git ls-files: ${git.stderr}`);
+  return git.stdout.split("\0").filter((path) => path && existsSync(resolve(ROOT, path)));
+}
+
+// PHPUnit loads only the files its tests use. php -l takes several files since PHP 8.3; older versions check only the first.
+async function checkPhpSyntax(run) {
+  await run("php", ["-r", "exit(PHP_VERSION_ID >= 80300 ? 0 : 1);"], { fix: "install PHP 8.3 or later" });
+  await run("php", ["-l", ...phpFiles().map((path) => `./${path}`)]);
+}
+
 async function checkMainSvelte(run) {
   await run("node", ["hack/svelte-common-deps.mjs"]);
   await run("node", ["hack/check-shared.mjs"]);
@@ -88,6 +102,7 @@ const cachedChecks = [
   { name: "check-mw-extensions", group: "svelte", paths: ["mwz/extensions.yaml", "mwz/extensions.lock", "hack/extensions.mjs", "hack/package.json", "hack/pnpm-lock.yaml"], action: checkMwExtensions },
   { name: "check-menu", group: "svelte", paths: ["Dockerfile", "mwz/patches", "mwz/settings/BaseSettings.php", "mwz/skins/ZetaSkin", "svelte/src/lib/components/navbar/UserMenu.svelte", "hack/check-menu", "hack/check-menu.mjs"], action: checkMenu },
   { name: "check-release", group: "svelte", paths: ["hack/release.mjs", "hack/release.test.mjs"], action: checkRelease },
+  { name: "check-php-syntax", group: "php", paths: phpFiles, action: checkPhpSyntax },
   { name: "check-extension", group: "php", paths: ["mwz/extensions/ZetaExtension"], action: (run) => checkExtension(run, "mwz/extensions/ZetaExtension") },
   { name: "check-skin", group: "php", paths: ["mwz/skins/ZetaSkin"], action: (run) => checkExtension(run, "mwz/skins/ZetaSkin") },
   { name: "check-main-svelte", group: "svelte", paths: ["svelte", "mwz/skins/ZetaSkin/svelte/src", "mwz/skins/ZetaSkin/svelte/package.json", "hack/svelte-common-deps.mjs", "hack/check-shared.mjs", "pnpm-lock.yaml", "package.json"], action: checkMainSvelte },
@@ -129,7 +144,7 @@ function cacheKey(check) {
   hash.update(toolVersions);
   hashPath(hash, resolve(ROOT, "Makefile"));
   hashPath(hash, resolve(ROOT, "hack/checks.mjs"));
-  for (const path of check.paths) hashPath(hash, resolve(ROOT, path));
+  for (const path of typeof check.paths === "function" ? check.paths() : check.paths) hashPath(hash, resolve(ROOT, path));
   return hash.digest("hex");
 }
 
@@ -238,7 +253,7 @@ if (target === "checks") {
 } else if (target === "clear") {
   clearCache();
 } else if (target === "check-php") {
-  await runDirect(checksByName.get("check-extension"), checksByName.get("check-skin"));
+  await runDirect(checksByName.get("check-php-syntax"), checksByName.get("check-extension"), checksByName.get("check-skin"));
 } else if (target === "check-svelte") {
   await runDirect(checksByName.get("check-main-svelte"), checksByName.get("check-skin-svelte"));
 } else if (checksByName.has(target)) {

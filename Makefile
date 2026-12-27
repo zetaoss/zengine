@@ -7,7 +7,8 @@ version-sync:
 
 # checks hierarchy
 # GROUP            TARGET              CACHE PATHS                    CHECKS
-# check-php        check-extension     ZetaExtension                  lint
+# check-php        check-php-syntax    every PHP file here            php -l
+#                  check-extension     ZetaExtension                  lint
 #                  check-skin          ZetaSkin                       lint
 # check-svelte     check-main-svelte   main svelte                    deps, install, peers, lint, svelte-check
 #                  check-skin-svelte   skin svelte, shared svelte     install, peers, lint, type-check
@@ -46,6 +47,10 @@ extensions-lock:
 .PHONY: check-php
 check-php:
 	node hack/checks.mjs check-php
+
+.PHONY: check-php-syntax
+check-php-syntax:
+	node hack/checks.mjs check-php-syntax
 
 .PHONY: check-extension
 check-extension:
