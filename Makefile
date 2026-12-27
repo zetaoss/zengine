@@ -111,10 +111,10 @@ menu-fixture:
 	docker build --target base -t zengine-base:menu-fixture .
 	node hack/check-menu.mjs --update zengine-base:menu-fixture
 
-# Start the production image with an empty database and test it (docs/runtime-test.md).
+# Start the production image with an empty database and test it (docs/runtime-test.md). KEEP=1 leaves the containers.
 .PHONY: runtime-test
 runtime-test:
 	docker build --target prod -t zengine:runtime-test .
-	node hack/runtime-test.mjs up
-	node hack/runtime-test.mjs test zengine:runtime-test
-	node hack/runtime-test.mjs down
+	@set -e; trap 'test -n "$(KEEP)" || node hack/runtime-test.mjs down' EXIT; \
+		node hack/runtime-test.mjs up; \
+		node hack/runtime-test.mjs test zengine:runtime-test

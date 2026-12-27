@@ -158,7 +158,10 @@ const tests = {
     const client = new Client();
     const { query } = await client.api({ action: "query", meta: "siteinfo", siprop: "extensions" });
     const names = query.extensions.map(({ name }) => name);
-    for (const name of ["ZetaExtension", "ZetaSkin", "SyntaxHighlight", "OAuth", "MsUpload"]) expect(names.includes(name), `${name} is not loaded: ${names}`);
+    const expected = JSON.parse(readFileSync(resolve(FILES, "extensions.json"), "utf8"));
+    const missing = expected.filter((name) => !names.includes(name));
+    const extra = names.filter((name) => !expected.includes(name));
+    expect(!missing.length && !extra.length, `extensions differ from hack/runtime-test/extensions.json: missing [${missing}], extra [${extra}]`);
     const { parse } = await client.api({
       action: "parse", contentmodel: "wikitext", text: '<syntaxhighlight lang="php" run="1" notebook="n">echo 1;</syntaxhighlight>',
     });
@@ -190,7 +193,7 @@ const tests = {
     const page = await client.request(`/wiki/${encodeURIComponent(query.allpages[0].title.replaceAll(" ", "_"))}`);
     expectEqual(page.status, 200, "article");
     const assets = [...page.text.matchAll(/\/w\/skins\/ZetaSkin\/dist\/app\.[^"]+\.(?:css|js)/g)].map(([path]) => path);
-    expect(assets.length >= 2, `skin assets in the page: ${assets}`);
+    for (const type of [".css", ".js"]) expect(assets.some((path) => path.endsWith(type)), `no skin ${type} in the page: ${assets}`);
     for (const path of new Set(assets)) expectEqual((await client.request(path)).status, 200, path);
   },
   "social login start": async () => {
@@ -198,10 +201,11 @@ const tests = {
     const { status, headers } = await client.request("/auth/redirect/google");
     expectEqual(status, 302, "redirect");
     const target = new URL(headers.get("location"));
-    expectEqual(target.host, "accounts.google.com", "provider");
+    expectEqual(target.origin + target.pathname, "https://accounts.google.com/o/oauth2/v2/auth", "authorization URL");
     expectEqual(target.searchParams.get("client_id"), "test-client", "client_id");
     expectEqual(target.searchParams.get("redirect_uri"), `${URL_BASE}/auth/callback/google`, "redirect_uri");
     const cookie = JSON.parse(Buffer.from(client.cookies.get("social_oauth") ?? "", "base64url").toString() || "{}");
+    expectEqual(cookie.provider, "google", "provider in the cookie");
     expect(cookie.state && cookie.state === target.searchParams.get("state"), "state differs between the cookie and the URL");
   },
 };
