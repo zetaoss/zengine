@@ -119,6 +119,7 @@ menu-fixture:
 # Start the production image with an empty database and test it (docs/runtime-test.md). KEEP=1 leaves the containers.
 .PHONY: runtime-test
 runtime-test:
+	pnpm -C hack/runtime-test install --frozen-lockfile
 	docker build --target prod -t zengine:runtime-test .
 	@set -e; trap 'test -n "$(KEEP)" || node hack/runtime-test.mjs down' EXIT; \
 		node hack/runtime-test.mjs up; \

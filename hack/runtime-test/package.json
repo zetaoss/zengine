@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Dependencies of hack/runtime-test.mjs, apart from hack/package.json, which the image build reads",
+  "dependencies": {
+    "playwright-core": "1.59.1"
+  }
+}

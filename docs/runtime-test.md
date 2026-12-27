@@ -9,6 +9,8 @@ It covers what this repository adds to MediaWiki, not MediaWiki itself:
 | extensions and patches | The loaded extensions are exactly those in `hack/runtime-test/extensions.json` (update it when `BaseExtensionSettings.php` changes), and the SyntaxHighlight patch keeps our extra attributes |
 | login and session | `clientlogin`, as the login page calls it, gives a session that `/api/me` recognizes; the cookie name and session store come from `BaseSettings.php` |
 | binder from a saved page | Saving a binder page runs the ZetaExtension hook, and `/api/binders` lists it |
+| edited page | A reader sees each edit at once |
+| login page in a browser | The login form signs in, and the Google button leaves for Google (answered by the test). Uses Chrome; set `CHROME=<path>` if it is not installed as `google-chrome` |
 | article page with the skin | An article renders with ZetaSkin, and its built CSS and JS are served |
 | social login start | `/auth/redirect/google` sends the browser to Google's authorization URL with the same state as in the cookie; Google is not contacted |
 

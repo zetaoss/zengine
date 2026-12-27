@@ -78,6 +78,11 @@ jobs:
       # In the background, so the database is ready when the build ends.
       - name: Start runtime test services
         run: nohup node hack/runtime-test.mjs up > /tmp/runtime-test-up.log 2>&1 &
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.7.0
+      - name: Install runtime test dependencies
+        run: pnpm -C hack/runtime-test install --frozen-lockfile
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
         with:
