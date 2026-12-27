@@ -26,6 +26,8 @@
   --color-progressive--active: #2a4b8d;
   --color-destructive: #d03;
   --color-destructive--hover: #ff4242;
+  --color-error: #bf3c2c;
+  --color-warning: #886425;
   --color-success: #14866d;
 
   --color-content-added: #096450;
