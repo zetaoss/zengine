@@ -35,6 +35,16 @@ fieldset {
   }
 }
 
+.cdx-button:disabled,
+.mw-ui-button:not(.mw-ui-quiet):disabled {
+  opacity: 1;
+}
+
+body .mw-ui-button:not(.mw-ui-quiet):disabled {
+  border-color: transparent;
+  color: var(--color-disabled-emphasized);
+}
+
 #mw-content-text form {
   input[type='submit'],
   button[type='submit']:not(.oo-ui-buttonElement-button) {
