@@ -1,13 +1,21 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { availableParallelism } from "node:os";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const CACHE_DIR = process.env.CHECKS_CACHE_DIR || resolve(ROOT, ".checks");
+// Worktrees share the .checks of the main checkout, so content that passed in one is skipped in the others.
+const CACHE_DIR = process.env.CHECKS_CACHE_DIR || resolve(mainCheckout(), ".checks");
+const KEPT_RESULTS = 20;
 const IGNORED_DIRECTORIES = new Set([".checks", ".git", ".svelte-kit", "bin", "dist", "node_modules", "tmp", "vendor"]);
+
+function mainCheckout() {
+  const git = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: ROOT, encoding: "utf8" });
+  const dir = git.status === 0 ? git.stdout.trim() : "";
+  return dir.endsWith("/.git") ? dirname(dir) : ROOT;
+}
 
 class CheckFailed extends Error {
   constructor(status, fix) {
@@ -102,7 +110,7 @@ function hashPath(hash, path) {
   const stat = statSync(path);
   if (stat.isFile()) {
     if (!path.endsWith(".md")) {
-      hash.update(`${path}\0`);
+      hash.update(`${relative(ROOT, path)}\0`);
       hash.update(readFileSync(path));
     }
     return;
@@ -136,11 +144,21 @@ class Buffer {
   }
 }
 
-// runOne runs a check unless its inputs are unchanged since it last passed, and returns its result.
+// recordPass marks the inputs of a check as passed and drops its least recently used marks.
+function recordPass(dir, key) {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(resolve(dir, key), "");
+  const marks = readdirSync(dir).map((name) => ({ path: resolve(dir, name), used: statSync(resolve(dir, name), { throwIfNoEntry: false })?.mtimeMs ?? 0 }));
+  for (const { path } of marks.sort((a, b) => b.used - a.used).slice(KEPT_RESULTS)) rmSync(path, { force: true });
+}
+
+// runOne runs a check unless it already passed with the same inputs, and returns its result.
 async function runOne(check, useCache, out) {
-  const hashFile = resolve(CACHE_DIR, `${check.name}.hash`);
+  const dir = resolve(CACHE_DIR, check.name);
   const key = useCache ? cacheKey(check) : "";
-  if (useCache && existsSync(hashFile) && readFileSync(hashFile, "utf8") === key) {
+  if (useCache && existsSync(resolve(dir, key))) {
+    const now = new Date();
+    utimesSync(resolve(dir, key), now, now);
     return { check, skipped: true };
   }
   const started = Date.now();
@@ -149,10 +167,7 @@ async function runOne(check, useCache, out) {
   } catch (err) {
     return { check, err, seconds: (Date.now() - started) / 1000 };
   }
-  if (useCache) {
-    mkdirSync(CACHE_DIR, { recursive: true });
-    writeFileSync(hashFile, key);
-  }
+  if (useCache) recordPass(dir, key);
   return { check, seconds: (Date.now() - started) / 1000 };
 }
 
@@ -169,7 +184,7 @@ async function runAll(useCache, group) {
       const out = new Buffer();
       const result = await runOne(check, useCache, out);
       if (result.skipped) {
-        console.log(`⏭️  ${check.name}: no changes, skip`);
+        console.log(`⏭️  ${check.name}: passed before with the same files, skip`);
         continue;
       }
       const mark = result.err ? "❌" : "✔️ ";
