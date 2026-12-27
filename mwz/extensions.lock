@@ -28,6 +28,10 @@
   repo: https://github.com/wikimedia/mediawiki-extensions-OAuth.git
   tag: REL1_47
   commit: 18c94fabd7be93a27d55da35dcf1964745505a74
+- name: QuickInstantCommons
+  repo: https://github.com/wikimedia/mediawiki-extensions-QuickInstantCommons.git
+  tag: REL1_47
+  commit: ec348c0336db2f0e0ce988889cc54f9ccf8b60ba
 - name: Score
   repo: https://github.com/wikimedia/mediawiki-extensions-Score.git
   tag: REL1_47

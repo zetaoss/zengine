@@ -38,6 +38,7 @@ wfLoadExtension('CrawlerProtection');
 wfLoadExtension('EmbedVideo');
 wfLoadExtension('MsUpload');
 wfLoadExtension('OAuth');
+wfLoadExtension('QuickInstantCommons');
 wfLoadExtension('SimpleMaps');
 wfLoadExtension('SimpleMarkdown');
 wfLoadExtension('SimpleMathJax');

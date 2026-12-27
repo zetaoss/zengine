@@ -87,7 +87,6 @@ $wgCdnServers = array_map(
 // ---- uploads ----
 $wgEnableUploads     = true;
 $wgUseImageMagick    = true;
-$wgUseInstantCommons = true;
 
 $wgMaxUploadSize                = 8388608; # 8Mi
 $wgAllowCopyUploads             = true;

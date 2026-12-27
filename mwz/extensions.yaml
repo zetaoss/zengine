@@ -27,6 +27,9 @@
 - name: OAuth
   repo: https://github.com/wikimedia/mediawiki-extensions-OAuth.git
   tag: REL1_47
+- name: QuickInstantCommons
+  repo: https://github.com/wikimedia/mediawiki-extensions-QuickInstantCommons.git
+  tag: REL1_47
 - name: Score
   repo: https://github.com/wikimedia/mediawiki-extensions-Score.git
   tag: REL1_47
