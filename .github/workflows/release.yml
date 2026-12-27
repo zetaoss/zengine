@@ -19,6 +19,7 @@ jobs:
       pull-requests: read
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      build: ${{ steps.version.outputs.build }}
       release: ${{ steps.version.outputs.release }}
       digest: ${{ steps.build.outputs.digest }}
     steps:
@@ -92,5 +93,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.docker-push.outputs.tag }}
+          BUILD: ${{ needs.docker-push.outputs.build }}
           DIGEST: ${{ needs.docker-push.outputs.digest }}
         run: node hack/release.mjs publish
