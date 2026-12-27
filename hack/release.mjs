@@ -37,7 +37,7 @@ async function hasMinorLabel({ git, pullsOf }, latest, sha) {
   const commits = git("rev-list", "--first-parent", `${latest}..${sha}`).split("\n").filter(Boolean);
   for (const commit of commits) {
     const subject = git("log", "-1", "--format=%s", commit);
-    const pulls = await pullsOf(commit, / \(#\d+\)$/.test(subject));
+    const pulls = await pullsOf(commit, subject);
     if (pulls.some((pull) => pull.labels.some((label) => label.name === "minor"))) return true;
   }
   return false;
@@ -68,15 +68,16 @@ export async function plan(deps, sha) {
   return { tag, build: true, release: true };
 }
 
-export async function publish(deps, { sha, tag, digest }) {
+export async function publish(deps, { sha, tag, build, digest }) {
   const { git, imageOf, releaseExists, createRelease } = deps;
+  if (build && !digest) throw new Error(`this run built ${tag} but its image digest is missing`);
   const { latest, latestSha } = latestRelease(git, sha);
   if (latestSha === sha && latest !== tag) throw new Error(`${sha} is already released as ${latest}, not ${tag}`);
   const existing = tagCommit(git, tag);
   if (existing && existing !== sha) throw new Error(`${tag} already exists on ${existing}, not ${sha}`);
   const image = await imageOf(tag);
   if (!image) throw new Error(`the image of ${tag} is missing`);
-  if (digest && image.digest !== digest) {
+  if (build && image.digest !== digest) {
     throw new Error(`the image of ${tag} changed since this run built it (${digest} to ${image.digest}); rerun all jobs`);
   }
   requireRevision(image, tag, sha);
@@ -107,19 +108,35 @@ function missing(error, pattern) {
   throw error;
 }
 
-export function mergedPulls(pulls, commit, expected) {
-  const merged = pulls.filter((pull) => pull.merged_at && pull.merge_commit_sha === commit);
-  if (expected && !merged.length) throw new Error(`GitHub lists no merged pull request for ${commit}`);
-  return merged;
+export async function mergedPulls({ listPulls, getPull }, commit, subject, { attempts = 4, delay = 5000 } = {}) {
+  const isMerged = (pull) => pull?.merged_at && pull.merge_commit_sha === commit;
+  for (let attempt = 1; ; attempt++) {
+    const merged = (await listPulls(commit)).filter(isMerged);
+    if (merged.length) return merged;
+    if (attempt >= attempts) break;
+    await sleep(delay);
+  }
+  const number = subject.match(/\(#(\d+)\)$/)?.[1];
+  const pull = number ? await getPull(number) : null;
+  if (isMerged(pull)) return [pull];
+  console.log(`no merged pull request found for ${commit}; treated as a direct push`);
+  return [];
 }
 
 function realDeps(repository) {
   const image = `ghcr.io/${repository}`;
   const inspect = (tag, format) => JSON.parse(exec("docker", ["buildx", "imagetools", "inspect", `${image}:${tag}`, "--format", format]));
+  const listPulls = (commit) => retry(() => JSON.parse(exec("gh", ["api", `repos/${repository}/commits/${commit}/pulls?per_page=100`])));
+  const getPull = (number) => retry(() => {
+    try {
+      return JSON.parse(exec("gh", ["api", `repos/${repository}/pulls/${number}`]));
+    } catch (error) {
+      return missing(error, /HTTP 404/);
+    }
+  });
   return {
     git: (...args) => exec("git", args),
-    pullsOf: (commit, expected) => retry(() => mergedPulls(
-      JSON.parse(exec("gh", ["api", `repos/${repository}/commits/${commit}/pulls?per_page=100`])), commit, expected)),
+    pullsOf: (commit, subject) => mergedPulls({ listPulls, getPull }, commit, subject),
     imageOf: (tag) => retry(() => {
       try {
         const { digest } = inspect(tag, "{{json .Manifest}}");
@@ -142,14 +159,14 @@ function realDeps(repository) {
 }
 
 async function main([command]) {
-  const { GITHUB_REPOSITORY, GITHUB_SHA: sha, GITHUB_OUTPUT, TAG: tag, DIGEST: digest } = process.env;
+  const { GITHUB_REPOSITORY, GITHUB_SHA: sha, GITHUB_OUTPUT, TAG: tag, BUILD: build, DIGEST: digest } = process.env;
   const deps = realDeps(GITHUB_REPOSITORY);
   if (command === "plan") {
     const result = await plan(deps, sha);
     console.log(result);
     if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, Object.entries(result).map(([key, value]) => `${key}=${value}\n`).join(""));
   } else if (command === "publish") {
-    console.log(await publish(deps, { sha, tag, digest }) ? `released ${tag}` : `${tag} is already released`);
+    console.log(await publish(deps, { sha, tag, build: build === "true", digest }) ? `released ${tag}` : `${tag} is already released`);
   } else {
     throw new Error("usage: node hack/release.mjs plan|publish");
   }

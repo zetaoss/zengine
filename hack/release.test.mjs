@@ -37,10 +37,7 @@ function setup(t) {
   };
   const deps = {
     git,
-    pullsOf: async (sha, expected) => {
-      if (expected && !pulls[sha]) throw new Error("GitHub API error");
-      return pulls[sha] ?? [];
-    },
+    pullsOf: async (sha) => pulls[sha] ?? [],
     imageOf: async (tag) => images[tag] ?? null,
     releaseExists: async (tag) => releases.has(tag),
     createRelease: async (tag, sha) => {
@@ -111,7 +108,8 @@ test("label lookup errors and a repository without tags fail", async (t) => {
   await assert.rejects(plan(s.deps, first), /no v0\.x\.y tag/);
   s.release(first, "v0.11.1");
   const sha = s.commit("b (#2)");
-  await assert.rejects(plan(s.deps, sha), /GitHub API error/);
+  const pullsOf = async () => { throw new Error("GitHub API error"); };
+  await assert.rejects(plan({ ...s.deps, pullsOf }, sha), /GitHub API error/);
 });
 
 test("a rerun of an older commit fails, released or not", async (t) => {
@@ -142,7 +140,7 @@ test("rerunning the latest release", async (t) => {
   assert.deepEqual(await plan(s.deps, sha), { tag: "v0.11.1", build: false, release: false });
   s.releases.clear();
   assert.deepEqual(await plan(s.deps, sha), { tag: "v0.11.1", build: false, release: true });
-  assert.equal(await publish(s.deps, { sha, tag: "v0.11.1", digest: "" }), true);
+  assert.equal(await publish(s.deps, { sha, tag: "v0.11.1", build: false, digest: "" }), true);
   s.releases.clear();
   s.images["v0.11.1"].revision = "other";
   await assert.rejects(plan(s.deps, sha), /built from other/);
@@ -162,13 +160,13 @@ test("publish creates the tag, reuses it on the same commit, refuses another com
   const sha = s.commit("b (#2)", []);
   const { tag } = await plan(s.deps, sha);
   const digest = s.build(sha, tag);
-  assert.equal(await publish(s.deps, { sha, tag, digest }), true);
+  assert.equal(await publish(s.deps, { sha, tag, build: true, digest }), true);
   assert.equal(s.git("rev-parse", `${tag}^{commit}`), sha);
-  assert.equal(await publish(s.deps, { sha, tag, digest }), false);
+  assert.equal(await publish(s.deps, { sha, tag, build: true, digest }), false);
   s.releases.delete(tag);
-  assert.equal(await publish(s.deps, { sha, tag, digest }), true);
+  assert.equal(await publish(s.deps, { sha, tag, build: true, digest }), true);
   const next = s.commit("c (#3)", []);
-  await assert.rejects(publish(s.deps, { sha: next, tag, digest }), /already exists/);
+  await assert.rejects(publish(s.deps, { sha: next, tag, build: true, digest }), /already exists/);
 });
 
 test("two commits build the same version, then only the first one's publish is rerun", async (t) => {
@@ -181,7 +179,7 @@ test("two commits build the same version, then only the first one's publish is r
   const planB = await plan(s.deps, b);
   assert.equal(planB.tag, planA.tag);
   s.build(b, planB.tag);
-  await assert.rejects(publish(s.deps, { sha: a, tag: planA.tag, digest: digestA }), /rerun all jobs/);
+  await assert.rejects(publish(s.deps, { sha: a, tag: planA.tag, build: true, digest: digestA }), /rerun all jobs/);
   assert.equal(s.git("tag", "--list", planA.tag), "");
 });
 
@@ -194,15 +192,41 @@ test("a commit never gets two versions", async (t) => {
   s.pulls[sha] = [{ labels: [{ name: "minor" }] }];
   const second = await plan(s.deps, sha);
   assert.equal(second.tag, "v0.12.0");
-  await publish(s.deps, { sha, tag: second.tag, digest: s.build(sha, second.tag) });
-  await assert.rejects(publish(s.deps, { sha, tag: first.tag, digest }), /already released as v0\.12\.0/);
+  await publish(s.deps, { sha, tag: second.tag, build: true, digest: s.build(sha, second.tag) });
+  await assert.rejects(publish(s.deps, { sha, tag: first.tag, build: true, digest }), /already released as v0\.12\.0/);
 });
 
-test("merged pull requests of a commit", () => {
-  const pull = { merged_at: "x", merge_commit_sha: "a", labels: [] };
-  assert.deepEqual(mergedPulls([pull, { ...pull, merged_at: null }, { ...pull, merge_commit_sha: "b" }], "a", true), [pull]);
-  assert.deepEqual(mergedPulls([], "a", false), []);
-  assert.throws(() => mergedPulls([], "a", true), /no merged pull request/);
+test("a built image needs its digest", async (t) => {
+  const s = setup(t);
+  s.release(s.commit("a"), "v0.11.1");
+  const sha = s.commit("b (#2)", []);
+  s.build(sha, "v0.11.2");
+  for (const digest of ["", undefined]) {
+    await assert.rejects(publish(s.deps, { sha, tag: "v0.11.2", build: true, digest }), /digest is missing/);
+  }
+  assert.equal(s.git("tag", "--list", "v0.11.2"), "");
+});
+
+test("merged pull requests of a commit", async () => {
+  const pull = { number: 5, merged_at: "x", merge_commit_sha: "a", labels: [] };
+  const find = async (subject, lists, byNumber = {}) => {
+    const calls = { list: 0, get: 0 };
+    const listPulls = async () => lists[Math.min(calls.list++, lists.length - 1)];
+    const getPull = async (number) => { calls.get++; return byNumber[number] ?? null; };
+    return { found: await mergedPulls({ listPulls, getPull }, "a", subject, { delay: 0 }), calls };
+  };
+  const others = [{ ...pull, merged_at: null }, { ...pull, merge_commit_sha: "b" }];
+
+  assert.deepEqual(await find("x (#5)", [[pull, ...others]]), { found: [pull], calls: { list: 1, get: 0 } });
+  assert.deepEqual(await find("edited title", [[], others, [pull]]), { found: [pull], calls: { list: 3, get: 0 } });
+  assert.deepEqual(await find("x (#5)", [[]], { 5: pull }), { found: [pull], calls: { list: 4, get: 1 } });
+  assert.deepEqual(await find("direct (#5)", [[]], { 5: others[1] }), { found: [], calls: { list: 4, get: 1 } });
+  assert.deepEqual(await find("direct (#9)", [[]]), { found: [], calls: { list: 4, get: 1 } });
+  assert.deepEqual(await find("direct", [[]]), { found: [], calls: { list: 4, get: 0 } });
+
+  const down = async () => { throw new Error("down"); };
+  await assert.rejects(mergedPulls({ listPulls: down }, "a", "x", { delay: 0 }), /down/);
+  await assert.rejects(mergedPulls({ listPulls: async () => [], getPull: down }, "a", "x (#5)", { delay: 0 }), /down/);
 });
 
 test("retry gives up with the last error", async () => {
