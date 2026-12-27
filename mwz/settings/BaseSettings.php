@@ -68,7 +68,7 @@ $wgUseParsoidParser      = false;
 $wgMemCachedServers      = [];
 
 $wgCacheDirectory                 = "$IP/cache";
-$wgLocalisationCacheConf['store'] = 'files';
+$wgLocalisationCacheConf['store'] = 'array';
 
 $wgJobRunRate             = 0;
 
