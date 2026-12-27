@@ -10,6 +10,8 @@
 
 Korean core message overrides are registered with MediaWiki's `MessagesPreLoad` hook in `mwz/settings/BaseSettings.php`.
 
+The image also unpacks and compiles the Pygments bundled with SyntaxHighlight (`Dockerfile`, `prod` stage), because it starts once per code block. `pygments/pygmentize` stays the program that the extension runs, so `$wgPygmentizePath` is not set.
+
 ## Updating a patch
 
 Extract the original file from the MediaWiki image (`mediawiki:<version>-fpm`) or the installed extension. Put it under `a/<path>` and `b/<path>`, edit the copy under `b`, then create the diff:
