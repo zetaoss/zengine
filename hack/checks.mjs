@@ -45,16 +45,17 @@ async function checkExtension(run, path) {
 }
 
 // phpFiles lists the PHP files of this repository, new ones included and dependencies excluded.
+// Without -z, git escapes names such as Korean ones.
 function phpFiles() {
-  const git = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "*.php"], { cwd: ROOT, encoding: "utf8" });
+  const git = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.php"], { cwd: ROOT, encoding: "utf8" });
   if (git.status !== 0) throw new Error(`git ls-files: ${git.stderr}`);
-  return git.stdout.split("\n").filter((path) => path && existsSync(resolve(ROOT, path)));
+  return git.stdout.split("\0").filter((path) => path && existsSync(resolve(ROOT, path)));
 }
 
 // PHPUnit loads only the files its tests use. php -l takes several files since PHP 8.3; older versions check only the first.
 async function checkPhpSyntax(run) {
   await run("php", ["-r", "exit(PHP_VERSION_ID >= 80300 ? 0 : 1);"], { fix: "install PHP 8.3 or later" });
-  await run("php", ["-l", ...phpFiles()]);
+  await run("php", ["-l", ...phpFiles().map((path) => `./${path}`)]);
 }
 
 async function checkMainSvelte(run) {
