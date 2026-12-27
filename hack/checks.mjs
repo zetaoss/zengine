@@ -64,7 +64,8 @@ async function checkSvelteProject(run, path, typeCheck) {
 async function checkGoapp(run) {
   const cwd = resolve(ROOT, "goapp");
   await run("make", ["lint"], { cwd });
-  await run("go", ["test", "./..."], { cwd });
+  // Go's own test cache ignores changes to files outside goapp, such as the Svelte routes a test reads.
+  await run("go", ["test", "-count=1", "./..."], { cwd });
 }
 
 // mwz/extensions.yaml is valid and mwz/extensions.lock matches it.
@@ -89,9 +90,9 @@ const cachedChecks = [
   { name: "check-release", group: "svelte", paths: ["hack/release.mjs", "hack/release.test.mjs"], action: checkRelease },
   { name: "check-extension", group: "php", paths: ["mwz/extensions/ZetaExtension"], action: (run) => checkExtension(run, "mwz/extensions/ZetaExtension") },
   { name: "check-skin", group: "php", paths: ["mwz/skins/ZetaSkin"], action: (run) => checkExtension(run, "mwz/skins/ZetaSkin") },
-  { name: "check-main-svelte", group: "svelte", paths: ["svelte", "mwz/skins/ZetaSkin/svelte/src", "hack/svelte-common-deps.mjs", "hack/check-shared.mjs", "pnpm-lock.yaml", "package.json"], action: checkMainSvelte },
+  { name: "check-main-svelte", group: "svelte", paths: ["svelte", "mwz/skins/ZetaSkin/svelte/src", "mwz/skins/ZetaSkin/svelte/package.json", "hack/svelte-common-deps.mjs", "hack/check-shared.mjs", "pnpm-lock.yaml", "package.json"], action: checkMainSvelte },
   { name: "check-skin-svelte", group: "svelte", paths: ["mwz/skins/ZetaSkin/svelte", "svelte/src/shared", "pnpm-lock.yaml", "package.json"], action: (run) => checkSvelteProject(run, "mwz/skins/ZetaSkin/svelte", "type-check") },
-  { name: "check-goapp", group: "goapp", paths: ["goapp", ".golangci.yml"], action: checkGoapp },
+  { name: "check-goapp", group: "goapp", paths: ["goapp", ".golangci.yml", "svelte/src/routes"], action: checkGoapp },
 ];
 
 const checksByName = new Map(cachedChecks.map((check) => [check.name, check]));
@@ -109,10 +110,9 @@ function hashPath(hash, path) {
   if (!existsSync(path)) return;
   const stat = statSync(path);
   if (stat.isFile()) {
-    if (!path.endsWith(".md")) {
-      hash.update(`${relative(ROOT, path)}\0`);
-      hash.update(readFileSync(path));
-    }
+    // The executable bits count for every file, because minus-x checks them.
+    hash.update(`${relative(ROOT, path)}\0${stat.mode & 0o111}\0`);
+    if (!path.endsWith(".md")) hash.update(readFileSync(path));
     return;
   }
   if (!stat.isDirectory()) return;
@@ -152,22 +152,31 @@ function recordPass(dir, key) {
   for (const { path } of marks.sort((a, b) => b.used - a.used).slice(KEPT_RESULTS)) rmSync(path, { force: true });
 }
 
+// passedBefore reports whether the inputs have a mark, and renews it. Another worktree may drop the mark at any time.
+function passedBefore(path) {
+  const now = new Date();
+  try {
+    utimesSync(path, now, now);
+    return true;
+  } catch (err) {
+    if (err.code === "ENOENT") return false;
+    throw err;
+  }
+}
+
 // runOne runs a check unless it already passed with the same inputs, and returns its result.
 async function runOne(check, useCache, out) {
   const dir = resolve(CACHE_DIR, check.name);
   const key = useCache ? cacheKey(check) : "";
-  if (useCache && existsSync(resolve(dir, key))) {
-    const now = new Date();
-    utimesSync(resolve(dir, key), now, now);
-    return { check, skipped: true };
-  }
+  if (useCache && passedBefore(resolve(dir, key))) return { check, skipped: true };
   const started = Date.now();
   try {
     await check.action(runner(out));
   } catch (err) {
     return { check, err, seconds: (Date.now() - started) / 1000 };
   }
-  if (useCache) recordPass(dir, key);
+  // Files edited during the check may not be the ones that passed.
+  if (useCache && cacheKey(check) === key) recordPass(dir, key);
   return { check, seconds: (Date.now() - started) / 1000 };
 }
 
