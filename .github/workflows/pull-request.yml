@@ -71,9 +71,13 @@ jobs:
   docker-build:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+      # In the background, so the database is ready when the build ends.
+      - name: Start runtime test services
+        run: nohup node hack/runtime-test.mjs up > /tmp/runtime-test-up.log 2>&1 &
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
         with:
@@ -95,3 +99,9 @@ jobs:
             nginx -v
           '
           docker run --rm -i --entrypoint php zengine:prod-ci < hack/check-runtime.php
+      - name: Runtime test
+        timeout-minutes: 5
+        run: node hack/runtime-test.mjs test zengine:prod-ci
+      - name: Runtime test services log
+        if: failure()
+        run: cat /tmp/runtime-test-up.log

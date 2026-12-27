@@ -1,0 +1,242 @@
+import { spawn } from "node:child_process";
+import { appendFileSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const FILES = resolve(ROOT, "hack/runtime-test");
+const NAME = "zengine-runtime-test";
+const [DB, REDIS, APP] = ["db", "redis", "app"].map((part) => `${NAME}-${part}`);
+const URL_BASE = process.env.RUNTIME_TEST_URL || "http://localhost:18080";
+const USERNAME = "RuntimeTest";
+const PASSWORD = "runtime-test-password";
+const times = [];
+
+function run(command, args, { input, check = true } = {}) {
+  return new Promise((done, fail) => {
+    const child = spawn(command, args, { stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
+    let output = "";
+    child.stdout.on("data", (data) => (output += data));
+    child.stderr.on("data", (data) => (output += data));
+    child.on("error", fail);
+    child.on("close", (status) => {
+      if (check && status !== 0) fail(new Error(`${command} ${args.join(" ").slice(0, 200)}: exit ${status}\n${output.slice(-4000)}`));
+      else done(output);
+    });
+    if (input !== undefined) child.stdin.end(input);
+  });
+}
+
+const docker = (...args) => run("docker", args);
+
+async function timed(kind, name, action) {
+  const start = performance.now();
+  let error;
+  try {
+    return await action();
+  } catch (caught) {
+    error = caught;
+    throw caught;
+  } finally {
+    const seconds = ((performance.now() - start) / 1000).toFixed(1);
+    times.push({ kind, name, seconds, ok: !error });
+    console.log(`${error ? "❌" : "✅"} ${name} ${seconds}s`);
+  }
+}
+
+async function until(name, seconds, probe) {
+  const deadline = Date.now() + seconds * 1000;
+  let last;
+  while (Date.now() < deadline) {
+    try {
+      return await probe();
+    } catch (error) {
+      last = error;
+      await new Promise((next) => setTimeout(next, 200));
+    }
+  }
+  throw new Error(`${name} not ready after ${seconds}s: ${last?.message}`);
+}
+
+async function down() {
+  await run("docker", ["rm", "-fv", APP, DB, REDIS], { check: false });
+  await run("docker", ["network", "rm", NAME], { check: false });
+}
+
+async function up() {
+  await down();
+  await docker("network", "create", NAME);
+  await Promise.all([
+    docker("run", "-d", "--name", DB, "--network", NAME, "--network-alias", "db", "--tmpfs", "/var/lib/mysql",
+      "-e", "MARIADB_ROOT_PASSWORD=root", "mariadb:10.11.15", "--skip-name-resolve", "--innodb-flush-log-at-trx-commit=0"),
+    docker("run", "-d", "--name", REDIS, "--network", NAME, "--network-alias", "redis", "redis:7.0", "redis-server", "--save", ""),
+  ]);
+}
+
+const inApp = (script) => docker("exec", APP, "bash", "-ec", script);
+const sql = (input) => run("docker", ["exec", "-i", DB, "mariadb", "-uroot", "-proot", "--default-character-set=utf8mb4"], { input });
+
+async function start(image) {
+  const env = {
+    APP_URL: URL_BASE, API_SERVER: "http://127.0.0.1", INTERNAL_SECRET_KEY: "test", LOG_LEVEL: "info",
+    DB_HOST: "db", DB_USERNAME: "zengine", DB_PASSWORD: "zengine", REDIS_PERSIST_HOST: "redis", REDIS_VOLATILE_HOST: "redis",
+    MW_SECRET_KEY: "0".repeat(64), MW_UPGRADE_KEY: "0".repeat(16), MW_CDN_SERVERS: "", SHELLBOX_SCORE_URL: "", SHELLBOX_SECRET_KEY: "",
+    AVATAR_BASE_URL: "", GA_MEASUREMENT_ID: "", AD_CLIENT: "", AD_SLOTS: "", BOB_ENDPOINT: "",
+    GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret",
+    TEST_USERNAME: USERNAME, TEST_PASSWORD: PASSWORD,
+  };
+  await timed("setup", "database ready", () =>
+    until("database", 90, () => docker("exec", DB, "healthcheck.sh", "--connect", "--innodb_initialized")));
+  await sql("CREATE DATABASE zetawiki; CREATE DATABASE ldb; CREATE USER 'zengine'@'%' IDENTIFIED BY 'zengine';"
+    + "GRANT ALL ON zetawiki.* TO 'zengine'@'%'; GRANT ALL ON ldb.* TO 'zengine'@'%';");
+  await docker("run", "-d", "--name", APP, "--network", NAME, "-p", `127.0.0.1:${new URL(URL_BASE).port}:80`, "-v", `${FILES}:/runtime-test:ro`,
+    ...Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]), "--entrypoint", "sleep", image, "infinity");
+  await timed("setup", "install MediaWiki", async () => {
+    await inApp("mv /app/w/LocalSettings.php /tmp/image-settings.php; bash /runtime-test/setup.sh");
+    await inApp("mv /tmp/image-settings.php /app/w/LocalSettings.php; cp /runtime-test/Site*.php /app/w/");
+  });
+  await timed("setup", "zengine schema and migrations", async () => {
+    await sql(readFileSync(resolve(ROOT, "goapp/app/database/schema.sql"), "utf8"));
+    await inApp("/app/bin/tool migrate");
+  });
+  await timed("setup", "extension tables", () => inApp("su -s /bin/sh www-data -c 'php /app/w/maintenance/run.php update --quick'"));
+  await timed("setup", "start servers", async () => {
+    await docker("exec", "-d", APP, "sh", "-c", "exec php-fpm -F >/proc/1/fd/1 2>&1");
+    await docker("exec", "-d", APP, "sh", "-c", "exec /app/bin/server >/proc/1/fd/1 2>&1");
+    await inApp("nginx");
+    await until("server", 30, async () => {
+      for (const path of ["/", "/w/api.php?action=query&format=json"]) expectEqual((await fetch(URL_BASE + path)).status, 200, path);
+    });
+  });
+}
+
+function expect(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function expectEqual(actual, expected, what) {
+  expect(actual === expected, `${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+}
+
+class Client {
+  cookies = new Map();
+
+  async request(path, { form } = {}) {
+    const response = await fetch(new URL(path, URL_BASE), {
+      method: form ? "POST" : "GET",
+      body: form && new URLSearchParams(form),
+      headers: { cookie: [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; ") },
+      redirect: "manual",
+      signal: AbortSignal.timeout(60_000),
+    });
+    for (const line of response.headers.getSetCookie()) {
+      const [, name, value] = /^([^=]+)=([^;]*)/.exec(line);
+      this.cookies.set(name, value);
+    }
+    return { status: response.status, headers: response.headers, text: await response.text() };
+  }
+
+  async api(form) {
+    const { status, text } = await this.request("/w/api.php", { form: { ...form, format: "json", formatversion: "2" } });
+    expectEqual(status, 200, `api ${form.action}`);
+    const data = JSON.parse(text);
+    expect(!data.error, `api ${form.action}: ${JSON.stringify(data.error)}`);
+    return data;
+  }
+
+  async login() {
+    const { query } = await this.api({ action: "query", meta: "tokens", type: "login" });
+    const { clientlogin } = await this.api({
+      action: "clientlogin", username: USERNAME, password: PASSWORD, logintoken: query.tokens.logintoken, loginreturnurl: `${URL_BASE}/`, rememberMe: "1",
+    });
+    expectEqual(clientlogin.status, "PASS", "login");
+  }
+}
+
+const tests = {
+  "extensions and patches": async () => {
+    const client = new Client();
+    const { query } = await client.api({ action: "query", meta: "siteinfo", siprop: "extensions" });
+    const names = query.extensions.map(({ name }) => name);
+    const expected = JSON.parse(readFileSync(resolve(FILES, "extensions.json"), "utf8"));
+    const missing = expected.filter((name) => !names.includes(name));
+    const extra = names.filter((name) => !expected.includes(name));
+    expect(!missing.length && !extra.length, `extensions differ from hack/runtime-test/extensions.json: missing [${missing}], extra [${extra}]`);
+    const { parse } = await client.api({
+      action: "parse", contentmodel: "wikitext", text: '<syntaxhighlight lang="php" run="1" notebook="n">echo 1;</syntaxhighlight>',
+    });
+    for (const part of ["mw-highlight", 'run="1"', 'notebook="n"']) expect(parse.text.includes(part), `no ${part} in ${parse.text}`);
+  },
+  "login and session": async () => {
+    const client = new Client();
+    await client.login();
+    expect(client.cookies.has("wiki_session"), `no wiki_session cookie: ${[...client.cookies.keys()]}`);
+    const me = await client.request("/api/me");
+    expectEqual(JSON.parse(me.text).me?.name, USERNAME, "/api/me");
+    const session = client.cookies.get("wiki_session");
+    await client.api({ action: "query", meta: "userinfo" });
+    expectEqual(client.cookies.get("wiki_session"), session, "session cookie after another request");
+  },
+  "binder from a saved page": async () => {
+    const client = new Client();
+    await client.login();
+    const { query } = await client.api({ action: "query", meta: "tokens" });
+    const { edit } = await client.api({ action: "edit", title: "Binder:Runtime test", text: "* [[Runtime A]]\n* [[Runtime B]]", token: query.tokens.csrftoken });
+    expectEqual(edit.result, "Success", "edit");
+    const { text } = await client.request("/api/binders");
+    const binder = JSON.parse(text).find(({ id }) => id === edit.pageid);
+    expectEqual(binder?.title, "Runtime_test", `binder ${edit.pageid} in ${text}`);
+  },
+  "article page with the skin": async () => {
+    const client = new Client();
+    const { query } = await client.api({ action: "query", list: "allpages", aplimit: "1" });
+    const page = await client.request(`/wiki/${encodeURIComponent(query.allpages[0].title.replaceAll(" ", "_"))}`);
+    expectEqual(page.status, 200, "article");
+    const assets = [...page.text.matchAll(/\/w\/skins\/ZetaSkin\/dist\/app\.[^"]+\.(?:css|js)/g)].map(([path]) => path);
+    for (const type of [".css", ".js"]) expect(assets.some((path) => path.endsWith(type)), `no skin ${type} in the page: ${assets}`);
+    for (const path of new Set(assets)) expectEqual((await client.request(path)).status, 200, path);
+  },
+  "social login start": async () => {
+    const client = new Client();
+    const { status, headers } = await client.request("/auth/redirect/google");
+    expectEqual(status, 302, "redirect");
+    const target = new URL(headers.get("location"));
+    expectEqual(target.origin + target.pathname, "https://accounts.google.com/o/oauth2/v2/auth", "authorization URL");
+    expectEqual(target.searchParams.get("client_id"), "test-client", "client_id");
+    expectEqual(target.searchParams.get("redirect_uri"), `${URL_BASE}/auth/callback/google`, "redirect_uri");
+    const cookie = JSON.parse(Buffer.from(client.cookies.get("social_oauth") ?? "", "base64url").toString() || "{}");
+    expectEqual(cookie.provider, "google", "provider in the cookie");
+    expect(cookie.state && cookie.state === target.searchParams.get("state"), "state differs between the cookie and the URL");
+  },
+};
+
+function report() {
+  if (!process.env.GITHUB_STEP_SUMMARY) return;
+  const rows = times.map(({ kind, name, seconds, ok }) => `| ${kind} | ${name} | ${seconds} | ${ok ? "✅" : "❌"} |`);
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, ["### Runtime test", "", "| | | seconds | |", "| --- | --- | ---: | --- |", ...rows, ""].join("\n"));
+}
+
+async function test(image) {
+  try {
+    await start(image);
+    const results = await Promise.allSettled(Object.entries(tests).map(([name, action]) => timed("test", name, action)));
+    const failed = results.filter(({ status }) => status === "rejected");
+    for (const { reason } of failed) console.error(`\n${reason.stack}`);
+    if (failed.length) throw new Error(`${failed.length} of ${results.length} tests failed`);
+  } catch (error) {
+    console.error(`\n❌ ${error.message}`);
+    console.error(await run("docker", ["logs", "--tail", "60", APP], { check: false }));
+    process.exitCode = 1;
+  } finally {
+    report();
+  }
+}
+
+const [command, image] = process.argv.slice(2);
+if (command === "up") await up();
+else if (command === "test" && image) await test(image);
+else if (command === "down") await down();
+else {
+  console.error("usage: node hack/runtime-test.mjs up | test <image> | down");
+  process.exitCode = 2;
+}

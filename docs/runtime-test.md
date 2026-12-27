@@ -1,0 +1,29 @@
+# Runtime test
+
+The `docker-build` job of a pull request starts the image it built and tests it (`hack/runtime-test.mjs`). `make runtime-test` does the same locally.
+
+It covers what this repository adds to MediaWiki, not MediaWiki itself:
+
+| Test | Checks |
+| --- | --- |
+| extensions and patches | The loaded extensions are exactly those in `hack/runtime-test/extensions.json` (update it when `BaseExtensionSettings.php` changes), and the SyntaxHighlight patch keeps our extra attributes |
+| login and session | `clientlogin`, as the login page calls it, gives a session that `/api/me` recognizes; the cookie name and session store come from `BaseSettings.php` |
+| binder from a saved page | Saving a binder page runs the ZetaExtension hook, and `/api/binders` lists it |
+| article page with the skin | An article renders with ZetaSkin, and its built CSS and JS are served |
+| social login start | `/auth/redirect/google` sends the browser to Google's authorization URL with the same state as in the cookie; Google is not contacted |
+
+## How it runs
+
+- `up` starts MariaDB and Redis. The job runs it in the background before the image build, so they are ready when the build ends.
+- `test <image>` installs MediaWiki into the empty database, loads `goapp/app/database/schema.sql`, applies the Go migrations, runs `update.php`, starts PHP-FPM, the Go server and nginx in one container, and runs the tests at the same time. Each test creates its own data, so they do not depend on each other.
+- `down` removes the containers. `make runtime-test` also does this when a test fails; `KEEP=1` leaves them for a look.
+
+The container names and the port (18080) are fixed, and `up` removes the containers of an earlier run, so run it once at a time on one computer.
+
+The test stays in the build job because moving the image (about 2 GB) to another job takes longer than the test.
+
+The job summary lists the seconds each step took. For the trend, compare runs of the workflow; a slow run does not fail, but the step has a time limit.
+
+## Database schema
+
+`goapp/app/database/schema.sql` has the structure of the tables that existed before the Go migrations, for an empty database only. It also records the migrations it already contains, so `tool migrate` applies only the later ones. Put every schema change in a new migration, not in this file.
