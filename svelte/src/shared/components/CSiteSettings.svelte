@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { mdiMonitor, mdiWeatherNight, mdiWhiteBalanceSunny } from '@mdi/js'
+
+  import ZIcon from '#shared/ui/ZIcon.svelte'
   import ZModal from '#shared/ui/ZModal.svelte'
   import ZToggle from '#shared/ui/ZToggle.svelte'
   import {
@@ -14,10 +17,10 @@
   export let show = false
   export let onClose: () => void
 
-  const themes: Array<{ value: Theme; label: string }> = [
-    { value: 'system', label: '시스템' },
-    { value: 'light', label: '밝게' },
-    { value: 'dark', label: '어둡게' },
+  const themes: Array<{ value: Theme; label: string; icon: string }> = [
+    { value: 'light', label: '밝게', icon: mdiWhiteBalanceSunny },
+    { value: 'dark', label: '어둡게', icon: mdiWeatherNight },
+    { value: 'system', label: '시스템', icon: mdiMonitor },
   ]
 </script>
 
@@ -25,11 +28,22 @@
   <div class="flex flex-col gap-5 text-sm">
     <div role="radiogroup" aria-label="테마" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <span>테마</span>
-      <span class="flex gap-4">
-        {#each themes as { value, label } (value)}
-          <label class="flex cursor-pointer items-center gap-1.5">
-            <input type="radio" name="site-theme" {value} checked={$siteSettings.theme === value} onchange={() => setTheme(value)} />
-            {label}
+      <span class="inline-flex overflow-hidden rounded-md border border-border">
+        {#each themes as { value, label, icon } (value)}
+          <label
+            title={label}
+            class="relative flex h-8 w-10 cursor-pointer items-center justify-center border-l border-border text-muted-foreground first:border-l-0 not-has-checked:hover:bg-accent has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-current"
+          >
+            <input
+              type="radio"
+              name="site-theme"
+              class="sr-only"
+              aria-label={label}
+              {value}
+              checked={$siteSettings.theme === value}
+              onchange={() => setTheme(value)}
+            />
+            <ZIcon path={icon} size={18} />
           </label>
         {/each}
       </span>
