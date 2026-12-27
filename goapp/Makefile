@@ -15,15 +15,8 @@ run:
 
 .PHONY: lint
 lint:
-	@if [ -x "$(GOLANGCI_LINT)" ]; then \
-		"$(GOLANGCI_LINT)" run; \
-	elif command -v golangci-lint >/dev/null 2>&1; then \
-		golangci-lint run; \
-	else \
-		echo "ℹ️  golangci-lint not found, installing to $(BIN_DIR)"; \
-		$(MAKE) install-tools; \
-		"$(GOLANGCI_LINT)" run; \
-	fi
+	@"$(GOLANGCI_LINT)" version 2>/dev/null | grep -qF " version $(GOLANGCI_LINT_VERSION:v%=%) " || $(MAKE) install-tools
+	@"$(GOLANGCI_LINT)" run
 
 .PHONY: install-tools
 install-tools:
