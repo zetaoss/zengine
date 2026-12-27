@@ -58,6 +58,7 @@ $wgObjectCaches['redis-persist']  = ['class' => 'RedisBagOStuff', 'servers' => [
 
 $wgMainCacheType              = 'redis-volatile';
 $wgMessageCacheType           = 'redis-volatile';
+$wgUseLocalMessageCache       = true;
 $wgLanguageConverterCacheType = 'redis-volatile';
 $wgSessionCacheType           = 'redis-persist';
 
