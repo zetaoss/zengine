@@ -683,7 +683,7 @@
   {#if valueLabelVisible}
     <div
       bind:this={valueLabelEl}
-      class="pointer-events-none absolute z-20 min-w-[78px] whitespace-nowrap rounded border border-a-gray-200 bg-background px-2 py-1.5 text-[15px] font-semibold leading-[1.2] shadow-lg"
+      class="pointer-events-none absolute z-20 min-w-[78px] whitespace-nowrap rounded border border-a-gray-200 bg-background/70 px-2 py-1.5 text-[15px] font-semibold leading-[1.2] shadow-sm"
       style={`left:${valueLabelX}px; top:${valueLabelY}px;`}
     >
       <span class="mr-1.5 font-medium text-a-gray-500">{selectedLabel}</span>
