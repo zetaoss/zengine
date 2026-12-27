@@ -105,7 +105,10 @@ This guide helps coding agents quickly understand the monorepo and choose where 
 
 ## Dev Process Notes
 
-- Release: a PR that changes files going into the image (anything except `docs/`, Markdown and `.github/`) bumps `VERSION` (0.x.y, after the latest tag and main's `VERSION`) in the same PR; the `version` check enforces it. Merging it builds `ghcr.io/zetaoss/zengine:v<VERSION>` and creates the tag and GitHub release (`.github/workflows/release.yml`). Do not push tags or create releases by hand; rerun the workflow to retry a failed release.
+- Release: a PR does not set a version. Merging changes to files going into the image (anything except `docs/`, `.github/` and Markdown) runs `.github/workflows/release.yml`, which picks the next version from the latest `v0.x.y` tag on main (`hack/release.mjs`), builds `ghcr.io/zetaoss/zengine:<tag>`, and creates the tag and the GitHub release.
+  - The patch number goes up by default. Add the `minor` label to the PR to raise the minor number instead; on a PR that releases nothing, the label applies to the next release.
+  - Do not push tags or create releases by hand. Rerun the failed jobs to retry a release; if the image changed since that run built it, or a newer release exists, the rerun stops with the reason.
+  - A released version is never rebuilt. If its image is missing, the workflow stops for a manual check.
 
 - Check the installed MediaWiki version from the repository root with:
 
