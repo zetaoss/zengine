@@ -109,9 +109,6 @@ $wgGroupPermissions['*']['edit']                      = false;
 $wgGroupPermissions['user']['move']                   = false;
 $wgGroupPermissions['autoconfirmed']['upload_by_url'] = true;
 $wgGroupPermissions['autoconfirmed']['move']          = true;
-$wgGroupPermissions['autoconfirmed']['movefile']      = true;
-$wgGroupPermissions['autoconfirmed']['move-subpages'] = true;
-$wgGroupPermissions['autoconfirmed']['move-rootuserpages'] = true;
 $wgGroupInheritsPermissions['confirmed'] = 'autoconfirmed';
 $wgGroupPermissions['eliminator']['delete']           = true;
 $wgGroupPermissions['eliminator']['undelete']         = true;
@@ -120,8 +117,6 @@ $wgGroupPermissions['eliminator']['deletedhistory']   = true;
 $wgGroupPermissions['eliminator']['deletedtext']      = true;
 
 $wgDefaultUserOptions['usenewrc']       = 0;
-$wgDefaultUserOptions['numberheadings'] = 1;
-$wgDefaultUserOptions['usebetatoolbar'] = 1;
 
 // ---- content ----
 $wgFixDoubleRedirects = true;
