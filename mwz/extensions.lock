@@ -7,7 +7,7 @@
 - name: CharInsert
   repo: https://github.com/wikimedia/mediawiki-extensions-CharInsert.git
   tag: REL1_47
-  commit: 7f419f87b8a45ded504b4a27b8e62594ce28ecbd
+  commit: acef0f5717cba9cbd2b744fb060bcb6c0733593b
 - name: CrawlerProtection
   repo: https://github.com/mywikis/CrawlerProtection.git
   tag: d033cdbac069db70f825be2f6f731930b7f18de7
@@ -23,15 +23,15 @@
 - name: MsUpload
   repo: https://github.com/wikimedia/mediawiki-extensions-MsUpload.git
   tag: REL1_47
-  commit: 6e504d06403094e4ca31b9c4fbcf1ed81a23693a
+  commit: afd1c8044a055653a3698effe609271c02947642
 - name: OAuth
   repo: https://github.com/wikimedia/mediawiki-extensions-OAuth.git
   tag: REL1_47
-  commit: a85c30e97a6dc98fee166461a584bfc97c05698d
+  commit: 18c94fabd7be93a27d55da35dcf1964745505a74
 - name: Score
   repo: https://github.com/wikimedia/mediawiki-extensions-Score.git
   tag: REL1_47
-  commit: 3ec232b6dc6167dfe15c6f9f9284de7d9956ff3e
+  commit: 49d7251a9c3894c273268a96b58b68c2735a829b
 - name: SimpleMaps
   repo: https://github.com/jmnote/SimpleMaps.git
   tag: v0.2.3
