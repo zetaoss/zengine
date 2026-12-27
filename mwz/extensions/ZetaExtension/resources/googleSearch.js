@@ -1,10 +1,7 @@
-const section = document.getElementById('zeta-google-search');
-
-function hide() {
-	section.hidden = true;
-}
-
-function load() {
+function load(section) {
+	const hide = () => {
+		section.hidden = true;
+	};
 	const target = section.querySelector('.zeta-google-search-results');
 	const name = 'zeta-google-search';
 	const timer = setTimeout(hide, 15000);
@@ -42,12 +39,16 @@ function load() {
 	document.head.append(script);
 }
 
-if (section) {
+$(() => {
+	const section = document.getElementById('zeta-google-search');
+	if (!section) {
+		return;
+	}
 	const observer = new IntersectionObserver((entries) => {
 		if (entries.some((entry) => entry.isIntersecting)) {
 			observer.disconnect();
-			load();
+			load(section);
 		}
 	}, { rootMargin: '300px' });
 	observer.observe(section);
-}
+});
