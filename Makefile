@@ -12,6 +12,7 @@ version-sync:
 # check-svelte     check-main-svelte   main svelte                    deps, install, peers, lint, svelte-check
 #                  check-skin-svelte   skin svelte, shared svelte     install, peers, lint, type-check
 # check-goapp      check-goapp         goapp                          golangci-lint, test
+# (svelte group)   check-release       hack/release*.mjs              node --test
 # checks runs configuration validation plus PHP, Svelte, and Go checks with caching, in parallel (CHECKS_JOBS,
 # default the CPU count); CI runs each group (php, svelte, goapp) in its own job. Builds are left to the
 # docker-build job, which builds both apps and the binaries.
