@@ -70,6 +70,7 @@ The image places `LocalSettings.php`, `BaseSettings.php` and `BaseExtensionSetti
 
 PHP settings files carry no comments; the reasons behind non-obvious values are kept here.
 
+- **Message cache**: `$wgUseLocalMessageCache = true` also keeps interface messages in each server's APCu. Without it, every page view asks Redis for about 50 messages one by one. An edited message still shows at once on every server, because the servers compare a hash in Redis on each request.
 - **Localisation cache**: `$wgLocalisationCacheConf['store'] = 'files'` with `$wgCacheDirectory = "$IP/cache"` keeps the cache in container-local CDB files instead of the `l10n_cache` table. Each container fills it on first use and rebuilds it when message files change. Not `'array'`: OPcache does not revalidate timestamps in production, so rebuilt PHP files would not be picked up.
 - **`$wgAuthenticationTokenVersion`**: mixed into every session and "keep me logged in" token. Bumping it (for example `'1'` → `'2'`) logs every user out, e.g. after a session or `$wgSecretKey` leak. Removing it would also log everyone out once, since the default is `null`.
 - **`$wgEmbedVideoRequireConsent`**: Set to `false` to render the standard player directly for standalone videos and playlists. Visible players can contact their providers before a visitor starts playback.
