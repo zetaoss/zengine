@@ -590,7 +590,7 @@
     const rows: RowDef[] = [
       {
         key: 'crawler-requests',
-        label: 'Crawler Requests',
+        label: 'Requests',
         info: 'Cloudflare가 확인한 검색엔진 크롤러의 요청 수. 이름만 흉내 낸 봇은 제외',
         ...headline(total),
         unit: 'count',
@@ -615,7 +615,8 @@
       const errors = requests.map((n, idx) => (n == null ? null : kinds.reduce((sum, kind) => sum + (kind.values[idx] ?? 0), 0)))
       rows.push({
         key: `crawler-${bot}-ratios`,
-        label: `${name} 4xx·5xx Ratio`,
+        label: `${name} Fail%`,
+        info: '403·404·429·5xx 응답 비율',
         ...headline(errors),
         unit: 'percent',
         stacked: true,
@@ -643,16 +644,23 @@
 
   function buildGscIndexRows(resp: GscIndexResp): RowDef[] {
     const of = (key: GscIndexKey) => resp[key].map((v) => toNumber(v))
-    const row = (key: GscIndexKey, label: string, live = false): RowDef => {
+    const row = (key: GscIndexKey, label: string, live = false, info?: string): RowDef => {
       const values = of(key)
-      return { key: `gsc-index-${key}`, label, ...headline(values, undefined, live), unit: 'count', series: [{ label, values }] }
+      return {
+        key: `gsc-index-${key}`,
+        label,
+        ...(info ? { info } : {}),
+        ...headline(values, undefined, live),
+        unit: 'count',
+        series: [{ label, values }],
+      }
     }
     const indexed = of('indexed_ratio')
     const read = resp.sitemap_last_downloaded ? new Date(resp.sitemap_last_downloaded) : null
-    const readLabel =
+    const readInfo =
       read && !Number.isNaN(read.getTime())
-        ? ` (read ${read.toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })})`
-        : ''
+        ? `마지막으로 읽은 시각: ${read.toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}`
+        : undefined
     return [
       {
         key: 'gsc-index-status',
@@ -669,7 +677,7 @@
         summary: [{ label: 'Indexed', values: indexed }],
       },
       row('inspected', 'Inspected Pages'),
-      row('sitemap_submitted', `Sitemap URLs${readLabel}`, true),
+      row('sitemap_submitted', 'Sitemap URLs', true, readInfo),
       row('sitemap_errors', 'Sitemap Errors', true),
     ]
   }
@@ -829,14 +837,15 @@
       },
       {
         key: 'percent-cached',
-        label: 'Requests Cached',
+        label: 'Requests Cached%',
         ...headline(percentCachedSeries(resp)),
         unit: 'percent',
-        series: [{ label: 'Requests Cached', values: percentCachedSeries(resp) }],
+        series: [{ label: 'Requests Cached%', values: percentCachedSeries(resp) }],
       },
       {
         key: 'data-served',
-        label: 'Data Cached / Served',
+        label: 'Cached Bytes',
+        info: '캐시된 전송량 / 전체 전송량 (비율)',
         ...headline(seriesOf(resp, 'sum_cachedBytes'), seriesOf(resp, 'sum_bytes')),
         unit: 'bytes',
         series: [
@@ -1011,10 +1020,11 @@
       },
       {
         key: 'ga-coverage',
-        label: 'GA Views / CF Page Views',
+        label: 'GA / CF Views',
+        info: 'Cloudflare 페이지뷰 대비 GA 조회수 비율',
         ...headline(ratioSeries(views, cfViews), undefined, ended),
         unit: 'percent',
-        series: [{ label: 'GA Views / CF Page Views', values: ratioSeries(views, cfViews) }],
+        series: [{ label: 'GA / CF Views', values: ratioSeries(views, cfViews) }],
       },
     ]
   }
@@ -1095,10 +1105,10 @@
       },
       {
         key: 'docker-system-size',
-        label: 'Docker System Size',
+        label: 'Docker Size',
         ...k8sHeadline(seriesOfK8s(resp, 'docker_system_size')),
         unit: 'bytes',
-        series: [{ label: 'Docker System Size', area: true, values: seriesOfK8s(resp, 'docker_system_size') }],
+        series: [{ label: 'Docker Size', area: true, values: seriesOfK8s(resp, 'docker_system_size') }],
       },
     ]
   }
@@ -1144,7 +1154,8 @@
       },
       {
         key: 'php-cpu-per-request',
-        label: 'PHP CPU per Request',
+        label: 'PHP CPU / Req',
+        info: '요청 1건당 평균 PHP CPU 시간',
         ...k8sHeadline(each),
         unit: 'ms',
         series: kinds.map((k) => ({ label: k.label, color: k.color, area: false, layer: 'main', values: k.each })),
@@ -1186,7 +1197,8 @@
       },
       {
         key: 'ingress-errors',
-        label: '403·429·5xx Ratio',
+        label: 'Fail%',
+        info: '403·429·5xx 응답 비율',
         ...k8sHeadline(sumOf(failed, rejected)),
         unit: 'percent',
         stacked: true,
@@ -1215,10 +1227,10 @@
     const crawlerPeak = seriesOfK8s(resp, 'crawler_conn_peak')
     const backendP95 = seriesOfK8s(resp, 'backend_p95_ms').map((v) => (v == null ? null : Math.round(v)))
     return [
-      ratioRow('varnish-cache-hit', 'Cache Hit Ratio', percentOf(hits, sumOf(hits, misses))),
+      ratioRow('varnish-cache-hit', 'Cache Hit%', percentOf(hits, sumOf(hits, misses))),
       {
         key: 'varnish-shed',
-        label: 'Shed Ratio',
+        label: 'Shed%',
         info: '연결 한도 초과로 거절한 비율 (503)',
         ...k8sHeadline(anonRatio),
         unit: 'percent',
@@ -1227,14 +1239,15 @@
           { label: 'Crawler', color: ACCENT_COLOR, area: false, layer: 'sub', values: crawlerRatio },
         ],
       },
-      connRow('varnish-anon-conn', 'Anon Backend Conn Peak', anonPeak, seriesOfK8s(resp, 'anon_conn_limit')),
-      connRow('varnish-crawler-conn', 'Crawler Backend Conn Peak', crawlerPeak, seriesOfK8s(resp, 'crawler_conn_limit')),
+      connRow('varnish-anon-conn', 'Anon Conn', anonPeak, seriesOfK8s(resp, 'anon_conn_limit')),
+      connRow('varnish-crawler-conn', 'Crawler Conn', crawlerPeak, seriesOfK8s(resp, 'crawler_conn_limit')),
       ratioRow(
         'varnish-backend-error',
-        'Backend Error Ratio',
+        'Error%',
         percentOf(seriesOfK8s(resp, 'backend_errors'), seriesOfK8s(resp, 'backend_requests')),
+        '연결 실패 및 백엔드 5xx 비율 (503 shed 제외)',
       ),
-      latencyRow('varnish-backend-p95', 'Backend p95 Latency', '캐시에 없는 요청의 95%가 끝나는 시간', backendP95, unit),
+      latencyRow('varnish-backend-p95', 'p95 Latency', '캐시에 없는 요청의 95%가 끝나는 시간', backendP95, unit),
     ]
   }
 
@@ -1276,10 +1289,11 @@
           },
         ],
       },
-      ratioRow('redis-volatile-hit', 'Volatile Cache Hit Ratio', percentOf(hits, sumOf(hits, misses))),
+      ratioRow('redis-volatile-hit', 'Volatile Hit%', percentOf(hits, sumOf(hits, misses)), 'volatile 캐시 적중률'),
       {
         key: 'redis-volatile-evicted',
-        label: `Volatile Evicted Keys ${per}`,
+        label: `Evicted Keys ${per}`,
+        info: 'volatile 캐시에서 밀려난 키 수',
         ...k8sHeadline(evicted),
         unit: 'count',
         series: [{ label: `Evicted Keys ${per}`, values: evicted }],
@@ -1302,8 +1316,8 @@
     }
   }
 
-  function ratioRow(key: string, label: string, values: Array<number | null>): RowDef {
-    return { key, label, ...k8sHeadline(values), unit: 'percent', series: [{ label, values }] }
+  function ratioRow(key: string, label: string, values: Array<number | null>, info?: string): RowDef {
+    return { key, label, ...(info ? { info } : {}), ...k8sHeadline(values), unit: 'percent', series: [{ label, values }] }
   }
 
   function latencyRow(key: string, label: string, meaning: string, values: Array<number | null>, unit: Range): RowDef {
