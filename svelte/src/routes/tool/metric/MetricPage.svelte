@@ -844,7 +844,7 @@
       },
       {
         key: 'data-served',
-        label: 'Data Cached%',
+        label: 'Cached Bytes',
         info: '캐시된 전송량 / 전체 전송량 (비율)',
         ...headline(seriesOf(resp, 'sum_cachedBytes'), seriesOf(resp, 'sum_bytes')),
         unit: 'bytes',
