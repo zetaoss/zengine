@@ -43,3 +43,10 @@ type CFKV struct {
 	Name     string `gorm:"column:name;primaryKey"`
 	Value    string `gorm:"column:value"`
 }
+
+type CFMonthly struct {
+	Timeslot    string    `gorm:"column:timeslot;primaryKey"`
+	UniqUniques uint64    `gorm:"column:uniq_uniques"`
+	ThroughDate string    `gorm:"column:through_date"`
+	FetchedAt   time.Time `gorm:"column:fetched_at"`
+}

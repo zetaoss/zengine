@@ -1,0 +1,131 @@
+package cf
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/zetaoss/zengine/goapp/app"
+	"github.com/zetaoss/zengine/goapp/app/taskctx"
+	statmodels "github.com/zetaoss/zengine/goapp/models/stat"
+
+	"gorm.io/gorm/clause"
+)
+
+const cfMonthlyBackfillMonths = 12
+
+type MonthlyInput struct {
+	Since string `json:"since"`
+	Until string `json:"until"`
+}
+
+type MonthlyTask struct{}
+
+func NewMonthlyTask() *MonthlyTask {
+	return &MonthlyTask{}
+}
+
+func (j *MonthlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, input MonthlyInput) (app.H, error) {
+	db, err := taskCtx.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	var count int64
+	if input.Since == "" || input.Until == "" {
+		if err := db.Table("stat_cf_monthly").Count(&count).Error; err != nil {
+			return nil, err
+		}
+	}
+	since, until, err := resolveCFMonthRange(now, count, input)
+	if err != nil {
+		return nil, err
+	}
+
+	bobEndpoint := taskCtx.Config().API.BobEndpoint
+	saved := 0
+	var errs []string
+	for m := since; !m.After(until); m = m.AddDate(0, 1, 0) {
+		ym := m.Format("2006-01")
+		// Query each month independently so a single timeout or retention error does not discard other months.
+		groups, fetchErr := FetchAnalytics(ctx, bobEndpoint, "month", ym, ym)
+		if fetchErr != nil {
+			errs = append(errs, fmt.Sprintf("%s: %v", ym, fetchErr))
+			continue
+		}
+		row, ok, parseErr := parseCFMonthlyGroup(ym, groups, time.Now().UTC())
+		if parseErr != nil {
+			errs = append(errs, fmt.Sprintf("%s: %v", ym, parseErr))
+			continue
+		}
+		if !ok {
+			continue
+		}
+		if saveErr := db.Table("stat_cf_monthly").Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "timeslot"}},
+			DoUpdates: clause.AssignmentColumns([]string{"uniq_uniques", "through_date", "fetched_at"}),
+		}).Create(&row).Error; saveErr != nil {
+			errs = append(errs, fmt.Sprintf("%s: save: %v", ym, saveErr))
+			continue
+		}
+		saved++
+	}
+	if len(errs) > 0 {
+		return app.H{"saved": saved, "errors": errs}, fmt.Errorf("stat-cf-monthly failed for %d month(s): %s", len(errs), strings.Join(errs, "; "))
+	}
+	return app.H{"saved": saved, "since": since.Format("2006-01"), "until": until.Format("2006-01")}, nil
+}
+
+func resolveCFMonthRange(now time.Time, existingCount int64, input MonthlyInput) (time.Time, time.Time, error) {
+	if input.Since != "" || input.Until != "" {
+		if input.Since == "" || input.Until == "" {
+			return time.Time{}, time.Time{}, fmt.Errorf("both since and until are required (YYYY-MM)")
+		}
+		s, err := time.Parse("2006-01", input.Since)
+		if err != nil || len(input.Since) != 7 {
+			return time.Time{}, time.Time{}, fmt.Errorf("invalid since month %q", input.Since)
+		}
+		u, err := time.Parse("2006-01", input.Until)
+		if err != nil || len(input.Until) != 7 || u.Before(s) {
+			return time.Time{}, time.Time{}, fmt.Errorf("invalid until month %q", input.Until)
+		}
+		return s, u, nil
+	}
+	cur := time.Date(now.UTC().Year(), now.UTC().Month(), 1, 0, 0, 0, 0, time.UTC)
+	if existingCount == 0 {
+		return cur.AddDate(0, -(cfMonthlyBackfillMonths - 1), 0), cur, nil
+	}
+	return cur.AddDate(0, -1, 0), cur, nil
+}
+
+func parseCFMonthlyGroup(ym string, groups []Group, fetchedAt time.Time) (statmodels.CFMonthly, bool, error) {
+	if len(groups) == 0 {
+		return statmodels.CFMonthly{}, false, nil
+	}
+	if len(groups) > 1 {
+		return statmodels.CFMonthly{}, false, fmt.Errorf("expected at most 1 row, got %d", len(groups))
+	}
+	g := groups[0]
+	if g.Timeslot != ym {
+		return statmodels.CFMonthly{}, false, fmt.Errorf("unexpected timeslot %q, want %q", g.Timeslot, ym)
+	}
+	if _, err := time.Parse(time.DateOnly, g.ThroughDate); err != nil {
+		return statmodels.CFMonthly{}, false, fmt.Errorf("invalid through_date %q", g.ThroughDate)
+	}
+	raw, exists := g.Metrics["uniq_uniques"]
+	if !exists || raw == "" {
+		return statmodels.CFMonthly{}, false, fmt.Errorf("missing uniq_uniques")
+	}
+	val, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil {
+		return statmodels.CFMonthly{}, false, fmt.Errorf("invalid uniq_uniques %q: %w", raw, err)
+	}
+	return statmodels.CFMonthly{
+		Timeslot:    ym + "-01",
+		UniqUniques: val,
+		ThroughDate: g.ThroughDate,
+		FetchedAt:   fetchedAt.UTC().Truncate(time.Second),
+	}, true, nil
+}

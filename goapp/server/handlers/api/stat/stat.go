@@ -14,26 +14,91 @@ import (
 	"gorm.io/gorm"
 )
 
+func gaPropertyLocation() *time.Location {
+	if loc, err := time.LoadLocation("Asia/Seoul"); err == nil {
+		return loc
+	}
+	return time.UTC
+}
+
+func hourlyPartial(slots []string, now time.Time) []bool {
+	out := make([]bool, len(slots))
+	nowUTC := now.UTC()
+	for i, s := range slots {
+		if t, err := time.Parse(time.RFC3339, s); err == nil {
+			out[i] = t.Add(time.Hour).After(nowUTC)
+		}
+	}
+	return out
+}
+
+func dailyPartial(slots []string, now time.Time, loc *time.Location) []bool {
+	today := now.In(loc).Format(time.DateOnly)
+	out := make([]bool, len(slots))
+	for i, s := range slots {
+		out[i] = s >= today
+	}
+	return out
+}
+
+func monthlyPartial(slots []string, now time.Time, loc *time.Location) []bool {
+	cur := now.In(loc).Format(monthLayout)
+	out := make([]bool, len(slots))
+	for i, s := range slots {
+		out[i] = s >= cur
+	}
+	return out
+}
+
+func trimFirstSlot(ext app.H, names []string) (app.H, map[string]any) {
+	prev := make(map[string]any, len(names))
+	out := app.H{}
+	if ts, ok := ext["timeslots"].([]string); ok && len(ts) > 1 {
+		out["timeslots"] = ts[1:]
+	} else {
+		out["timeslots"] = []string{}
+	}
+	if p, ok := ext["partial"].([]bool); ok && len(p) > 1 {
+		out["partial"] = p[1:]
+	}
+	for _, name := range names {
+		if vals, ok := ext[name].([]any); ok && len(vals) > 1 {
+			prev[name] = vals[0]
+			out[name] = vals[1:]
+		} else {
+			prev[name] = nil
+			out[name] = []any{}
+		}
+	}
+	return out, prev
+}
+
 func CFHourly(c *serverctx.Context) {
-	to := hourlyEndUTC(time.Now().UTC(), 10)
+	now := time.Now().UTC()
+	to := hourlyEndUTC(now, 10)
 	from := to.Add(-47 * time.Hour)
 	rows, err := selectCFRows(c.DB, []string{"stat_cf_hourly"}, from, to, false)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildCFHourlyPayload(from, to, rows))
+	payload := buildCFHourlyPayload(from, to, rows)
+	payload["partial"] = hourlyPartial(payload["timeslots"].([]string), now)
+	c.JSON(payload)
 }
 
 func CFDaily(c *serverctx.Context) {
-	to := dailyEndUTC(time.Now().UTC())
+	now := time.Now().UTC()
+	to := dailyEndUTC(now)
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectCFRows(c.DB, []string{"stat_cf_daily"}, from, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildCFDailyPayload(from, to, rows))
+	payload := buildCFDailyPayload(from, to, rows)
+	payload["partial"] = dailyPartial(payload["timeslots"].([]string), now, time.UTC)
+	c.JSON(payload)
 }
 
 // GA dates are in the property's time zone, so the range ends at the latest stored date.
@@ -46,17 +111,21 @@ func gaDailyEnd(db *gorm.DB) time.Time {
 }
 
 func GAHourly(c *serverctx.Context) {
-	to := hourlyEndUTC(time.Now().UTC(), 10)
+	now := time.Now().UTC()
+	to := hourlyEndUTC(now, 10)
 	from := to.Add(-47 * time.Hour)
 	rows, err := selectNumericRows(c.DB, "stat_ga_hourly", statmodels.StatGAMetricNames, from, to, false)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericHourlyPayload(from, to, rows, statmodels.StatGAMetricNames, pickGA))
+	payload := buildNumericHourlyPayload(from, to, rows, statmodels.StatGAMetricNames, pickGA)
+	payload["partial"] = hourlyPartial(payload["timeslots"].([]string), now)
+	c.JSON(payload)
 }
 
 func GADaily(c *serverctx.Context) {
+	now := time.Now()
 	to := gaDailyEnd(c.DB)
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectNumericRows(c.DB, "stat_ga_daily", statmodels.StatGAMetricNames, from, to, true)
@@ -64,52 +133,72 @@ func GADaily(c *serverctx.Context) {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericDailyPayload(from, to, rows, statmodels.StatGAMetricNames, pickGA))
+	payload := buildNumericDailyPayload(from, to, rows, statmodels.StatGAMetricNames, pickGA)
+	payload["partial"] = dailyPartial(payload["timeslots"].([]string), now, gaPropertyLocation())
+	c.JSON(payload)
 }
 
 func GSCHourly(c *serverctx.Context) {
-	to := hourlyEndUTC(time.Now().UTC(), 10)
+	now := time.Now().UTC()
+	to := hourlyEndUTC(now, 10)
 	from := to.Add(-47 * time.Hour)
 	rows, err := selectNumericRows(c.DB, "stat_gsc_hourly", statmodels.StatGSCMetricNames, from, to, false)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericHourlyPayload(from, to, rows, statmodels.StatGSCMetricNames, pickGSC))
+	payload := buildNumericHourlyPayload(from, to, rows, statmodels.StatGSCMetricNames, pickGSC)
+	payload["partial"] = hourlyPartial(payload["timeslots"].([]string), now)
+	c.JSON(payload)
 }
 
 func GSCDaily(c *serverctx.Context) {
 	gscLoc, _ := time.LoadLocation("America/Los_Angeles")
-	to := dailyEndInLocation(time.Now(), gscLoc)
+	now := time.Now()
+	to := dailyEndInLocation(now, gscLoc)
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectNumericRows(c.DB, "stat_gsc_daily", statmodels.StatGSCMetricNames, from, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericDailyPayload(from, to, rows, statmodels.StatGSCMetricNames, pickGSC))
+	payload := buildNumericDailyPayload(from, to, rows, statmodels.StatGSCMetricNames, pickGSC)
+	payload["partial"] = dailyPartial(payload["timeslots"].([]string), now, gscLoc)
+	c.JSON(payload)
 }
 
 func MWHourly(c *serverctx.Context) {
-	to := hourlyEndUTC(time.Now().UTC(), 10)
+	now := time.Now().UTC()
+	to := hourlyEndUTC(now, 10)
 	from := to.Add(-47 * time.Hour)
-	rows, err := selectNumericRows(c.DB, "stat_mw_hourly", statmodels.StatMWMetricNames, from, to, false)
+	prevFrom := from.Add(-time.Hour)
+	rows, err := selectNumericRows(c.DB, "stat_mw_hourly", statmodels.StatMWMetricNames, prevFrom, to, false)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericHourlyPayload(from, to, rows, statmodels.StatMWMetricNames, pickMW))
+	ext := buildNumericHourlyPayload(prevFrom, to, rows, statmodels.StatMWMetricNames, pickMW)
+	ext["partial"] = hourlyPartial(ext["timeslots"].([]string), now)
+	payload, prevValues := trimFirstSlot(ext, statmodels.StatMWMetricNames)
+	payload["prev_values"] = prevValues
+	c.JSON(payload)
 }
 
 func MWDaily(c *serverctx.Context) {
-	to := dailyEndUTC(time.Now().UTC())
+	now := time.Now().UTC()
+	to := dailyEndUTC(now)
 	from := to.AddDate(0, 0, -(dailyDays - 1))
-	rows, err := selectNumericRows(c.DB, "stat_mw_daily", statmodels.StatMWMetricNames, from, to, true)
+	prevFrom := from.AddDate(0, 0, -1)
+	rows, err := selectNumericRows(c.DB, "stat_mw_daily", statmodels.StatMWMetricNames, prevFrom, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildNumericDailyPayload(from, to, rows, statmodels.StatMWMetricNames, pickMW))
+	ext := buildNumericDailyPayload(prevFrom, to, rows, statmodels.StatMWMetricNames, pickMW)
+	ext["partial"] = dailyPartial(ext["timeslots"].([]string), now, time.UTC)
+	payload, prevValues := trimFirstSlot(ext, statmodels.StatMWMetricNames)
+	payload["prev_values"] = prevValues
+	c.JSON(payload)
 }
 
 func pickGA(row statmodels.StatNumeric, name string) *float64 {
@@ -170,7 +259,8 @@ func pickMW(row statmodels.StatNumeric, name string) *float64 {
 }
 
 func K8sHourly(c *serverctx.Context) {
-	to := hourlyEndUTC(time.Now().UTC(), 10)
+	now := time.Now().UTC()
+	to := hourlyEndUTC(now, 10)
 	from := to.Add(-47 * time.Hour)
 	var rows []statmodels.K8sHourly
 	if c.DB.Migrator().HasTable("stat_k8s_hourly") {
@@ -179,7 +269,9 @@ func K8sHourly(c *serverctx.Context) {
 			return
 		}
 	}
-	c.JSON(buildK8sPayload(from, to, time.Hour, rows))
+	payload := buildK8sPayload(from, to, time.Hour, rows)
+	payload["partial"] = hourlyPartial(payload["timeslots"].([]string), now)
+	c.JSON(payload)
 }
 
 // K8s10m is the last 48 hours of stat_k8s_10m. The newest slot shows from 2 minutes past it,
@@ -198,14 +290,17 @@ func K8s10m(c *serverctx.Context) {
 }
 
 func K8sDaily(c *serverctx.Context) {
-	to := dailyEndUTC(time.Now().UTC())
+	now := time.Now().UTC()
+	to := dailyEndUTC(now)
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectK8sDailyRows(c.DB, from, to)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildK8sDailyPayload(from, to, rows))
+	payload := buildK8sDailyPayload(from, to, rows)
+	payload["partial"] = dailyPartial(payload["timeslots"].([]string), now, time.UTC)
+	c.JSON(payload)
 }
 
 func selectK8sDailyRows(db *gorm.DB, from, to time.Time) ([]statmodels.K8sDaily, error) {

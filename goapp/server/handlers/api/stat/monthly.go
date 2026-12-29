@@ -8,6 +8,8 @@ import (
 	"github.com/zetaoss/zengine/goapp/app"
 	statmodels "github.com/zetaoss/zengine/goapp/models/stat"
 	"github.com/zetaoss/zengine/goapp/server/serverctx"
+
+	"gorm.io/gorm"
 )
 
 const (
@@ -16,119 +18,219 @@ const (
 	monthLayout   = "2006-01"
 )
 
-type monthRule func(values []any) any
-
-var cfMonthRules = map[string]monthRule{
-	"uniq_uniques":       monthMean,
-	"sum_requests":       monthSum,
-	"sum_pageViews":      monthSum,
-	"sum_bytes":          monthSum,
-	"sum_cachedBytes":    monthSum,
-	"sum_cachedRequests": monthSum,
-	"sum_ipClassMap":     monthEntries,
+type monthRule struct {
+	fn              func(values []any) any
+	requireComplete bool // if true, past (non-partial) months with missing days return nil
 }
 
-var gaMonthRules = map[string]monthRule{
-	"active_users":      monthMean,
-	"screen_page_views": monthSum,
-	"sessions":          monthSum,
+type monthGroup struct {
+	values       []any
+	expectedDays int
+	observedDays int
+	isPartial    bool
+}
+
+var (
+	cfMonthlyDirectMetrics = []string{"uniq_uniques"}
+	gaMonthlyDirectMetrics = []string{"active_users", "sessions", "screen_page_views"}
+
+	sumMonthRule     = monthRule{fn: monthSum, requireComplete: true}
+	meanMonthRule    = monthRule{fn: monthMean}
+	medianMonthRule  = monthRule{fn: monthMedian}
+	lastMonthRule    = monthRule{fn: monthLast}
+	entriesMonthRule = monthRule{fn: monthEntries, requireComplete: true}
+)
+
+var cfMonthRules = map[string]monthRule{
+	"sum_requests":       sumMonthRule,
+	"sum_pageViews":      sumMonthRule,
+	"sum_bytes":          sumMonthRule,
+	"sum_cachedBytes":    sumMonthRule,
+	"sum_cachedRequests": sumMonthRule,
+	"sum_ipClassMap":     entriesMonthRule,
 }
 
 var k8sMonthRules = map[string]monthRule{
-	"node_cpu_usage":              monthMean,
-	"node_cpu_allocatable":        monthMean,
-	"node_memory_usage":           monthMean,
-	"node_memory_allocatable":     monthMean,
-	"pod_cpu_usage":               monthMean,
-	"pod_memory_usage":            monthMean,
-	"pvc_storage_usage":           monthLast,
-	"pvc_storage_capacity":        monthLast,
-	"pod_count":                   monthMean,
-	"origin_requests":             monthSum,
-	"origin_5xx":                  monthSum,
-	"origin_p95_ms":               monthMedian,
-	"origin_rejected":             monthSum,
-	"origin_shed":                 monthSum,
-	"cache_hits":                  monthSum,
-	"cache_misses":                monthSum,
-	"backend_requests":            monthSum,
-	"backend_errors":              monthSum,
-	"backend_p95_ms":              monthMedian,
-	"anon_requests":               monthSum,
-	"anon_backend_requests":       monthSum,
-	"anon_shed":                   monthSum,
-	"zengine_generation":          monthLast,
-	"varnish_generation":          monthLast,
-	"anon_conn_peak":              monthMedian,
-	"crawler_conn_peak":           monthMedian,
-	"crawler_requests":            monthSum,
-	"crawler_shed":                monthSum,
-	"anon_conn_limit":             monthMedian,
-	"crawler_conn_limit":          monthMedian,
-	"docker_system_size":          monthLast,
-	"redis_persist_memory_used":   monthMean,
-	"redis_persist_memory_max":    monthLast,
-	"redis_volatile_memory_used":  monthMean,
-	"redis_volatile_memory_max":   monthLast,
-	"redis_volatile_evicted_keys": monthSum,
-	"redis_volatile_hits":         monthSum,
-	"redis_volatile_misses":       monthSum,
-	"php_cpu_index_get":           monthMean,
-	"php_cpu_api_get":             monthMean,
-	"php_cpu_edit":                monthMean,
-	"php_cpu_api_post":            monthMean,
-	"php_cpu_other":               monthMean,
-	"php_cpu_actual":              monthMean,
-	"php_requests_index_get":      monthMean,
-	"php_requests_api_get":        monthMean,
-	"php_requests_edit":           monthMean,
-	"php_requests_api_post":       monthMean,
-	"php_requests_other":          monthMean,
+	"node_cpu_usage":              meanMonthRule,
+	"node_cpu_allocatable":        meanMonthRule,
+	"node_memory_usage":           meanMonthRule,
+	"node_memory_allocatable":     meanMonthRule,
+	"pod_cpu_usage":               meanMonthRule,
+	"pod_memory_usage":            meanMonthRule,
+	"pvc_storage_usage":           lastMonthRule,
+	"pvc_storage_capacity":        lastMonthRule,
+	"pod_count":                   meanMonthRule,
+	"origin_requests":             sumMonthRule,
+	"origin_5xx":                  sumMonthRule,
+	"origin_p95_ms":               medianMonthRule,
+	"origin_rejected":             sumMonthRule,
+	"origin_shed":                 sumMonthRule,
+	"cache_hits":                  sumMonthRule,
+	"cache_misses":                sumMonthRule,
+	"backend_requests":            sumMonthRule,
+	"backend_errors":              sumMonthRule,
+	"backend_p95_ms":              medianMonthRule,
+	"anon_requests":               sumMonthRule,
+	"anon_backend_requests":       sumMonthRule,
+	"anon_shed":                   sumMonthRule,
+	"zengine_generation":          lastMonthRule,
+	"varnish_generation":          lastMonthRule,
+	"anon_conn_peak":              medianMonthRule,
+	"crawler_conn_peak":           medianMonthRule,
+	"crawler_requests":            sumMonthRule,
+	"crawler_shed":                sumMonthRule,
+	"anon_conn_limit":             medianMonthRule,
+	"crawler_conn_limit":          medianMonthRule,
+	"docker_system_size":          lastMonthRule,
+	"redis_persist_memory_used":   meanMonthRule,
+	"redis_persist_memory_max":    lastMonthRule,
+	"redis_volatile_memory_used":  meanMonthRule,
+	"redis_volatile_memory_max":   lastMonthRule,
+	"redis_volatile_evicted_keys": sumMonthRule,
+	"redis_volatile_hits":         sumMonthRule,
+	"redis_volatile_misses":       sumMonthRule,
+	"php_cpu_index_get":           meanMonthRule,
+	"php_cpu_api_get":             meanMonthRule,
+	"php_cpu_edit":                meanMonthRule,
+	"php_cpu_api_post":            meanMonthRule,
+	"php_cpu_other":               meanMonthRule,
+	"php_cpu_actual":              meanMonthRule,
+	"php_requests_index_get":      meanMonthRule,
+	"php_requests_api_get":        meanMonthRule,
+	"php_requests_edit":           meanMonthRule,
+	"php_requests_api_post":       meanMonthRule,
+	"php_requests_other":          meanMonthRule,
 }
 
 func CFMonthly(c *serverctx.Context) {
-	to := dailyEndUTC(time.Now().UTC())
+	now := time.Now().UTC()
+	to := dailyEndUTC(now)
 	from := firstMonth(to)
 	rows, err := selectCFRows(c.DB, []string{"stat_cf_daily"}, from, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildMonthlyPayload(buildCFDailyPayload(from, to, rows), cfMonthRules))
+	monthlyRows, err := selectCFMonthlyRows(c.DB, from, to)
+	if err != nil {
+		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	months := monthSlots(from, to)
+	partial := monthlyPartial(months, now, time.UTC)
+	payload := buildMonthlyPayload(buildCFDailyPayload(from, to, rows), cfMonthRules, partial)
+	mergeCFMonthlyUniques(payload, months, monthlyRows)
+	c.JSON(payload)
+}
+
+func selectCFMonthlyRows(db *gorm.DB, from, to time.Time) ([]statmodels.CFMonthly, error) {
+	var rows []statmodels.CFMonthly
+	if !db.Migrator().HasTable("stat_cf_monthly") {
+		return nil, nil
+	}
+	err := db.Table("stat_cf_monthly").
+		Where("timeslot >= ? AND timeslot <= ?", from.Format(time.DateOnly), to.Format(time.DateOnly)).
+		Order("timeslot ASC").
+		Find(&rows).Error
+	return rows, err
+}
+
+func mergeCFMonthlyUniques(payload app.H, months []string, rows []statmodels.CFMonthly) {
+	index := make(map[string]int, len(months))
+	for i, m := range months {
+		index[m] = i
+	}
+	uniques := make([]any, len(months))
+	for _, r := range rows {
+		if len(r.Timeslot) < len(monthLayout) {
+			continue
+		}
+		if idx, ok := index[r.Timeslot[:len(monthLayout)]]; ok {
+			uniques[idx] = float64(r.UniqUniques)
+		}
+	}
+	// Never fall back to daily averages for missing months; keep nil so definitions never mix.
+	payload["uniq_uniques"] = uniques
 }
 
 func CFCrawlersMonthly(c *serverctx.Context) {
-	to := dailyEndUTC(time.Now().UTC())
+	now := time.Now().UTC()
+	to := dailyEndUTC(now)
 	from := firstMonth(to)
 	rows, err := selectCrawlerRows(c.DB, "DATE_FORMAT(timeslot, '%Y-%m')", from, to.AddDate(0, 0, 1))
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildCrawlerPayload(monthSlots(from, to), rows))
+	months := monthSlots(from, to)
+	payload := buildCrawlerPayload(months, rows)
+	payload["partial"] = monthlyPartial(months, now, time.UTC)
+	c.JSON(payload)
 }
 
 func GAMonthly(c *serverctx.Context) {
-	to := gaDailyEnd(c.DB)
+	gaLoc := gaPropertyLocation()
+	now := time.Now().In(gaLoc)
+	to := dailyEndInLocation(now, gaLoc)
 	from := firstMonth(to)
-	rows, err := selectNumericRows(c.DB, "stat_ga_daily", statmodels.StatGAMetricNames, from, to, true)
+	rows, err := selectGAMonthlyRows(c.DB, from, to)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildMonthlyPayload(buildNumericDailyPayload(from, to, rows, statmodels.StatGAMetricNames, pickGA), gaMonthRules))
+	months := monthSlots(from, to)
+	partial := monthlyPartial(months, now, gaLoc)
+	c.JSON(buildGAMonthlyPayload(months, rows, partial))
+}
+
+func selectGAMonthlyRows(db *gorm.DB, from, to time.Time) ([]statmodels.GAMonthly, error) {
+	var rows []statmodels.GAMonthly
+	if !db.Migrator().HasTable("stat_ga_monthly") {
+		return nil, nil
+	}
+	err := db.Table("stat_ga_monthly").
+		Where("timeslot >= ? AND timeslot <= ?", from.Format(time.DateOnly), to.Format(time.DateOnly)).
+		Order("timeslot ASC").
+		Find(&rows).Error
+	return rows, err
+}
+
+func buildGAMonthlyPayload(months []string, rows []statmodels.GAMonthly, partial []bool) app.H {
+	index := make(map[string]int, len(months))
+	for i, m := range months {
+		index[m] = i
+	}
+	series := emptySeriesByNames(statmodels.StatGAMetricNames, len(months))
+	for _, r := range rows {
+		if len(r.Timeslot) < len(monthLayout) {
+			continue
+		}
+		idx, ok := index[r.Timeslot[:len(monthLayout)]]
+		if !ok {
+			continue
+		}
+		series["active_users"][idx] = float64(r.ActiveUsers)
+		series["sessions"][idx] = float64(r.Sessions)
+		series["screen_page_views"][idx] = float64(r.ScreenPageViews)
+	}
+	payload := mergePayload(months, series, statmodels.StatGAMetricNames)
+	payload["partial"] = partial
+	return payload
 }
 
 func GSCMonthly(c *serverctx.Context) {
 	gscLoc, _ := time.LoadLocation("America/Los_Angeles")
-	to := dailyEndInLocation(time.Now(), gscLoc)
+	now := time.Now()
+	to := dailyEndInLocation(now, gscLoc)
 	from := firstMonth(to)
 	rows, err := selectNumericRows(c.DB, "stat_gsc_daily", statmodels.StatGSCMetricNames, from, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildGSCMonthlyPayload(monthSlots(from, to), rows))
+	months := monthSlots(from, to)
+	partial := monthlyPartial(months, now, gscLoc)
+	c.JSON(buildGSCMonthlyPayload(months, rows, partial))
 }
 
 func GSCIndexMonthly(c *serverctx.Context) {
@@ -144,34 +246,51 @@ func GSCIndexMonthly(c *serverctx.Context) {
 }
 
 func MWMonthly(c *serverctx.Context) {
-	to := dailyEndUTC(time.Now().UTC())
+	now := time.Now().UTC()
+	to := dailyEndUTC(now)
 	from := firstMonth(to)
-	rows, err := selectNumericRows(c.DB, "stat_mw_daily", statmodels.StatMWMetricNames, from, to, true)
+	prevFrom := from.AddDate(0, -1, 0)
+	rows, err := selectNumericRows(c.DB, "stat_mw_daily", statmodels.StatMWMetricNames, prevFrom, to, true)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
 	rules := map[string]monthRule{}
 	for _, name := range statmodels.StatMWMetricNames {
-		rules[name] = monthLast
+		rules[name] = lastMonthRule
 	}
-	rules["jobs"] = monthMean
-	c.JSON(buildMonthlyPayload(buildNumericDailyPayload(from, to, rows, statmodels.StatMWMetricNames, pickMW), rules))
+	rules["jobs"] = meanMonthRule
+	extMonths := monthSlots(prevFrom, to)
+	extPartial := monthlyPartial(extMonths, now, time.UTC)
+	ext := buildMonthlyPayload(buildNumericDailyPayload(prevFrom, to, rows, statmodels.StatMWMetricNames, pickMW), rules, extPartial)
+	payload, prevValues := trimFirstSlot(ext, statmodels.StatMWMetricNames)
+	payload["prev_values"] = prevValues
+	c.JSON(payload)
 }
 
 func K8sMonthly(c *serverctx.Context) {
-	to := dailyEndUTC(time.Now().UTC())
+	now := time.Now().UTC()
+	to := dailyEndUTC(now)
 	from := firstMonth(to)
 	rows, err := selectK8sDailyRows(c.DB, from, to)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildMonthlyPayload(buildK8sDailyPayload(from, to, rows), k8sMonthRules))
+	partial := monthlyPartial(monthSlots(from, to), now, time.UTC)
+	c.JSON(buildMonthlyPayload(buildK8sDailyPayload(from, to, rows), k8sMonthRules, partial))
 }
 
 func firstMonth(to time.Time) time.Time {
 	return time.Date(to.Year(), to.Month()-(monthlyMonths-1), 1, 0, 0, 0, 0, to.Location())
+}
+
+func daysInMonth(ym string) int {
+	t, err := time.Parse(monthLayout, ym)
+	if err != nil {
+		return 0
+	}
+	return time.Date(t.Year(), t.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }
 
 func dateSlots(from, to time.Time) []string {
@@ -190,7 +309,7 @@ func monthSlots(from, to time.Time) []string {
 	return slots
 }
 
-func buildMonthlyPayload(daily app.H, rules map[string]monthRule) app.H {
+func buildMonthlyPayload(daily app.H, rules map[string]monthRule, partial []bool) app.H {
 	days, _ := daily["timeslots"].([]string)
 	months := []string{}
 	monthOf := make([]int, len(days))
@@ -201,27 +320,48 @@ func buildMonthlyPayload(daily app.H, rules map[string]monthRule) app.H {
 		}
 		monthOf[i] = len(months) - 1
 	}
+	expected := make([]int, len(months))
+	for i, m := range months {
+		expected[i] = daysInMonth(m)
+	}
 	resp := app.H{"timeslots": months}
+	if len(partial) == len(months) {
+		resp["partial"] = partial
+	}
 	for name, rule := range rules {
-		byMonth := make([][]any, len(months))
+		groups := make([]monthGroup, len(months))
+		for i := range groups {
+			groups[i].expectedDays = expected[i]
+			if i < len(partial) {
+				groups[i].isPartial = partial[i]
+			}
+		}
 		values, _ := daily[name].([]any)
 		for i, v := range values {
 			if v != nil {
-				byMonth[monthOf[i]] = append(byMonth[monthOf[i]], v)
+				g := &groups[monthOf[i]]
+				g.values = append(g.values, v)
+				g.observedDays++
 			}
 		}
 		out := make([]any, len(months))
-		for i, group := range byMonth {
-			if len(group) > 0 {
-				out[i] = rule(group)
+		for i, g := range groups {
+			if g.observedDays == 0 {
+				continue
 			}
+			// Past completed months with missing days return null for additive/map sums
+			// so partial totals do not look like sharp drops.
+			if rule.requireComplete && !g.isPartial && g.observedDays < g.expectedDays {
+				continue
+			}
+			out[i] = rule.fn(g.values)
 		}
 		resp[name] = out
 	}
 	return resp
 }
 
-func buildGSCMonthlyPayload(months []string, rows []statmodels.StatNumeric) app.H {
+func buildGSCMonthlyPayload(months []string, rows []statmodels.StatNumeric, partial []bool) app.H {
 	index := map[string]int{}
 	for i, month := range months {
 		index[month] = i
@@ -248,14 +388,22 @@ func buildGSCMonthlyPayload(months []string, rows []statmodels.StatNumeric) app.
 		if t.days == 0 {
 			continue
 		}
-		series["clicks"][i] = t.clicks
-		series["impressions"][i] = t.impressions
+		isPartial := i < len(partial) && partial[i]
+		complete := t.days >= daysInMonth(months[i])
+		if isPartial || complete {
+			series["clicks"][i] = t.clicks
+			series["impressions"][i] = t.impressions
+		}
 		if t.impressions > 0 {
 			series["ctr"][i] = t.clicks / t.impressions * 100
 			series["position"][i] = t.weighted / t.impressions
 		}
 	}
-	return mergePayload(months, series, statmodels.StatGSCMetricNames)
+	payload := mergePayload(months, series, statmodels.StatGSCMetricNames)
+	if len(partial) == len(months) {
+		payload["partial"] = partial
+	}
+	return payload
 }
 
 func monthNumbers(values []any) []float64 {

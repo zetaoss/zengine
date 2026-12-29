@@ -55,6 +55,8 @@
     notes?: Array<string | null>
     totals?: Array<number | null> | null
     restIndex?: number | null
+    partial?: boolean[]
+    showDailyAvg?: boolean
   }
 
   const {
@@ -79,6 +81,8 @@
     notes = [],
     totals = null,
     restIndex = null,
+    partial = [],
+    showDailyAvg = false,
   }: Props = $props()
 
   const TOTAL_COLOR = '#7d7d7d'
@@ -131,6 +135,17 @@
   })
 
   const selectedMarker = $derived.by(() => (selectedIdx == null ? null : (markers.find((m) => m.index === selectedIdx)?.label ?? null)))
+  const selectedIsPartial = $derived.by(() => selectedIdx != null && Boolean(partial[selectedIdx]))
+  const selectedDailyAvg = $derived.by(() => {
+    if (!showDailyAvg || selectedLabelMode !== 'month' || selectedIdx == null || selectedIsPartial || tooltipRows.length !== 1) return null
+    const val = tooltipRows[0]?.value ?? null
+    if (val == null || (unit !== 'count' && unit !== 'bytes')) return null
+    const label = labels[selectedIdx] ?? ''
+    const [y, m] = label.split('-').map(Number)
+    if (!Number.isFinite(y) || !Number.isFinite(m) || m < 1 || m > 12) return null
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate()
+    return `${formatValue(val / days)}/day`
+  })
 
   const tooltipRows = $derived.by(() => {
     if (selectedIdx == null) return [] as Array<{ line: LineSeries; value: number | null }>
@@ -350,8 +365,51 @@
 
       if (!Number.isFinite(xCenter) || !Number.isFinite(yTop) || !Number.isFinite(barHeight)) continue
 
-      ctx.fillStyle = fillColor(value < 0 && negativeBarColor ? negativeBarColor : barColor, 0.32)
+      const isPartialBar = Boolean(partial[i])
+      const fill = value < 0 && negativeBarColor ? negativeBarColor : barColor
+      ctx.fillStyle = fillColor(fill, isPartialBar ? 0.14 : 0.32)
       ctx.fillRect(xCenter - barWidth / 2, yTop, barWidth, barHeight)
+      if (isPartialBar) {
+        ctx.save()
+        ctx.strokeStyle = fillColor(fill, 0.55)
+        ctx.lineWidth = Math.max(1, Math.round(devicePixelRatio))
+        ctx.setLineDash([2 * devicePixelRatio, 2 * devicePixelRatio])
+        ctx.strokeRect(xCenter - barWidth / 2, yTop, barWidth, barHeight)
+        ctx.restore()
+      }
+    }
+
+    ctx.restore()
+  }
+
+  function drawPartialBands(u: uPlot) {
+    if (partial.length === 0) return
+    const ctx = u.ctx
+    const { left, top, width: plotWidth, height: plotHeight } = u.bbox
+    const count = labels.length
+    if (count === 0) return
+
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(left, top, plotWidth, plotHeight)
+    ctx.clip()
+
+    for (let i = 0; i < count; i += 1) {
+      if (!partial[i]) continue
+      const xCenter = u.valToPos(i, 'x', true)
+      const step = pointStep(u, i, count)
+      const xStart = i > 0 ? (u.valToPos(i - 1, 'x', true) + xCenter) / 2 : xCenter - step / 2
+      const xEnd = i < count - 1 ? (xCenter + u.valToPos(i + 1, 'x', true)) / 2 : xCenter + step / 2
+      if (!Number.isFinite(xStart) || !Number.isFinite(xEnd)) continue
+      ctx.fillStyle = 'rgba(120, 120, 120, 0.07)'
+      ctx.fillRect(xStart, top, Math.max(xEnd - xStart, 1), plotHeight)
+      ctx.strokeStyle = 'rgba(120, 120, 120, 0.45)'
+      ctx.lineWidth = Math.max(1, Math.round(devicePixelRatio))
+      ctx.setLineDash([3 * devicePixelRatio, 3 * devicePixelRatio])
+      ctx.beginPath()
+      ctx.moveTo(Math.round(xStart) + 0.5, top)
+      ctx.lineTo(Math.round(xStart) + 0.5, top + plotHeight)
+      ctx.stroke()
     }
 
     ctx.restore()
@@ -564,6 +622,7 @@
           (u) => {
             if (destroyed) return
             drawWeekendBands(u)
+            drawPartialBands(u)
             drawBars(u)
             drawZeroLine(u)
           },
@@ -629,6 +688,7 @@
 
   $effect(() => {
     void markers
+    void partial
     chart?.redraw(false)
   })
 
@@ -686,7 +746,10 @@
       class="pointer-events-none absolute z-20 min-w-[78px] whitespace-nowrap rounded border border-a-gray-200 bg-background/70 px-2 py-1.5 text-[15px] font-semibold leading-[1.2] shadow-sm"
       style={`left:${valueLabelX}px; top:${valueLabelY}px;`}
     >
-      <span class="mr-1.5 font-medium text-a-gray-500">{selectedLabel}</span>
+      <span class="mr-1.5 font-medium text-a-gray-500"
+        >{selectedLabel}{#if selectedIsPartial}
+          <span class="text-[0.75rem]">(진행 중)</span>{/if}</span
+      >
       {#if listRows.length > 0 && !summary}{:else if tooltipRows.length === 1}
         <span>{formatHoverValue(tooltipRows[0]?.value ?? null)}</span>
       {:else}
@@ -701,6 +764,9 @@
             ({formatRatioPercent(tooltipRows[0]?.value ?? null, tooltipRows[1]?.value ?? null)})
           {/if}
         </span>
+      {/if}
+      {#if selectedDailyAvg}
+        <div class="text-[0.8rem] font-medium text-a-gray-500">≈ {selectedDailyAvg}</div>
       {/if}
       {#if selectedMarker}
         <div class="text-[0.8rem] font-medium text-a-gray-500">변경: {selectedMarker}</div>
