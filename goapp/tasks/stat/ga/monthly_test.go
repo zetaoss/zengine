@@ -11,12 +11,12 @@ import (
 func TestResolveGAMonthRange(t *testing.T) {
 	t.Parallel()
 
-	now := time.Date(2026, 12, 31, 15, 0, 0, 0, time.UTC) // already 2027-01-01 in KST
-	s, u, err := resolveGAMonthRange(now, 0, MonthlyInput{})
+	newYearInSeoul := time.Date(2026, 12, 31, 15, 0, 0, 0, time.UTC)
+	s, u, err := resolveGAMonthRange(newYearInSeoul, 0, MonthlyInput{})
 	if err != nil || s != "2024-01" || u != "2027-01" {
 		t.Fatalf("backfill: %s..%s err=%v", s, u, err)
 	}
-	s, u, err = resolveGAMonthRange(now.Add(6*time.Hour), 10, MonthlyInput{})
+	s, u, err = resolveGAMonthRange(newYearInSeoul.Add(6*time.Hour), 10, MonthlyInput{})
 	if err != nil || s != "2026-12" || u != "2027-01" {
 		t.Fatalf("regular: %s..%s err=%v", s, u, err)
 	}

@@ -28,13 +28,11 @@ func TestMonthRulesCoverMetrics(t *testing.T) {
 			t.Errorf("no month rule for k8s metric %s", name)
 		}
 	}
-	// Every GA monthly metric must come from exactly one source (direct table, no daily rollup rule).
 	for _, name := range statmodels.StatGAMetricNames {
 		if !slices.Contains(gaMonthlyDirectMetrics, name) {
 			t.Errorf("GA metric %s has no monthly source", name)
 		}
 	}
-	// Every CF monthly metric (except sum_browserMap) must have exactly one source: daily rule XOR direct monthly table.
 	for _, name := range statmodels.StatCFMetricNames {
 		if name == "sum_browserMap" {
 			continue
@@ -51,8 +49,6 @@ func TestBuildMonthlyPayload(t *testing.T) {
 	t.Parallel()
 
 	class := func(key string, requests float64) any { return map[string]any{"key": key, "requests": requests} }
-	// 2026-10 is complete (31 days); 2026-11 is missing days (only 2 of 30 observed) so sum/entries carry observed day counts;
-	// 2026-12 is partial (in progress) so observed sum/entries are kept.
 	octDays := make([]string, 31)
 	octVals := make([]any, 31)
 	for i := range octDays {
@@ -152,13 +148,11 @@ func TestBuildGSCMonthlyPayload(t *testing.T) {
 func TestHourlyPartialAndTrimFirstSlot(t *testing.T) {
 	t.Parallel()
 
-	// At 14:05Z, hourlyEndUTC(..., 10) yields 13:00Z, which has already ended (partial=false).
 	slots := []string{"2026-12-30T12:00:00Z", "2026-12-30T13:00:00Z"}
 	p1 := hourlyPartial(slots, time.Date(2026, 12, 30, 14, 5, 0, 0, time.UTC))
 	if !reflect.DeepEqual(p1, []bool{false, false}) {
 		t.Fatalf("14:05 partial=%v, want [false false]", p1)
 	}
-	// At 14:15Z, the newest slot is 14:00Z, which is still in progress (partial=true).
 	slots2 := []string{"2026-12-30T13:00:00Z", "2026-12-30T14:00:00Z"}
 	p2 := hourlyPartial(slots2, time.Date(2026, 12, 30, 14, 15, 0, 0, time.UTC))
 	if !reflect.DeepEqual(p2, []bool{false, true}) {
@@ -214,7 +208,7 @@ func TestMonthlySourcePrecedence(t *testing.T) {
 func TestRateCoverage(t *testing.T) {
 	t.Parallel()
 	daily := app.H{"a": []any{1.0, 2.0, nil}, "b": []any{0.0, nil, 3.0}}
-	alignDailyPair(daily, "a", "b")
+	keepDaysWithBoth(daily, "a", "b")
 	if !reflect.DeepEqual(daily["a"], []any{1.0, nil, nil}) || !reflect.DeepEqual(daily["b"], []any{0.0, nil, nil}) {
 		t.Fatal(daily)
 	}

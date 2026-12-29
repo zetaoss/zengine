@@ -59,7 +59,6 @@ func (j *MonthlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, inpu
 			return nil, err
 		}
 		started := time.Now().UTC()
-		// Query each month independently so a single timeout or retention error does not discard other months.
 		groups, fetchErr := FetchAnalytics(ctx, bobEndpoint, "month", ym, ym)
 		if fetchErr != nil {
 			errs = append(errs, fmt.Sprintf("%s: %v", ym, fetchErr))

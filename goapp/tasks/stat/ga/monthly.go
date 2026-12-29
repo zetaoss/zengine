@@ -41,9 +41,7 @@ func (j *MonthlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, inpu
 	if err != nil {
 		return nil, err
 	}
-	// Reconcile gaps even when the initial run returned only some months.
-	// Limit historical retries to one run per day; GA omits inactive months.
-	if input.Since == "" && count > 0 && now.In(statmodels.GAZone).Hour() < 6 {
+	if input.Since == "" && count > 0 && isFirstRunOfSeoulDay(now) {
 		var existing []statmodels.GAMonthly
 		if err := db.Table("stat_ga_monthly").Find(&existing).Error; err != nil {
 			return nil, err
@@ -60,6 +58,10 @@ func (j *MonthlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, inpu
 		}
 	}
 	return app.H{"rows": len(rows), "since": since, "until": until}, nil
+}
+
+func isFirstRunOfSeoulDay(now time.Time) bool {
+	return now.In(statmodels.GAZone).Hour() < 6
 }
 
 func resolveGAMonthRange(now time.Time, existingCount int64, input MonthlyInput) (string, string, error) {
@@ -85,8 +87,6 @@ func resolveGAMonthRange(now time.Time, existingCount int64, input MonthlyInput)
 	return cur.AddDate(0, -1, 0).Format("2006-01"), cur.Format("2006-01"), nil
 }
 
-// reportMonthly fetches GA4 monthly totals using pointer fields so missing metrics fail
-// instead of silently becoming 0.
 func reportMonthly(ctx context.Context, bobEndpoint, since, until string, fetchedAt time.Time) ([]statmodels.GAMonthly, error) {
 	var raw []struct {
 		Timeslot        string  `json:"timeslot"`

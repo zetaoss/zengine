@@ -55,7 +55,7 @@ func New() *Registry {
 	register(r, "stat-adsense-payments", 2*time.Minute, adsense.NewPaymentsTask(), cron("25 */6 * * *"), unique(12*time.Hour), revokeOnFinalFail())
 	register(r, "stat-cf-daily", 5*time.Minute, cf.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-cf-hourly", 5*time.Minute, cf.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-cf-monthly", 5*time.Minute, cf.NewMonthlyTask(), cron("15 */6 * * *"), unique(12*time.Hour), revokeOnFinalFail())
+	register(r, "stat-cf-monthly", 5*time.Minute, cf.NewMonthlyTask(), cron("15 3,9,15,21 * * *"), unique(12*time.Hour), revokeOnFinalFail())
 	register(r, "stat-cf-crawler", 5*time.Minute, cf.NewCrawlerTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-ga-daily", 5*time.Minute, ga.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-ga-hourly", 5*time.Minute, ga.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())

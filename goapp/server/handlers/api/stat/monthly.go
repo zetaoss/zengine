@@ -19,11 +19,10 @@ const (
 )
 
 type monthRule struct {
-	fn        func(values []any) any
-	trackDays bool // annotate observed subtotals instead of projecting into missing days
+	fn               func(values []any) any
+	annotateCoverage bool
 }
 
-// Positive counts identify observed subtotals only. Zero means no annotation.
 func noteCoverage(payload app.H, name string, idx, size, days int) {
 	coverage, ok := payload["observed_days"].(map[string][]int)
 	if !ok {
@@ -40,11 +39,11 @@ var (
 	cfMonthlyDirectMetrics = []string{"uniq_uniques"}
 	gaMonthlyDirectMetrics = []string{"active_users", "sessions", "screen_page_views"}
 
-	sumMonthRule     = monthRule{fn: monthSum, trackDays: true}
+	sumMonthRule     = monthRule{fn: monthSum, annotateCoverage: true}
 	meanMonthRule    = monthRule{fn: monthMean}
 	medianMonthRule  = monthRule{fn: monthMedian}
 	lastMonthRule    = monthRule{fn: monthLast}
-	entriesMonthRule = monthRule{fn: monthEntries, trackDays: true}
+	entriesMonthRule = monthRule{fn: monthEntries, annotateCoverage: true}
 )
 
 var cfMonthRules = map[string]monthRule{
@@ -108,6 +107,14 @@ var k8sMonthRules = map[string]monthRule{
 	"php_requests_other":          meanMonthRule,
 }
 
+var k8sRatioPairs = [][2]string{
+	{"anon_shed", "anon_backend_requests"},
+	{"crawler_shed", "crawler_requests"},
+	{"redis_volatile_hits", "redis_volatile_misses"},
+	{"backend_requests", "backend_errors"},
+	{"cache_hits", "cache_misses"},
+}
+
 func CFMonthly(c *serverctx.Context) {
 	now := time.Now().UTC()
 	to := dailyEndUTC(now)
@@ -155,7 +162,6 @@ func mergeCFMonthly(payload app.H, months []string, rows []statmodels.CFMonthly)
 				continue
 			}
 			uniques[idx] = float64(r.UniqUniques)
-			// Never combine a provider numerator with a daily denominator.
 			if r.SumRequests == nil || r.SumPageViews == nil || r.SumBytes == nil || r.SumCachedRequests == nil || r.SumCachedBytes == nil {
 				continue
 			}
@@ -171,7 +177,6 @@ func mergeCFMonthly(payload app.H, months []string, rows []statmodels.CFMonthly)
 			}
 		}
 	}
-	// Never fall back to daily averages for missing months; keep nil so definitions never mix.
 	payload["uniq_uniques"] = uniques
 }
 
@@ -257,14 +262,18 @@ func GSCMonthly(c *serverctx.Context) {
 
 func GSCIndexMonthly(c *serverctx.Context) {
 	gscLoc, _ := time.LoadLocation("America/Los_Angeles")
-	to := dailyEndInLocation(time.Now(), gscLoc)
+	now := time.Now()
+	to := dailyEndInLocation(now, gscLoc)
 	from := firstMonth(to)
 	inspections, sitemaps, err := selectGSCIndex(c.DB, from, to)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildGSCIndexPayload(monthSlots(from, to), monthLayout, inspections, sitemaps))
+	months := monthSlots(from, to)
+	payload := buildGSCIndexPayload(months, monthLayout, inspections, sitemaps)
+	payload["partial"] = monthlyPartial(months, now, gscLoc)
+	c.JSON(payload)
 }
 
 func MWMonthly(c *serverctx.Context) {
@@ -301,15 +310,13 @@ func K8sMonthly(c *serverctx.Context) {
 	}
 	partial := monthlyPartial(monthSlots(from, to), now, time.UTC)
 	daily := buildK8sDailyPayload(from, to, rows)
-	// These pairs are only used together. A missing counter must not silently
-	// add days to just one side of a ratio.
-	for _, pair := range [][2]string{{"anon_shed", "anon_backend_requests"}, {"crawler_shed", "crawler_requests"}, {"redis_volatile_hits", "redis_volatile_misses"}, {"backend_requests", "backend_errors"}, {"cache_hits", "cache_misses"}} {
-		alignDailyPair(daily, pair[0], pair[1])
+	for _, pair := range k8sRatioPairs {
+		keepDaysWithBoth(daily, pair[0], pair[1])
 	}
 	c.JSON(buildMonthlyPayload(daily, k8sMonthRules, partial))
 }
 
-func alignDailyPair(daily app.H, a, b string) {
+func keepDaysWithBoth(daily app.H, a, b string) {
 	left, _ := daily[a].([]any)
 	right, _ := daily[b].([]any)
 	for i := range left {
@@ -387,7 +394,7 @@ func buildMonthlyPayload(daily app.H, rules map[string]monthRule, partial []bool
 			if len(g) == 0 {
 				continue
 			}
-			if rule.trackDays && len(g) < expected[i] {
+			if rule.annotateCoverage && len(g) < expected[i] {
 				noteCoverage(resp, name, i, len(months), len(g))
 			}
 			out[i] = rule.fn(g)

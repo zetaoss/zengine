@@ -47,12 +47,16 @@ export function daysInMonth(label: string) {
   return month >= 1 && month <= 12 ? new Date(Date.UTC(year, month, 0)).getUTCDate() : 0
 }
 
-export function coverageLabel(label: string, observed?: number) {
+export function coverageLabel(label: string, observed?: number, open = false) {
   const days = daysInMonth(label)
-  return days && observed ? `${observed}/${days}일 관측` : ''
+  if (!days || !observed) return ''
+  return open ? `${observed}일 관측` : `${observed}/${days}일 관측`
 }
 
-// A matched calendar label can already be closed in Seoul and still open in UTC.
+export function slotStatus(label: string, open = false, observed?: number) {
+  return [open ? '진행 중' : '', coverageLabel(label, observed, open)].filter(Boolean).join(' · ')
+}
+
 export function alignViews(
   ga: string[],
   cf: string[],

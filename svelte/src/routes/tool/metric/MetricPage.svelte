@@ -10,7 +10,7 @@
 
   import InfoTip from './InfoTip.svelte'
   import LineChart from './LineChart.svelte'
-  import { headline, coverageLabel, alignViews, differences } from './period'
+  import { alignViews, differences, headline, slotStatus } from './period'
   import { formatDateLabel, formatHourLabel } from './slotLabel'
 
   type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_pageViews' | 'sum_bytes' | 'sum_cachedBytes' | 'sum_cachedRequests'
@@ -185,6 +185,7 @@
   }
 
   interface GscIndexResp {
+    partial?: boolean[]
     timeslots: string[]
     inspected: Array<unknown>
     indexed_ratio: Array<unknown>
@@ -195,7 +196,7 @@
     sitemap_last_downloaded: string | null
   }
 
-  type GscIndexKey = Exclude<keyof GscIndexResp, 'timeslots' | 'sitemap_last_downloaded'>
+  type GscIndexKey = Exclude<keyof GscIndexResp, 'timeslots' | 'partial' | 'sitemap_last_downloaded'>
 
   // Per bot: <bot>_requests, <bot>_forbidden_ratio, <bot>_limited_ratio, <bot>_not_found_ratio, <bot>_unavailable_ratio, <bot>_error_ratio.
   interface CrawlerResp {
@@ -206,6 +207,7 @@
   }
 
   interface MoneyResp {
+    partial?: boolean[]
     timeslots: string[]
     income: Array<unknown>
     payments: Array<unknown>
@@ -514,6 +516,7 @@
         info: '광고 수익금(지급된 달 기준). 달러는 지급일 무렵의 환율과 수수료를 반영해 원화로 환산. 괄호 안은 실제 지급액. 대표값은 24개월 합계',
         value: income.reduce<number>((total, v) => total + (v ?? 0), 0),
         slotValues: income,
+        partial: resp.partial,
         unit: 'money',
         currency: 'KRW',
         bars: true,
@@ -534,6 +537,7 @@
         info: 'Cloud 비용에 세금 10%를 더한 금액. 괄호 안은 세전 금액. 대표값은 24개월 합계',
         value: expense.reduce<number>((total, v) => total + (v ?? 0), 0),
         slotValues: expense,
+        partial: resp.partial,
         unit: 'money',
         currency: 'KRW',
         bars: true,
@@ -562,6 +566,7 @@
         info: 'Income에서 Expense를 뺀 금액. 이번 달은 지금까지의 금액. 대표값은 24개월 합계',
         value: net.reduce<number>((total, v) => total + (v ?? 0), 0),
         slotValues: net,
+        partial: resp.partial,
         unit: 'money',
         currency: 'KRW',
         bars: true,
@@ -646,6 +651,7 @@
     const arr = (v: unknown) => (Array.isArray(v) ? v : [])
     return {
       timeslots: arr(input.timeslots).map((v) => String(v)),
+      partial: normalizePartial(input.partial),
       inspected: arr(input.inspected),
       indexed_ratio: arr(input.indexed_ratio),
       crawled_not_indexed_ratio: arr(input.crawled_not_indexed_ratio),
@@ -664,7 +670,7 @@
         key: `gsc-index-${key}`,
         label,
         ...(info ? { info } : {}),
-        ...headline(values, undefined, live),
+        ...headline(values, undefined, live, resp.partial),
         unit: 'count',
         series: [{ label, values }],
       }
@@ -680,7 +686,7 @@
         key: 'gsc-index-status',
         label: 'Index Status',
         info: `무작위 표본 문서의 Google 색인 상태${range === 'hourly' ? ' (직전 24시간)' : ''}. 큰 숫자는 색인된 비율`,
-        ...headline(indexed),
+        ...headline(indexed, undefined, false, resp.partial),
         unit: 'percent',
         stacked: true,
         series: [
@@ -931,8 +937,6 @@
     return key === 'searchEngine'
   }
 
-  // Cloudflare page views placed on the GA time slots. Except on the hourly tab GA dates are in the GA
-  // property's time zone and Cloudflare dates in UTC.
   // GA views as a percent of Cloudflare page views. Cloudflare also counts bots and visitors that block
   // GA, so the usual level is low; a jump means GA got hits that never reached the site.
   function ratioSeries(part: Array<number | null>, whole: Array<number | null>): Array<number | null> {
@@ -947,7 +951,7 @@
     const mainPages = seriesOfMw(resp, 'main_pages')
     const lt300 = percentOf(seriesOfMw(resp, 'main_lt300'), mainPages)
     const lt600 = percentOf(seriesOfMw(resp, 'main_lt600'), mainPages)
-    const diffInfo = '각 기간의 마지막 관측값과 직전 기간의 마지막 관측값 사이의 증감'
+    const diffInfo = '각 기간의 마지막 관측값과 직전 기간의 마지막 관측값 사이의 증감. 진행 중인 기간은 지금까지의 증감'
     const partial = resp.partial
     return [
       {
@@ -1591,9 +1595,17 @@
   <div class="mb-4 mt-3 flex flex-wrap items-center justify-between gap-3">
     <ZTabs tabs={rangeTabs} selected={range} onChange={setRange} />
 
-    <p class="text-sm text-a-gray-500">
-      {md(visibleTimeslots[0])} - {md(visibleTimeslots[visibleTimeslots.length - 1])}
-    </p>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-a-gray-500">
+      <span class="flex items-center gap-1 text-xs">
+        <span class="h-3 w-3 border-l border-dashed border-a-gray-500 bg-[rgba(120,120,120,0.12)]"></span>진행 중
+      </span>
+      {#if range === 'monthly'}
+        <span class="flex items-center gap-1 text-xs">
+          <span class="h-3 w-3 bg-[rgba(217,119,6,0.2)]"></span>일부 날짜만 관측
+        </span>
+      {/if}
+      <span>{md(visibleTimeslots[0])} - {md(visibleTimeslots[visibleTimeslots.length - 1])}</span>
+    </div>
   </div>
 
   {#if loading}
@@ -1620,9 +1632,7 @@
             </span>
           {/if}
           {#if hovered == null && row.provisional && idx != null}
-            <span class="text-xs font-medium text-a-gray-500"
-              >{row.partial?.[idx] ? '진행 중' : coverageLabel(rowLabels[idx], row.observed?.[idx])}</span
-            >
+            <span class="text-xs font-medium text-a-gray-500">{slotStatus(rowLabels[idx], row.partial?.[idx], row.observed?.[idx])}</span>
           {/if}
           {formatStatValue(value, row.unit, row.currency)}
           {#if row.diffValues && diff != null}

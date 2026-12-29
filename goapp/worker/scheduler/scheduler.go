@@ -25,14 +25,10 @@ func New(cfg *config.Config) (*Scheduler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("configure asynq redis: %w", err)
 	}
-	loc, err := time.LoadLocation("Asia/Seoul")
-	if err != nil {
-		loc = time.Local
-	}
 	reg := registry.New()
 	s := &Scheduler{
 		scheduler: asynq.NewScheduler(conn, &asynq.SchedulerOpts{
-			Location: loc,
+			Location: cronLocation(),
 			PostEnqueueFunc: func(info *asynq.TaskInfo, err error) {
 				if errors.Is(err, asynq.ErrDuplicateTask) {
 					slog.Info("scheduled task already queued; skipping duplicate", "err", err)
@@ -49,6 +45,14 @@ func New(cfg *config.Config) (*Scheduler, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+func cronLocation() *time.Location {
+	loc, err := time.LoadLocation("Asia/Seoul")
+	if err != nil {
+		return time.Local
+	}
+	return loc
 }
 
 func (s *Scheduler) register() error {

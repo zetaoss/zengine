@@ -7,8 +7,6 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// The GA4 property and bob use this calendar. Do not silently shift month
-// boundaries to UTC if the runtime lacks zone data.
 var GAZone = func() *time.Location {
 	loc, err := time.LoadLocation("Asia/Seoul")
 	if err != nil {
@@ -17,8 +15,6 @@ var GAZone = func() *time.Location {
 	return loc
 }()
 
-// A last-day snapshot taken before midnight is still a partial month.
-// DATE columns may be returned by the driver as RFC3339 strings.
 func MonthCovered(month, through string, fetched time.Time, loc *time.Location) bool {
 	if len(through) < 10 {
 		return false
@@ -36,8 +32,6 @@ func ValidMonthRange(month, through string, now time.Time) bool {
 	return err == nil && through[:7] == month && through <= now.Format(time.DateOnly)
 }
 
-// MariaDB updates assignments left to right. Keep the two ordering columns
-// last so every metric uses the same decision, even for downward corrections.
 func MonthlyConflict(columns ...string) clause.OnConflict {
 	var updates clause.Set
 	for _, col := range append(columns, "fetched_at", "through_date") {
