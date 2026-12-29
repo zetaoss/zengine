@@ -6,6 +6,7 @@
   import { onDestroy, onMount } from 'svelte'
   import uPlot from 'uplot'
 
+  import { daysInMonth, isProvisional } from './period'
   import { formatDateLabel, formatHourLabel } from './slotLabel'
 
   type Unit = 'count' | 'bytes' | 'cores' | 'percent' | 'rank' | 'money' | 'ms'
@@ -17,6 +18,7 @@
     layer?: 'main' | 'sub'
     currency?: string
     values: Array<number | null>
+    slotLabels?: Array<string | null>
   }
 
   interface ValueRow {
@@ -55,6 +57,9 @@
     notes?: Array<string | null>
     totals?: Array<number | null> | null
     restIndex?: number | null
+    partial?: boolean[]
+    observed?: number[]
+    showDailyAvg?: boolean
   }
 
   const {
@@ -79,9 +84,14 @@
     notes = [],
     totals = null,
     restIndex = null,
+    partial = [],
+    observed = [],
+    showDailyAvg = false,
   }: Props = $props()
 
   const TOTAL_COLOR = '#7d7d7d'
+  const PROVISIONAL_OPACITY = 0.4
+  const ISOLATED_POINT_SIZE = 8
 
   let hostEl = $state<HTMLDivElement | null>(null)
   let chartEl = $state<HTMLDivElement | null>(null)
@@ -131,6 +141,23 @@
   })
 
   const selectedMarker = $derived.by(() => (selectedIdx == null ? null : (markers.find((m) => m.index === selectedIdx)?.label ?? null)))
+  const selectedDailyAvg = $derived.by(() => {
+    if (
+      !showDailyAvg ||
+      selectedLabelMode !== 'month' ||
+      selectedIdx == null ||
+      isProvisional(selectedIdx, partial, observed) ||
+      tooltipRows.length !== 1
+    )
+      return null
+    const val = tooltipRows[0]?.value ?? null
+    if (val == null || (unit !== 'count' && unit !== 'bytes')) return null
+    const label = labels[selectedIdx] ?? ''
+    const days = daysInMonth(label)
+    if (!days) return null
+    const avg = val / days
+    return (unit === 'count' ? avg.toLocaleString('en-US', { maximumFractionDigits: avg >= 100 ? 0 : 1 }) : formatValue(avg)) + '/day'
+  })
 
   const tooltipRows = $derived.by(() => {
     if (selectedIdx == null) return [] as Array<{ line: LineSeries; value: number | null }>
@@ -157,7 +184,10 @@
 
   function rowsAt(idx: number): ValueRow[] {
     if (totals) return totalRows(idx)
-    return series.map((line) => ({ line, value: toNumber(line.values[idx] ?? null) }))
+    return series.map((line) => ({
+      line: { ...line, label: line.slotLabels?.[idx] ?? line.label },
+      value: toNumber(line.values[idx] ?? null),
+    }))
   }
 
   // The legend follows the hovered slot, else shows the headline's slot or the last one with data.
@@ -350,10 +380,27 @@
 
       if (!Number.isFinite(xCenter) || !Number.isFinite(yTop) || !Number.isFinite(barHeight)) continue
 
-      ctx.fillStyle = fillColor(value < 0 && negativeBarColor ? negativeBarColor : barColor, 0.32)
+      const changeOpacity = isProvisional(i, partial, observed) ? 0.15 : 0.3
+      ctx.fillStyle = fillColor(value < 0 && negativeBarColor ? negativeBarColor : barColor, totals ? changeOpacity : 0.5)
       ctx.fillRect(xCenter - barWidth / 2, yTop, barWidth, barHeight)
     }
 
+    ctx.restore()
+  }
+
+  function fadeProvisionalSlots(u: uPlot) {
+    const { ctx } = u
+    const count = labels.length
+    ctx.save()
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.fillStyle = `rgba(0, 0, 0, ${1 - PROVISIONAL_OPACITY})`
+    for (let i = 0; i < count; i += 1) {
+      if (!isProvisional(i, partial, observed)) continue
+      const xStart = i > 0 ? Math.round(u.valToPos(i - 0.5, 'x', true)) : 0
+      const xEnd = i < count - 1 ? Math.round(u.valToPos(i + 0.5, 'x', true)) : ctx.canvas.width
+      if (!Number.isFinite(xStart) || !Number.isFinite(xEnd)) continue
+      ctx.fillRect(xStart, 0, xEnd - xStart, ctx.canvas.height)
+    }
     ctx.restore()
   }
 
@@ -541,7 +588,7 @@
               return unit === 'rank' ? max : 0
             },
             width: lineIdx < stackCount ? 0 : stackCount > 0 ? 1.5 : 2.2,
-            points: { show: false, size: 6, stroke: seriesColor, fill: seriesColor, filter: isolatedPoints },
+            points: { show: false, size: ISOLATED_POINT_SIZE, stroke: seriesColor, fill: seriesColor, filter: isolatedPoints },
           }
         }),
         ...(totals
@@ -550,7 +597,7 @@
                 scale: 'total',
                 stroke: TOTAL_COLOR,
                 width: 1.5,
-                points: { show: false, size: 5, stroke: TOTAL_COLOR, fill: TOTAL_COLOR, filter: isolatedPoints },
+                points: { show: false, size: ISOLATED_POINT_SIZE, stroke: TOTAL_COLOR, fill: TOTAL_COLOR, filter: isolatedPoints },
               },
             ]
           : []),
@@ -565,12 +612,13 @@
             if (destroyed) return
             drawWeekendBands(u)
             drawBars(u)
-            drawZeroLine(u)
           },
         ],
         draw: [
           (u) => {
             if (destroyed) return
+            if (!totals) fadeProvisionalSlots(u)
+            drawZeroLine(u)
             drawMarkers(u)
           },
         ],
@@ -629,6 +677,8 @@
 
   $effect(() => {
     void markers
+    void partial
+    void observed
     chart?.redraw(false)
   })
 
@@ -701,6 +751,9 @@
             ({formatRatioPercent(tooltipRows[0]?.value ?? null, tooltipRows[1]?.value ?? null)})
           {/if}
         </span>
+      {/if}
+      {#if selectedDailyAvg}
+        <div class="text-[0.8rem] font-medium text-a-gray-500">≈ {selectedDailyAvg}</div>
       {/if}
       {#if selectedMarker}
         <div class="text-[0.8rem] font-medium text-a-gray-500">변경: {selectedMarker}</div>

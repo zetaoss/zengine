@@ -34,14 +34,18 @@ type gscSitemapDay struct {
 // dailyDays Pacific dates.
 func GSCIndexDaily(c *serverctx.Context) {
 	gscLoc, _ := time.LoadLocation("America/Los_Angeles")
-	to := dailyEndInLocation(time.Now(), gscLoc)
+	now := time.Now()
+	to := dailyEndInLocation(now, gscLoc)
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	inspections, sitemaps, err := selectGSCIndex(c.DB, from, to)
 	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	c.JSON(buildGSCIndexPayload(dateSlots(from, to), time.DateOnly, inspections, sitemaps))
+	days := dateSlots(from, to)
+	payload := buildGSCIndexPayload(days, time.DateOnly, inspections, sitemaps)
+	payload["partial"] = dailyPartial(days, now, gscLoc)
+	c.JSON(payload)
 }
 
 func selectGSCIndex(db *gorm.DB, from, to time.Time) ([]gscInspectionDay, []gscSitemapDay, error) {
@@ -126,7 +130,8 @@ type gscInspectionRow struct {
 // the 24 hours ending with the hour (a sample of about a day's inspections), and the sitemap
 // values are those of the hour's Pacific date.
 func GSCIndexHourly(c *serverctx.Context) {
-	to := hourlyEndUTC(time.Now().UTC(), 0)
+	now := time.Now().UTC()
+	to := hourlyEndUTC(now, 0)
 	from := to.Add(-47 * time.Hour)
 	gscLoc, _ := time.LoadLocation("America/Los_Angeles")
 	var rows []gscInspectionRow
@@ -149,7 +154,9 @@ func GSCIndexHourly(c *serverctx.Context) {
 			return
 		}
 	}
-	c.JSON(buildGSCIndexHourlyPayload(from, to, gscLoc, rows, sitemaps))
+	payload := buildGSCIndexHourlyPayload(from, to, gscLoc, rows, sitemaps)
+	payload["partial"] = hourlyPartial(payload["timeslots"].([]string), now)
+	c.JSON(payload)
 }
 
 func buildGSCIndexHourlyPayload(from, to time.Time, loc *time.Location, rows []gscInspectionRow, sitemaps []gscSitemapDay) app.H {

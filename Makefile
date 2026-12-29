@@ -10,8 +10,8 @@ version-sync:
 # check-php        check-php-syntax    every PHP file here            php -l
 #                  check-extension     ZetaExtension                  lint
 #                  check-skin          ZetaSkin                       lint
-# check-svelte     check-main-svelte   main svelte                    deps, install, peers, lint, svelte-check
-#                  check-skin-svelte   skin svelte, shared svelte     install, peers, lint, type-check
+# check-svelte     check-main-svelte   main svelte                    deps, install, peers, lint, svelte-check, vitest
+#                  check-skin-svelte   skin svelte, shared svelte     install, peers, lint, type-check, vitest
 # check-goapp      check-goapp         goapp                          golangci-lint, test
 # (svelte group)   check-release       hack/release*.mjs              node --test
 # checks runs configuration validation plus PHP, Svelte, and Go checks with caching, in parallel (CHECKS_JOBS,

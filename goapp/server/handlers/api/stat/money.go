@@ -18,7 +18,8 @@ const (
 
 func MoneyMonthly(c *serverctx.Context) {
 	pacific, _ := time.LoadLocation("America/Los_Angeles")
-	to := dailyEndInLocation(time.Now(), pacific)
+	now := time.Now()
+	to := dailyEndInLocation(now, pacific)
 	var payments []statmodels.AdSensePayment
 	var costs []statmodels.GCPCost
 	var rates []statmodels.ExchangeRate
@@ -36,7 +37,10 @@ func MoneyMonthly(c *serverctx.Context) {
 			return
 		}
 	}
-	c.JSON(buildMoneyPayload(monthSlots(firstMonth(to), to), payments, costs, rates))
+	months := monthSlots(firstMonth(to), to)
+	payload := buildMoneyPayload(months, payments, costs, rates)
+	payload["partial"] = monthlyPartial(months, now, pacific)
+	c.JSON(payload)
 }
 
 func buildMoneyPayload(months []string, payments []statmodels.AdSensePayment, costs []statmodels.GCPCost, rates []statmodels.ExchangeRate) app.H {

@@ -28,7 +28,7 @@ class CheckFailed extends Error {
 // runner returns the run function of one check. Its output goes to out: the terminal for a single check, or a
 // buffer printed when the check ends, so checks running in parallel do not interleave.
 function runner(out) {
-  return (command, args, { cwd = ROOT, fix } = {}) =>
+  const run = (command, args, { cwd = ROOT, fix } = {}) =>
     new Promise((resolvePromise, reject) => {
       out.write(`➡️  ${cwd === ROOT ? "" : `${cwd.slice(ROOT.length + 1)}: `}${command} ${args.join(" ")}\n`);
       const child = spawn(command, args, { cwd, stdio: out === process.stdout ? "inherit" : ["ignore", "pipe", "pipe"] });
@@ -37,6 +37,21 @@ function runner(out) {
       child.on("error", reject);
       child.on("close", (status) => (status === 0 ? resolvePromise() : reject(new CheckFailed(status ?? 1, fix))));
     });
+  run.parallel = async (commands) => {
+    const results = await Promise.allSettled(
+      commands.map(async (command) => {
+        const buffer = new Buffer();
+        try {
+          await runner(buffer)(...command);
+        } finally {
+          out.write(buffer.toString());
+        }
+      }),
+    );
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
+  };
+  return run;
 }
 
 async function checkExtension(run, path) {
@@ -61,17 +76,21 @@ async function checkPhpSyntax(run) {
 async function checkMainSvelte(run) {
   await run("node", ["hack/svelte-common-deps.mjs"]);
   await run("node", ["hack/check-shared.mjs"]);
-  await checkSvelteProject(run, "svelte", "check");
+  await checkSvelteProject(run, "svelte", "check:types", ["exec", "svelte-kit", "sync"]);
 }
 
 // The type check stands in for a build: the docker-build job builds both apps for the image anyway.
-async function checkSvelteProject(run, path, typeCheck) {
+async function checkSvelteProject(run, path, typeCheck, prepare) {
   const cwd = resolve(ROOT, path);
   const fix = `pnpm -C ${path} format:fix`;
   await run("pnpm", ["install", "--frozen-lockfile"], { cwd });
   await run("pnpm", ["peers", "check"], { cwd, fix });
-  await run("pnpm", ["lint"], { cwd, fix });
-  await run("pnpm", [typeCheck], { cwd });
+  if (prepare) await run("pnpm", prepare, { cwd });
+  await run.parallel([
+    ["pnpm", ["lint"], { cwd, fix }],
+    ["pnpm", [typeCheck], { cwd }],
+    ["pnpm", ["test:unit", "--run"], { cwd }],
+  ]);
 }
 
 // golangci-lint type-checks every package and the docker-build job builds the binaries, so there is no go build.

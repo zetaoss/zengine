@@ -228,12 +228,47 @@ On SIGINT, SIGTERM or SIGQUIT (the stop signal the image inherits from php-fpm),
 | `stat-exchange-rates` | 2 min | 3 | `45 */6 * * *` | `default`, USD to KRW on the 23rd of each month (or the last rate before it) from [Frankfurter](https://frankfurter.dev), for `/api/stat/money/monthly`; does nothing without AdSense payments in USD |
 | `stat-gcp-costs` | 2 min | 3 | `35 */6 * * *` | `default`, Google Cloud cost per invoice month; does nothing when bob has no billing export |
 | `stat-{cf,ga,gsc,k8s,mw}-{daily,hourly}` | 5 min | 3 | `5 * * * *` | `default` |
+| `stat-cf-monthly` | 5 min | 3 | `15 3,9,15,21 * * *` | `default`, refreshes the current and previous UTC months and repairs gaps of the last 12 months |
+| `stat-ga-monthly` | 5 min | 3 | `15 */6 * * *` | `default`, refreshes the current and previous Seoul months and repairs gaps since January 2024 |
 | `stat-cf-crawler` | 5 min | 3 | `5 * * * *` | `default`, Cloudflare-verified search crawler responses of the last 48 hours (30 days when the table is empty) |
 | `stat-k8s-10m` | 5 min | 3 | `1-59/10 * * * *` | `default`, fills missing 10-minute slots of the last 48 hours |
 
 The `daily` statistics tasks also run at 5 minutes past every hour; each task determines the collection time range internally.
 
 `/api/stat/money/monthly` estimates won amounts. Income is each month's USD payments, less a $5 wire fee per payment day, at 1% below the month's stored rate (the bank buys dollars below the market rate). Expense is the KRW cost plus 10% VAT. Other currencies are left out. Net is income less expense of the same calendar month, so AdSense earnings count in the month they are paid, not earned.
+
+### Metric periods and monthly totals
+
+The Hourly, Daily and Monthly tabs of `/tool/metric` give each metric one definition; only the period changes. The rules below hold for `/api/stat/*`.
+
+**Unique counts.** `uniq_uniques` (Cloudflare) and `active_users` (GA4) in a month are the provider's count for the whole calendar month, stored in `stat_cf_monthly` and `stat_ga_monthly`. Unique counts of shorter periods overlap, so they are never summed, averaged or interpolated: a month without a provider value is `null`.
+
+**Totals.** Cloudflare monthly request and byte totals come from the same provider query as the unique count, and all of them are used together or not at all, so that a ratio never mixes a provider total with a daily sum. Without a provider row, the sum of the stored days is served with its number of days. GA4 users, sessions and views always come from the monthly report, since sessions that cross midnight make the daily sum differ. Nothing is extrapolated to the missing days.
+
+**Period fields.**
+
+| Field | Meaning |
+| --- | --- |
+| `partial[i]` | The slot is still open in the source's calendar. Hourly slots are UTC. Days and months are UTC for Cloudflare, Kubernetes and MediaWiki, Asia/Seoul for GA4, and America/Los_Angeles for Search Console and the money totals. The 10-minute Kubernetes slots carry no flag, since each covers a full trailing window. |
+| `observed_days[metric][i]` | The value covers only this many days: fewer than the month has, or fewer than have started in an open month. `0` or a missing metric means that there is nothing to note. Search Console data arrives days late, so its open month is not flagged. |
+| `null` | Nothing was measured. A measured zero is `0`. |
+| `prev_values[metric]` | MediaWiki only: the value of the slot before the first one, for the first slot's change. |
+
+The two flags are independent. The page does not tell them apart: a value with either flag is provisional, drawn at 40% opacity in the chart and 60% in the headline, with no text or legend. For running totals such as Pages, only the change (bar and signed number) is provisional; the total line and value stay opaque, and the bar goes from 30% to 15%. The headline takes the latest slot with neither, and falls back to a provisional one. Current-state metrics, such as page counts and storage, show the latest value instead. The daily average in the tooltip appears only on closed months with every day.
+
+Cloudflare and GA4 slots are joined by label for `GA / CF Views`. The ratio stays open until both calendars have closed the slot, and is empty when the Cloudflare side misses days.
+
+**Titles.** The tab names the period, so titles leave it out. A unit that is part of the measurement stays, as in `PHP Requests / h`. The Hourly tab reads Kubernetes metrics every 10 minutes: counts, ratios, p95 and connection peaks cover the trailing hour (`increase(...[1h])`), so neighboring points overlap and must not be added up, while PHP requests are the last 10 minutes scaled to an hour. The tooltip on each title says which.
+
+**Matching days.** A monthly ratio needs both sides on the same dates, not just the same number of days. For counters that are only shown as a ratio (`k8sRatioPairs`), a day counts only if both have it. Where the whole is also shown by itself (`sum_cachedRequests` and `sum_cachedBytes` summed from days, and `origin_shed` within `origin_5xx`), the whole keeps every day and the part is `null` for a month whose dates differ (`omitUnmatchedMonths`). The page then shows undivided 5xx instead of splitting off 503.
+
+**Search crawlers.** The table stores only the crawlers that made requests, so a failed collection looks like a day without requests. A date counts as observed if any crawler has a row on it, and the count applies to every crawler of the month. A date with only some hours still counts as a day. For the Search Console position, a day without impressions has no position and is not counted as missing.
+
+**Snapshots.** A stored month counts as final only if `through_date` is its last day and `fetched_at` is after it ended in the provider's calendar (`MonthCovered`). A snapshot taken on the last day is still incomplete. `fetched_at` is the time before the request was sent. An upsert is applied only if its `(through_date, fetched_at)` is not older than the stored one, and downward corrections are accepted. MariaDB evaluates the assignments from left to right, so `MonthlyConflict` keeps those two columns last. An empty response or an error leaves the stored row as it is.
+
+**Schedule.** Cron runs in Asia/Seoul. A Cloudflare month closes at 09:00 Seoul time and a GA4 month at 00:00, so the two tasks run at different hours, each four times a day, and both store the closed month about 15 minutes later. Until then the closed month's unique count is `null`. Cloudflare months are requested one by one, so that one failure does not lose the others. The GA4 task looks for gaps only in its first run of a Seoul day, because GA4 leaves out months without activity and they would be requested every time. The property reports in Seoul time; `GAZone` falls back to a fixed UTC+9 if the time zone data is missing.
+
+**Backfill.** Both tasks take `since` and `until` together, as inclusive months: `{"since":"2026-01","until":"2026-12"}`. bob's `/cloudflare/analytics` and `/ga/report` take the same months with `interval=month`. When deploying to an environment for the first time, deploy bob first, run the migrations before the new handlers, and run both backfills. Then compare the months, coverage and totals with the provider. Cloudflare keeps about 365 days, so older months cannot be fetched again.
 
 ### Operations CLI
 
