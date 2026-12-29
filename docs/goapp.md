@@ -228,12 +228,21 @@ On SIGINT, SIGTERM or SIGQUIT (the stop signal the image inherits from php-fpm),
 | `stat-exchange-rates` | 2 min | 3 | `45 */6 * * *` | `default`, USD to KRW on the 23rd of each month (or the last rate before it) from [Frankfurter](https://frankfurter.dev), for `/api/stat/money/monthly`; does nothing without AdSense payments in USD |
 | `stat-gcp-costs` | 2 min | 3 | `35 */6 * * *` | `default`, Google Cloud cost per invoice month; does nothing when bob has no billing export |
 | `stat-{cf,ga,gsc,k8s,mw}-{daily,hourly}` | 5 min | 3 | `5 * * * *` | `default` |
+| `stat-{cf,ga}-monthly` | 5 min | 3 | `15 */6 * * *` | `default`, refresh current and previous months, repair historical gaps |
 | `stat-cf-crawler` | 5 min | 3 | `5 * * * *` | `default`, Cloudflare-verified search crawler responses of the last 48 hours (30 days when the table is empty) |
 | `stat-k8s-10m` | 5 min | 3 | `1-59/10 * * * *` | `default`, fills missing 10-minute slots of the last 48 hours |
 
 The `daily` statistics tasks also run at 5 minutes past every hour; each task determines the collection time range internally.
 
 `/api/stat/money/monthly` estimates won amounts. Income is each month's USD payments, less a $5 wire fee per payment day, at 1% below the month's stored rate (the bank buys dollars below the market rate). Expense is the KRW cost plus 10% VAT. Other currencies are left out. Net is income less expense of the same calendar month, so AdSense earnings count in the month they are paid, not earned.
+
+### Monthly metric contracts
+
+The CF and GA endpoints return provider-calculated unique counts per calendar month. Older clients that label them daily averages must refresh. CF uses UTC and GA uses Asia/Seoul. The GA report also supplies sessions and views. CF prefers the monthly request and byte totals from the same query as uniques. Daily sums remain available when monthly totals are absent. Never sum, average or interpolate unique counts.
+
+`partial[i]` marks an open calendar slot. A positive `observed_days[metric][i]` flags a subtotal over only those observed dates. Zero or absent means no coverage annotation. A null value means no measurement. Do not extrapolate a subtotal or use it as a full-month comparison. For a closed month, use a provider snapshot only when it covers the last date and was requested after the month ended.
+
+Both monthly tasks take optional inclusive `since` and `until` month keys together, for example `{"since":"2026-01","until":"2026-12"}`. Deploy bob first, migrate before serving new handlers and explicitly run both backfills on each environment. Compare month keys, coverage and totals with preserved provider responses before promotion. CF retries missing snapshots within its rolling 12-month window. GA checks for gaps from January 2024 during the first scheduled run of each Seoul day.
 
 ### Operations CLI
 

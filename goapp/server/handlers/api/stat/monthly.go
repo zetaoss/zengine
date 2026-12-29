@@ -19,26 +19,32 @@ const (
 )
 
 type monthRule struct {
-	fn              func(values []any) any
-	requireComplete bool // if true, past (non-partial) months with missing days return nil
+	fn        func(values []any) any
+	trackDays bool // annotate observed subtotals instead of projecting into missing days
 }
 
-type monthGroup struct {
-	values       []any
-	expectedDays int
-	observedDays int
-	isPartial    bool
+// Positive counts identify observed subtotals only. Zero means no annotation.
+func noteCoverage(payload app.H, name string, idx, size, days int) {
+	coverage, ok := payload["observed_days"].(map[string][]int)
+	if !ok {
+		coverage = map[string][]int{}
+		payload["observed_days"] = coverage
+	}
+	if coverage[name] == nil {
+		coverage[name] = make([]int, size)
+	}
+	coverage[name][idx] = days
 }
 
 var (
 	cfMonthlyDirectMetrics = []string{"uniq_uniques"}
 	gaMonthlyDirectMetrics = []string{"active_users", "sessions", "screen_page_views"}
 
-	sumMonthRule     = monthRule{fn: monthSum, requireComplete: true}
+	sumMonthRule     = monthRule{fn: monthSum, trackDays: true}
 	meanMonthRule    = monthRule{fn: monthMean}
 	medianMonthRule  = monthRule{fn: monthMedian}
 	lastMonthRule    = monthRule{fn: monthLast}
-	entriesMonthRule = monthRule{fn: monthEntries, requireComplete: true}
+	entriesMonthRule = monthRule{fn: monthEntries, trackDays: true}
 )
 
 var cfMonthRules = map[string]monthRule{
@@ -119,15 +125,12 @@ func CFMonthly(c *serverctx.Context) {
 	months := monthSlots(from, to)
 	partial := monthlyPartial(months, now, time.UTC)
 	payload := buildMonthlyPayload(buildCFDailyPayload(from, to, rows), cfMonthRules, partial)
-	mergeCFMonthlyUniques(payload, months, monthlyRows)
+	mergeCFMonthly(payload, months, monthlyRows)
 	c.JSON(payload)
 }
 
 func selectCFMonthlyRows(db *gorm.DB, from, to time.Time) ([]statmodels.CFMonthly, error) {
 	var rows []statmodels.CFMonthly
-	if !db.Migrator().HasTable("stat_cf_monthly") {
-		return nil, nil
-	}
 	err := db.Table("stat_cf_monthly").
 		Where("timeslot >= ? AND timeslot <= ?", from.Format(time.DateOnly), to.Format(time.DateOnly)).
 		Order("timeslot ASC").
@@ -135,18 +138,37 @@ func selectCFMonthlyRows(db *gorm.DB, from, to time.Time) ([]statmodels.CFMonthl
 	return rows, err
 }
 
-func mergeCFMonthlyUniques(payload app.H, months []string, rows []statmodels.CFMonthly) {
+func mergeCFMonthly(payload app.H, months []string, rows []statmodels.CFMonthly) {
 	index := make(map[string]int, len(months))
 	for i, m := range months {
 		index[m] = i
 	}
 	uniques := make([]any, len(months))
+	partial, _ := payload["partial"].([]bool)
+	coverage, _ := payload["observed_days"].(map[string][]int)
 	for _, r := range rows {
 		if len(r.Timeslot) < len(monthLayout) {
 			continue
 		}
 		if idx, ok := index[r.Timeslot[:len(monthLayout)]]; ok {
+			if (idx >= len(partial) || !partial[idx]) && !statmodels.MonthCovered(months[idx], r.ThroughDate, r.FetchedAt, time.UTC) {
+				continue
+			}
 			uniques[idx] = float64(r.UniqUniques)
+			// Never combine a provider numerator with a daily denominator.
+			if r.SumRequests == nil || r.SumPageViews == nil || r.SumBytes == nil || r.SumCachedRequests == nil || r.SumCachedBytes == nil {
+				continue
+			}
+			for name, value := range map[string]*uint64{
+				"sum_requests": r.SumRequests, "sum_pageViews": r.SumPageViews, "sum_bytes": r.SumBytes, "sum_cachedRequests": r.SumCachedRequests, "sum_cachedBytes": r.SumCachedBytes,
+			} {
+				if vals, ok := payload[name].([]any); ok {
+					vals[idx] = float64(*value)
+				}
+				if days := coverage[name]; len(days) > idx {
+					days[idx] = 0
+				}
+			}
 		}
 	}
 	// Never fall back to daily averages for missing months; keep nil so definitions never mix.
@@ -169,7 +191,7 @@ func CFCrawlersMonthly(c *serverctx.Context) {
 }
 
 func GAMonthly(c *serverctx.Context) {
-	gaLoc := gaPropertyLocation()
+	gaLoc := statmodels.GAZone
 	now := time.Now().In(gaLoc)
 	to := dailyEndInLocation(now, gaLoc)
 	from := firstMonth(to)
@@ -185,9 +207,6 @@ func GAMonthly(c *serverctx.Context) {
 
 func selectGAMonthlyRows(db *gorm.DB, from, to time.Time) ([]statmodels.GAMonthly, error) {
 	var rows []statmodels.GAMonthly
-	if !db.Migrator().HasTable("stat_ga_monthly") {
-		return nil, nil
-	}
 	err := db.Table("stat_ga_monthly").
 		Where("timeslot >= ? AND timeslot <= ?", from.Format(time.DateOnly), to.Format(time.DateOnly)).
 		Order("timeslot ASC").
@@ -207,6 +226,9 @@ func buildGAMonthlyPayload(months []string, rows []statmodels.GAMonthly, partial
 		}
 		idx, ok := index[r.Timeslot[:len(monthLayout)]]
 		if !ok {
+			continue
+		}
+		if (idx >= len(partial) || !partial[idx]) && !statmodels.MonthCovered(months[idx], r.ThroughDate, r.FetchedAt, statmodels.GAZone) {
 			continue
 		}
 		series["active_users"][idx] = float64(r.ActiveUsers)
@@ -278,7 +300,23 @@ func K8sMonthly(c *serverctx.Context) {
 		return
 	}
 	partial := monthlyPartial(monthSlots(from, to), now, time.UTC)
-	c.JSON(buildMonthlyPayload(buildK8sDailyPayload(from, to, rows), k8sMonthRules, partial))
+	daily := buildK8sDailyPayload(from, to, rows)
+	// These pairs are only used together. A missing counter must not silently
+	// add days to just one side of a ratio.
+	for _, pair := range [][2]string{{"anon_shed", "anon_backend_requests"}, {"crawler_shed", "crawler_requests"}, {"redis_volatile_hits", "redis_volatile_misses"}, {"backend_requests", "backend_errors"}, {"cache_hits", "cache_misses"}} {
+		alignDailyPair(daily, pair[0], pair[1])
+	}
+	c.JSON(buildMonthlyPayload(daily, k8sMonthRules, partial))
+}
+
+func alignDailyPair(daily app.H, a, b string) {
+	left, _ := daily[a].([]any)
+	right, _ := daily[b].([]any)
+	for i := range left {
+		if left[i] == nil || right[i] == nil {
+			left[i], right[i] = nil, nil
+		}
+	}
 }
 
 func firstMonth(to time.Time) time.Time {
@@ -323,38 +361,36 @@ func buildMonthlyPayload(daily app.H, rules map[string]monthRule, partial []bool
 	expected := make([]int, len(months))
 	for i, m := range months {
 		expected[i] = daysInMonth(m)
+		if i < len(partial) && partial[i] {
+			expected[i] = 0
+		}
+	}
+	for _, i := range monthOf {
+		if i < len(partial) && partial[i] {
+			expected[i]++
+		}
 	}
 	resp := app.H{"timeslots": months}
 	if len(partial) == len(months) {
 		resp["partial"] = partial
 	}
 	for name, rule := range rules {
-		groups := make([]monthGroup, len(months))
-		for i := range groups {
-			groups[i].expectedDays = expected[i]
-			if i < len(partial) {
-				groups[i].isPartial = partial[i]
-			}
-		}
+		groups := make([][]any, len(months))
 		values, _ := daily[name].([]any)
 		for i, v := range values {
 			if v != nil {
-				g := &groups[monthOf[i]]
-				g.values = append(g.values, v)
-				g.observedDays++
+				groups[monthOf[i]] = append(groups[monthOf[i]], v)
 			}
 		}
 		out := make([]any, len(months))
 		for i, g := range groups {
-			if g.observedDays == 0 {
+			if len(g) == 0 {
 				continue
 			}
-			// Past completed months with missing days return null for additive/map sums
-			// so partial totals do not look like sharp drops.
-			if rule.requireComplete && !g.isPartial && g.observedDays < g.expectedDays {
-				continue
+			if rule.trackDays && len(g) < expected[i] {
+				noteCoverage(resp, name, i, len(months), len(g))
 			}
-			out[i] = rule.fn(g.values)
+			out[i] = rule.fn(g)
 		}
 		resp[name] = out
 	}
@@ -367,8 +403,8 @@ func buildGSCMonthlyPayload(months []string, rows []statmodels.StatNumeric, part
 		index[month] = i
 	}
 	type tally struct {
-		days                          int
-		clicks, impressions, weighted float64
+		days                                          int
+		clicks, impressions, weighted, positionWeight float64
 	}
 	tallies := make([]tally, len(months))
 	for _, r := range rows {
@@ -380,26 +416,31 @@ func buildGSCMonthlyPayload(months []string, rows []statmodels.StatNumeric, part
 		tallies[i].clicks += *r.Clicks
 		tallies[i].impressions += *r.Impressions
 		if r.Position != nil {
+			tallies[i].positionWeight += *r.Impressions
 			tallies[i].weighted += *r.Position * *r.Impressions
 		}
 	}
 	series := emptySeriesByNames(statmodels.StatGSCMetricNames, len(months))
+	payload := mergePayload(months, series, statmodels.StatGSCMetricNames)
 	for i, t := range tallies {
 		if t.days == 0 {
 			continue
 		}
 		isPartial := i < len(partial) && partial[i]
-		complete := t.days >= daysInMonth(months[i])
-		if isPartial || complete {
-			series["clicks"][i] = t.clicks
-			series["impressions"][i] = t.impressions
+		if !isPartial && t.days < daysInMonth(months[i]) {
+			for _, name := range statmodels.StatGSCMetricNames {
+				noteCoverage(payload, name, i, len(months), t.days)
+			}
 		}
+		series["clicks"][i] = t.clicks
+		series["impressions"][i] = t.impressions
 		if t.impressions > 0 {
 			series["ctr"][i] = t.clicks / t.impressions * 100
-			series["position"][i] = t.weighted / t.impressions
+		}
+		if t.positionWeight > 0 {
+			series["position"][i] = t.weighted / t.positionWeight
 		}
 	}
-	payload := mergePayload(months, series, statmodels.StatGSCMetricNames)
 	if len(partial) == len(months) {
 		payload["partial"] = partial
 	}

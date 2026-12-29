@@ -45,6 +45,12 @@ type CFKV struct {
 }
 
 type CFMonthly struct {
+	SumRequests       *uint64 `gorm:"column:sum_requests"`
+	SumPageViews      *uint64 `gorm:"column:sum_page_views"`
+	SumBytes          *uint64 `gorm:"column:sum_bytes"`
+	SumCachedRequests *uint64 `gorm:"column:sum_cached_requests"`
+	SumCachedBytes    *uint64 `gorm:"column:sum_cached_bytes"`
+
 	Timeslot    string    `gorm:"column:timeslot;primaryKey"`
 	UniqUniques uint64    `gorm:"column:uniq_uniques"`
 	ThroughDate string    `gorm:"column:through_date"`

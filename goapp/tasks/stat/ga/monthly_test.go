@@ -16,7 +16,7 @@ func TestResolveGAMonthRange(t *testing.T) {
 	if err != nil || s != "2024-01" || u != "2027-01" {
 		t.Fatalf("backfill: %s..%s err=%v", s, u, err)
 	}
-	s, u, err = resolveGAMonthRange(now, 10, MonthlyInput{})
+	s, u, err = resolveGAMonthRange(now.Add(6*time.Hour), 10, MonthlyInput{})
 	if err != nil || s != "2026-12" || u != "2027-01" {
 		t.Fatalf("regular: %s..%s err=%v", s, u, err)
 	}
@@ -45,5 +45,19 @@ func TestReportMonthlyStrict(t *testing.T) {
 	defer srvMissing.Close()
 	if _, err := reportMonthly(t.Context(), srvMissing.URL, "2026-10", "2026-10", time.Now()); err == nil {
 		t.Fatal("expected error when active_users is missing")
+	}
+}
+
+func TestSeoulMonthBoundary(t *testing.T) {
+	t.Parallel()
+	for _, hour := range []int{10, 14, 15} {
+		_, end, err := resolveGAMonthRange(time.Date(2026, 12, 31, hour, 59, 0, 0, time.UTC), 1, MonthlyInput{})
+		want := "2026-12"
+		if hour >= 15 {
+			want = "2027-01"
+		}
+		if err != nil || end != want {
+			t.Fatalf("hour %d: %s %v", hour, end, err)
+		}
 	}
 }

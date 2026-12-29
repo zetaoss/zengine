@@ -10,8 +10,6 @@ import (
 	"github.com/zetaoss/zengine/goapp/app/taskctx"
 	statmodels "github.com/zetaoss/zengine/goapp/models/stat"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/bobapi"
-
-	"gorm.io/gorm/clause"
 )
 
 const gaMonthlyBackfillStart = "2024-01"
@@ -43,15 +41,21 @@ func (j *MonthlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, inpu
 	if err != nil {
 		return nil, err
 	}
+	// Reconcile gaps even when the initial run returned only some months.
+	// Limit historical retries to one run per day; GA omits inactive months.
+	if input.Since == "" && count > 0 && now.In(statmodels.GAZone).Hour() < 6 {
+		var existing []statmodels.GAMonthly
+		if err := db.Table("stat_ga_monthly").Find(&existing).Error; err != nil {
+			return nil, err
+		}
+		since = firstMissingMonth(existing, since)
+	}
 	rows, err := reportMonthly(ctx, taskCtx.Config().API.BobEndpoint, since, until, time.Now().UTC())
 	if err != nil {
 		return nil, err
 	}
 	if len(rows) > 0 {
-		if err := db.Table("stat_ga_monthly").Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "timeslot"}},
-			DoUpdates: clause.AssignmentColumns([]string{"active_users", "sessions", "screen_page_views", "through_date", "fetched_at"}),
-		}).Create(&rows).Error; err != nil {
+		if err := db.Table("stat_ga_monthly").Clauses(statmodels.MonthlyConflict("active_users", "sessions", "screen_page_views")).Create(&rows).Error; err != nil {
 			return nil, err
 		}
 	}
@@ -73,8 +77,7 @@ func resolveGAMonthRange(now time.Time, existingCount int64, input MonthlyInput)
 		}
 		return input.Since, input.Until, nil
 	}
-	// Use a +14h margin so the range includes the current month in any GA property time zone.
-	local := now.UTC().Add(14 * time.Hour)
+	local := now.In(statmodels.GAZone)
 	cur := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, time.UTC)
 	if existingCount == 0 {
 		return gaMonthlyBackfillStart, cur.Format("2006-01"), nil
@@ -98,14 +101,19 @@ func reportMonthly(ctx context.Context, bobEndpoint, since, until string, fetche
 	}
 	out := make([]statmodels.GAMonthly, 0, len(raw))
 	stamp := fetchedAt.UTC().Truncate(time.Second)
+	seen := map[string]bool{}
 	for _, r := range raw {
+		if r.Timeslot < since || r.Timeslot > until || seen[r.Timeslot] {
+			return nil, fmt.Errorf("ga monthly: duplicate or out of range %q", r.Timeslot)
+		}
+		seen[r.Timeslot] = true
 		if len(r.Timeslot) != 7 {
 			return nil, fmt.Errorf("ga monthly: invalid timeslot %q", r.Timeslot)
 		}
 		if _, err := time.Parse("2006-01", r.Timeslot); err != nil {
 			return nil, fmt.Errorf("ga monthly: invalid timeslot %q: %w", r.Timeslot, err)
 		}
-		if _, err := time.Parse(time.DateOnly, r.ThroughDate); err != nil {
+		if !statmodels.ValidMonthRange(r.Timeslot, r.ThroughDate, fetchedAt.In(statmodels.GAZone)) {
 			return nil, fmt.Errorf("ga monthly: invalid through_date %q for %s", r.ThroughDate, r.Timeslot)
 		}
 		if r.ActiveUsers == nil || r.Sessions == nil || r.ScreenPageViews == nil {
@@ -121,4 +129,19 @@ func reportMonthly(ctx context.Context, bobEndpoint, since, until string, fetche
 		})
 	}
 	return out, nil
+}
+
+func firstMissingMonth(rows []statmodels.GAMonthly, regular string) string {
+	complete := map[string]bool{}
+	for _, r := range rows {
+		ym := r.Timeslot[:7]
+		complete[ym] = statmodels.MonthCovered(ym, r.ThroughDate, r.FetchedAt, statmodels.GAZone)
+	}
+	start, _ := time.Parse("2006-01", gaMonthlyBackfillStart)
+	for m := start; m.Format("2006-01") < regular; m = m.AddDate(0, 1, 0) {
+		if ym := m.Format("2006-01"); !complete[ym] {
+			return ym
+		}
+	}
+	return regular
 }

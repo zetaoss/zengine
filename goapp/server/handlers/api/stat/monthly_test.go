@@ -51,7 +51,7 @@ func TestBuildMonthlyPayload(t *testing.T) {
 	t.Parallel()
 
 	class := func(key string, requests float64) any { return map[string]any{"key": key, "requests": requests} }
-	// 2026-10 is complete (31 days); 2026-11 is missing days (only 2 of 30 observed) so sum/entries become nil;
+	// 2026-10 is complete (31 days); 2026-11 is missing days (only 2 of 30 observed) so sum/entries carry observed day counts;
 	// 2026-12 is partial (in progress) so observed sum/entries are kept.
 	octDays := make([]string, 31)
 	octVals := make([]any, 31)
@@ -82,13 +82,14 @@ func TestBuildMonthlyPayload(t *testing.T) {
 		"sum": sumMonthRule, "mean": meanMonthRule, "median": medianMonthRule, "last": lastMonthRule, "entries": entriesMonthRule,
 	}, partial)
 	want := app.H{
-		"timeslots": []string{"2026-10", "2026-11", "2026-12"},
-		"partial":   partial,
-		"sum":       []any{31.0, nil, 7.0},
-		"mean":      []any{1.0, 3.0, 7.0},
-		"median":    []any{1.0, 4.0, 7.0},
-		"last":      []any{1.0, 5.0, 7.0},
-		"entries":   []any{nil, nil, []any{class("c", 4)}},
+		"timeslots":     []string{"2026-10", "2026-11", "2026-12"},
+		"partial":       partial,
+		"sum":           []any{31.0, 6.0, 7.0},
+		"mean":          []any{1.0, 3.0, 7.0},
+		"median":        []any{1.0, 4.0, 7.0},
+		"last":          []any{1.0, 5.0, 7.0},
+		"observed_days": map[string][]int{"sum": {0, 2, 0}, "entries": {0, 2, 0}},
+		"entries":       []any{nil, []any{class("a", 1), class("b", 5)}, []any{class("c", 4)}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got  %v\nwant %v", got, want)
@@ -99,9 +100,9 @@ func TestMergeCFMonthlyUniquesKeepsMissingNil(t *testing.T) {
 	t.Parallel()
 
 	months := []string{"2026-10", "2026-11", "2026-12"}
-	payload := app.H{"timeslots": months}
-	mergeCFMonthlyUniques(payload, months, []statmodels.CFMonthly{
-		{Timeslot: "2026-10-01", UniqUniques: 3527817},
+	payload := app.H{"timeslots": months, "partial": []bool{false, false, true}}
+	mergeCFMonthly(payload, months, []statmodels.CFMonthly{
+		{Timeslot: "2026-10-01", ThroughDate: "2026-10-31", FetchedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), UniqUniques: 3527817},
 		{Timeslot: "2026-12-01", UniqUniques: 0},
 	})
 	want := []any{float64(3527817), nil, float64(0)}
@@ -116,7 +117,7 @@ func TestBuildGAMonthlyPayload(t *testing.T) {
 	months := []string{"2026-10", "2026-11", "2026-12"}
 	partial := []bool{false, false, true}
 	got := buildGAMonthlyPayload(months, []statmodels.GAMonthly{
-		{Timeslot: "2026-10-01", ActiveUsers: 103891, Sessions: 106207, ScreenPageViews: 127043},
+		{Timeslot: "2026-10-01", ThroughDate: "2026-10-31", FetchedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ActiveUsers: 103891, Sessions: 106207, ScreenPageViews: 127043},
 		{Timeslot: "2026-12-01", ActiveUsers: 0, Sessions: 0, ScreenPageViews: 0},
 	}, partial)
 	if !reflect.DeepEqual(got["active_users"], []any{float64(103891), nil, float64(0)}) {
@@ -190,5 +191,31 @@ func TestBuildGSCIndexPayloadByMonth(t *testing.T) {
 		if values := got[name].([]any); values[0] != nil || values[1] != want {
 			t.Errorf("%s=%v, want %v", name, values, want)
 		}
+	}
+}
+
+func TestMonthlySourcePrecedence(t *testing.T) {
+	t.Parallel()
+	months := []string{"2026-01", "2026-02"}
+	days := map[string][]int{"sum_requests": {29, 0}}
+	payload := app.H{"timeslots": months, "partial": []bool{false, false}, "observed_days": days, "sum_requests": []any{1.0, 2.0}}
+	n := uint64(24255136)
+	row := statmodels.CFMonthly{Timeslot: "2026-01-01", ThroughDate: "2026-01-31", FetchedAt: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC), SumRequests: &n, SumBytes: &n, SumPageViews: &n, SumCachedBytes: &n, SumCachedRequests: &n}
+	early := row
+	early.Timeslot = "2026-02-01"
+	early.ThroughDate = "2026-02-28"
+	early.FetchedAt = time.Date(2026, 2, 28, 23, 59, 59, 0, time.UTC)
+	mergeCFMonthly(payload, months, []statmodels.CFMonthly{row, early})
+	if !reflect.DeepEqual(payload["sum_requests"], []any{float64(n), 2.0}) || days["sum_requests"][0] != 0 || payload["uniq_uniques"].([]any)[1] != nil {
+		t.Fatal(payload)
+	}
+}
+
+func TestRateCoverage(t *testing.T) {
+	t.Parallel()
+	daily := app.H{"a": []any{1.0, 2.0, nil}, "b": []any{0.0, nil, 3.0}}
+	alignDailyPair(daily, "a", "b")
+	if !reflect.DeepEqual(daily["a"], []any{1.0, nil, nil}) || !reflect.DeepEqual(daily["b"], []any{0.0, nil, nil}) {
+		t.Fatal(daily)
 	}
 }

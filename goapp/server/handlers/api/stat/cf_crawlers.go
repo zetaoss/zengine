@@ -22,7 +22,8 @@ type crawlerSlotRow struct {
 
 // CFCrawlersHourly serves the last 48 UTC hours of search crawler responses.
 func CFCrawlersHourly(c *serverctx.Context) {
-	to := hourlyEndUTC(time.Now().UTC(), 10)
+	now := time.Now().UTC()
+	to := hourlyEndUTC(now, 10)
 	from := to.Add(-47 * time.Hour)
 	rows, err := selectCrawlerRows(c.DB, "DATE_FORMAT(timeslot, '%Y-%m-%dT%H:00:00Z')", from, to.Add(time.Hour))
 	if err != nil {
@@ -33,12 +34,15 @@ func CFCrawlersHourly(c *serverctx.Context) {
 	for t := from; !t.After(to); t = t.Add(time.Hour) {
 		timeslots = append(timeslots, t.Format(time.RFC3339))
 	}
-	c.JSON(buildCrawlerPayload(timeslots, rows))
+	payload := buildCrawlerPayload(timeslots, rows)
+	payload["partial"] = hourlyPartial(timeslots, now)
+	c.JSON(payload)
 }
 
 // CFCrawlersDaily serves search crawler responses per UTC date for the last dailyDays dates.
 func CFCrawlersDaily(c *serverctx.Context) {
-	to := dailyEndUTC(time.Now().UTC())
+	now := time.Now().UTC()
+	to := dailyEndUTC(now)
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectCrawlerRows(c.DB, "DATE_FORMAT(timeslot, '%Y-%m-%d')", from, to.AddDate(0, 0, 1))
 	if err != nil {
@@ -49,7 +53,9 @@ func CFCrawlersDaily(c *serverctx.Context) {
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
 		timeslots = append(timeslots, d.Format(time.DateOnly))
 	}
-	c.JSON(buildCrawlerPayload(timeslots, rows))
+	payload := buildCrawlerPayload(timeslots, rows)
+	payload["partial"] = dailyPartial(timeslots, now, time.UTC)
+	c.JSON(payload)
 }
 
 func selectCrawlerRows(db *gorm.DB, slotExpr string, from, until time.Time) ([]crawlerSlotRow, error) {

@@ -6,6 +6,7 @@
   import { onDestroy, onMount } from 'svelte'
   import uPlot from 'uplot'
 
+  import { coverageLabel, daysInMonth } from './period'
   import { formatDateLabel, formatHourLabel } from './slotLabel'
 
   type Unit = 'count' | 'bytes' | 'cores' | 'percent' | 'rank' | 'money' | 'ms'
@@ -56,6 +57,7 @@
     totals?: Array<number | null> | null
     restIndex?: number | null
     partial?: boolean[]
+    observed?: number[]
     showDailyAvg?: boolean
   }
 
@@ -82,6 +84,7 @@
     totals = null,
     restIndex = null,
     partial = [],
+    observed = [],
     showDailyAvg = false,
   }: Props = $props()
 
@@ -136,15 +139,24 @@
 
   const selectedMarker = $derived.by(() => (selectedIdx == null ? null : (markers.find((m) => m.index === selectedIdx)?.label ?? null)))
   const selectedIsPartial = $derived.by(() => selectedIdx != null && Boolean(partial[selectedIdx]))
+  const selectedCoverage = $derived(selectedIdx == null ? '' : coverageLabel(labels[selectedIdx], observed[selectedIdx]))
   const selectedDailyAvg = $derived.by(() => {
-    if (!showDailyAvg || selectedLabelMode !== 'month' || selectedIdx == null || selectedIsPartial || tooltipRows.length !== 1) return null
+    if (
+      !showDailyAvg ||
+      selectedLabelMode !== 'month' ||
+      selectedIdx == null ||
+      selectedIsPartial ||
+      selectedCoverage ||
+      tooltipRows.length !== 1
+    )
+      return null
     const val = tooltipRows[0]?.value ?? null
     if (val == null || (unit !== 'count' && unit !== 'bytes')) return null
     const label = labels[selectedIdx] ?? ''
-    const [y, m] = label.split('-').map(Number)
-    if (!Number.isFinite(y) || !Number.isFinite(m) || m < 1 || m > 12) return null
-    const days = new Date(Date.UTC(y, m, 0)).getUTCDate()
-    return `${formatValue(val / days)}/day`
+    const days = daysInMonth(label)
+    if (!days) return null
+    const avg = val / days
+    return (unit === 'count' ? avg.toLocaleString('en-US', { maximumFractionDigits: avg >= 100 ? 0 : 1 }) : formatValue(avg)) + '/day'
   })
 
   const tooltipRows = $derived.by(() => {
@@ -383,7 +395,7 @@
   }
 
   function drawPartialBands(u: uPlot) {
-    if (partial.length === 0) return
+    if (partial.length === 0 && !observed.length) return
     const ctx = u.ctx
     const { left, top, width: plotWidth, height: plotHeight } = u.bbox
     const count = labels.length
@@ -395,13 +407,13 @@
     ctx.clip()
 
     for (let i = 0; i < count; i += 1) {
-      if (!partial[i]) continue
+      if (!partial[i] && !observed[i]) continue
       const xCenter = u.valToPos(i, 'x', true)
       const step = pointStep(u, i, count)
       const xStart = i > 0 ? (u.valToPos(i - 1, 'x', true) + xCenter) / 2 : xCenter - step / 2
       const xEnd = i < count - 1 ? (xCenter + u.valToPos(i + 1, 'x', true)) / 2 : xCenter + step / 2
       if (!Number.isFinite(xStart) || !Number.isFinite(xEnd)) continue
-      ctx.fillStyle = 'rgba(120, 120, 120, 0.07)'
+      ctx.fillStyle = observed[i] ? 'rgba(196,128,24,0.17)' : 'rgba(120, 120, 120, 0.07)'
       ctx.fillRect(xStart, top, Math.max(xEnd - xStart, 1), plotHeight)
       ctx.strokeStyle = 'rgba(120, 120, 120, 0.45)'
       ctx.lineWidth = Math.max(1, Math.round(devicePixelRatio))
@@ -689,6 +701,7 @@
   $effect(() => {
     void markers
     void partial
+    void observed
     chart?.redraw(false)
   })
 
@@ -765,6 +778,7 @@
           {/if}
         </span>
       {/if}
+      {#if selectedCoverage}<div class="text-[0.8rem] font-medium">{selectedCoverage}</div>{/if}
       {#if selectedDailyAvg}
         <div class="text-[0.8rem] font-medium text-a-gray-500">≈ {selectedDailyAvg}</div>
       {/if}

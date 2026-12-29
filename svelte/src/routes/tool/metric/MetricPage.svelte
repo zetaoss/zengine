@@ -10,6 +10,7 @@
 
   import InfoTip from './InfoTip.svelte'
   import LineChart from './LineChart.svelte'
+  import { headline, coverageLabel, alignViews, differences } from './period'
   import { formatDateLabel, formatHourLabel } from './slotLabel'
 
   type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_pageViews' | 'sum_bytes' | 'sum_cachedBytes' | 'sum_cachedRequests'
@@ -19,6 +20,7 @@
   type Range = 'hourly' | 'daily' | 'monthly'
 
   interface AnalyticsResp {
+    observed_days?: Record<string, number[]>
     timeslots: string[]
     partial?: boolean[]
     uniq_uniques: Array<unknown>
@@ -40,6 +42,7 @@
 
   type GscMetricKey = 'clicks' | 'impressions' | 'ctr' | 'position'
   interface GscResp {
+    observed_days?: Record<string, number[]>
     timeslots: string[]
     partial?: boolean[]
     clicks: Array<unknown>
@@ -127,6 +130,7 @@
     | PhpMetricKey
 
   interface K8sResp {
+    observed_days?: Record<string, number[]>
     timeslots: string[]
     partial?: boolean[]
     node_cpu_usage: Array<unknown>
@@ -195,6 +199,7 @@
 
   // Per bot: <bot>_requests, <bot>_forbidden_ratio, <bot>_limited_ratio, <bot>_not_found_ratio, <bot>_unavailable_ratio, <bot>_error_ratio.
   interface CrawlerResp {
+    partial?: boolean[]
     timeslots: string[]
     bots: string[]
     series: Record<string, Array<unknown>>
@@ -241,6 +246,8 @@
   }
 
   interface RowDef {
+    observed?: number[]
+    provisional?: boolean
     key: string
     label: string
     info?: string
@@ -574,7 +581,7 @@
         series[`${bot}_${name}`] = arr(input[`${bot}_${name}`])
       }
     }
-    return { timeslots: arr(input.timeslots).map((v) => String(v)), bots, series }
+    return { partial: normalizePartial(input.partial), timeslots: arr(input.timeslots).map((v) => String(v)), bots, series }
   }
 
   // Requests of all crawlers, then per crawler the shares refused (403), rate limited (429), not found (404) and
@@ -599,7 +606,7 @@
         key: 'crawler-requests',
         label: 'Requests',
         info: 'Cloudflare가 확인한 검색엔진 크롤러의 요청 수. 이름만 흉내 낸 봇은 제외',
-        ...headline(total),
+        ...headline(total, undefined, false, resp.partial),
         unit: 'count',
         stacked: true,
         series: bots.map(({ name, color, requests }) => ({
@@ -624,7 +631,7 @@
         key: `crawler-${bot}-ratios`,
         label: `${name} Fail%`,
         info: '403·404·429·5xx 응답 비율',
-        ...headline(errors),
+        ...headline(errors, undefined, false, resp.partial),
         unit: 'percent',
         stacked: true,
         series: kinds.map((kind) => ({ ...kind, layer: 'main' })),
@@ -702,6 +709,7 @@
     return {
       timeslots: Array.isArray(input.timeslots) ? input.timeslots.map((v) => String(v)) : [],
       partial: normalizePartial(input.partial),
+      observed_days: input.observed_days,
       uniq_uniques: Array.isArray(input.uniq_uniques) ? input.uniq_uniques : [],
       sum_requests: Array.isArray(input.sum_requests) ? input.sum_requests : [],
       sum_pageViews: Array.isArray(input.sum_pageViews) ? input.sum_pageViews : [],
@@ -748,6 +756,7 @@
     return {
       timeslots: Array.isArray(input.timeslots) ? input.timeslots.map((v) => String(v)) : [],
       partial: normalizePartial(input.partial),
+      observed_days: input.observed_days,
       clicks: Array.isArray(input.clicks) ? input.clicks : [],
       impressions: Array.isArray(input.impressions) ? input.impressions : [],
       ctr: Array.isArray(input.ctr) ? input.ctr : [],
@@ -760,6 +769,7 @@
     return {
       timeslots: Array.isArray(input.timeslots) ? input.timeslots.map((v) => String(v)) : [],
       partial: normalizePartial(input.partial),
+      observed_days: input.observed_days,
       node_cpu_usage: Array.isArray(input.node_cpu_usage) ? input.node_cpu_usage : [],
       node_cpu_allocatable: Array.isArray(input.node_cpu_allocatable) ? input.node_cpu_allocatable : [],
       node_memory_usage: Array.isArray(input.node_memory_usage) ? input.node_memory_usage : [],
@@ -842,10 +852,9 @@
       {
         key: 'total-requests',
         label: 'Requests',
-        info: `${cfPeriod}의 전체 요청 수 합계 (UTC 기준)${range === 'monthly' ? '. 과거 일부 날짜가 결측된 월은 null' : ''}`,
-        ...headline(seriesOf(resp, 'sum_requests'), undefined, false, partial),
+        info: `${cfPeriod}의 전체 요청 수 합계 (UTC 기준)${range === 'monthly' ? '. 월간 원천값 우선, 일부 일자만 있으면 관측 합계 표시' : ''}`,
+        ...headline(seriesOf(resp, 'sum_requests'), undefined, false, partial, resp.observed_days?.sum_requests),
         unit: 'count',
-        partial,
         dailyAvg: true,
         series: [{ label: 'Requests', values: seriesOf(resp, 'sum_requests') }],
       },
@@ -855,24 +864,21 @@
         info: `Cloudflare가 집계한 ${cfPeriod}의 고유 IP 주소 수(봇·API 요청 포함, 실제 방문자 수와 다름, UTC 기준)`,
         ...headline(seriesOf(resp, 'uniq_uniques').map(roundOrNull), undefined, false, partial),
         unit: 'count',
-        partial,
         series: [{ label: 'Unique IPs', values: seriesOf(resp, 'uniq_uniques').map(roundOrNull) }],
       },
       {
         key: 'percent-cached',
         label: 'Requests Cached%',
-        ...headline(percentCachedSeries(resp), undefined, false, partial),
+        ...headline(percentCachedSeries(resp), undefined, false, partial, resp.observed_days?.sum_cachedRequests),
         unit: 'percent',
-        partial,
         series: [{ label: 'Requests Cached%', values: percentCachedSeries(resp) }],
       },
       {
         key: 'data-served',
         label: 'Cached Bytes',
         info: '캐시된 전송량 / 전체 전송량 (비율)',
-        ...headline(seriesOf(resp, 'sum_cachedBytes'), seriesOf(resp, 'sum_bytes'), false, partial),
+        ...headline(seriesOf(resp, 'sum_cachedBytes'), seriesOf(resp, 'sum_bytes'), false, partial, resp.observed_days?.sum_cachedBytes),
         unit: 'bytes',
-        partial,
         series: [
           { label: 'Data Cached', area: true, layer: 'main', values: seriesOf(resp, 'sum_cachedBytes') },
           { label: 'Data Served', color: SUB_LINE_COLOR, area: true, layer: 'sub', values: seriesOf(resp, 'sum_bytes') },
@@ -881,9 +887,8 @@
       {
         key: 'search-engines',
         label: 'Search Engines',
-        ...headline(shareSeries(resp, 'sum_ipClassMap', isSearchEngine), undefined, false, partial),
+        ...headline(shareSeries(resp, 'sum_ipClassMap', isSearchEngine), undefined, false, partial, resp.observed_days?.sum_ipClassMap),
         unit: 'percent',
-        partial,
         series: [{ label: 'Search Engines', values: shareSeries(resp, 'sum_ipClassMap', isSearchEngine) }],
       },
     ]
@@ -928,15 +933,6 @@
 
   // Cloudflare page views placed on the GA time slots. Except on the hourly tab GA dates are in the GA
   // property's time zone and Cloudflare dates in UTC.
-  function cfPageViewsOnGaSlots(ga: GaResp, cf: AnalyticsResp): Array<number | null> {
-    const byLabel: Record<string, number | null> = {}
-    const cfViews = seriesOf(cf, 'sum_pageViews')
-    cf.timeslots.forEach((slot, idx) => {
-      byLabel[range === 'hourly' ? slot : normalizeDateKey(slot)] = cfViews[idx] ?? null
-    })
-    return ga.timeslots.map((slot) => byLabel[range === 'hourly' ? slot : normalizeDateKey(slot)] ?? null)
-  }
-
   // GA views as a percent of Cloudflare page views. Cloudflare also counts bots and visitors that block
   // GA, so the usual level is low; a jump means GA got hits that never reached the site.
   function ratioSeries(part: Array<number | null>, whole: Array<number | null>): Array<number | null> {
@@ -958,9 +954,8 @@
         key: 'mw-pages',
         label: 'Pages',
         info: diffInfo,
-        ...headline(seriesOfMw(resp, 'pages'), undefined, true),
+        ...headline(seriesOfMw(resp, 'pages'), undefined, true, partial),
         unit: 'count',
-        partial,
         series: [{ label: 'Pages', values: seriesOfMw(resp, 'pages') }],
         diffValues: diffSeriesOfMw(resp, 'pages'),
       },
@@ -968,9 +963,8 @@
         key: 'mw-articles',
         label: 'Articles',
         info: diffInfo,
-        ...headline(seriesOfMw(resp, 'articles'), undefined, true),
+        ...headline(seriesOfMw(resp, 'articles'), undefined, true, partial),
         unit: 'count',
-        partial,
         series: [{ label: 'Articles', values: seriesOfMw(resp, 'articles') }],
         diffValues: diffSeriesOfMw(resp, 'articles'),
       },
@@ -978,9 +972,8 @@
         key: 'mw-edits',
         label: 'Edits',
         info: diffInfo,
-        ...headline(seriesOfMw(resp, 'edits'), undefined, true),
+        ...headline(seriesOfMw(resp, 'edits'), undefined, true, partial),
         unit: 'count',
-        partial,
         series: [{ label: 'Edits', values: seriesOfMw(resp, 'edits') }],
         diffValues: diffSeriesOfMw(resp, 'edits'),
       },
@@ -988,9 +981,8 @@
         key: 'mw-images',
         label: 'Images',
         info: diffInfo,
-        ...headline(seriesOfMw(resp, 'images'), undefined, true),
+        ...headline(seriesOfMw(resp, 'images'), undefined, true, partial),
         unit: 'count',
-        partial,
         series: [{ label: 'Images', values: seriesOfMw(resp, 'images') }],
         diffValues: diffSeriesOfMw(resp, 'images'),
       },
@@ -998,18 +990,16 @@
         key: 'mw-users',
         label: 'Users',
         info: diffInfo,
-        ...headline(seriesOfMw(resp, 'users'), undefined, true),
+        ...headline(seriesOfMw(resp, 'users'), undefined, true, partial),
         unit: 'count',
-        partial,
         series: [{ label: 'Users', values: seriesOfMw(resp, 'users') }],
         diffValues: diffSeriesOfMw(resp, 'users'),
       },
       {
         key: 'mw-activeusers',
         label: 'Active Users',
-        ...headline(seriesOfMw(resp, 'activeusers'), undefined, true),
+        ...headline(seriesOfMw(resp, 'activeusers'), undefined, true, partial),
         unit: 'count',
-        partial,
         series: [{ label: 'Active Users', values: seriesOfMw(resp, 'activeusers') }],
       },
       {
@@ -1018,15 +1008,13 @@
         info: `대기 중인 백그라운드 작업 수${range === 'monthly' ? ' (일별 평균)' : ''}`,
         ...headline(seriesOfMw(resp, 'jobs'), undefined, range !== 'monthly', partial),
         unit: 'count',
-        partial,
         series: [{ label: 'Jobs', values: seriesOfMw(resp, 'jobs') }],
       },
       {
         key: 'mw-short-articles',
         label: 'Short Articles',
-        ...headline(lt600, undefined, true),
+        ...headline(lt600, undefined, true, partial),
         unit: 'percent',
-        partial,
         series: [
           { label: '<600B', values: lt600, layer: 'main' },
           { label: '<300B', values: lt300, color: SUB_LINE_COLOR, area: false, layer: 'sub' },
@@ -1040,7 +1028,15 @@
     const partial = resp.partial
     const views = seriesOfGa(resp, 'screen_page_views')
     const users = seriesOfGa(resp, 'active_users').map(roundOrNull)
-    const cfViews = cfPageViewsOnGaSlots(resp, cf)
+    const key = (slot: string) => (range === 'hourly' ? slot : normalizeDateKey(slot))
+    const { views: cfViews, partial: ratioPartial } = alignViews(
+      resp.timeslots.map(key),
+      cf.timeslots.map(key),
+      seriesOf(cf, 'sum_pageViews'),
+      partial,
+      cf.partial,
+      cf.observed_days?.sum_pageViews,
+    )
     const activeInfo =
       range === 'hourly'
         ? '해당 시간 동안 활동한 고유 사용자 수 (UTC 기준)'
@@ -1054,7 +1050,6 @@
         info: activeInfo,
         ...headline(users, undefined, false, partial),
         unit: 'count',
-        partial,
         series: [{ label: 'Active Users', values: users }],
       },
       {
@@ -1063,7 +1058,6 @@
         info: range === 'monthly' ? 'GA4 달력 월 기준 조회수 및 세션 (Asia/Seoul 기준)' : 'GA4 조회수 및 세션',
         ...headline(views, undefined, false, partial),
         unit: 'count',
-        partial,
         series: [
           { label: 'Views', values: views, layer: 'main' },
           { label: 'Sessions', values: seriesOfGa(resp, 'sessions'), color: SUB_LINE_COLOR, area: false, layer: 'sub' },
@@ -1076,9 +1070,8 @@
           range === 'hourly'
             ? 'Cloudflare 페이지뷰 대비 GA 조회수 비율'
             : 'Cloudflare 페이지뷰 대비 GA 조회수 비율 (GA Asia/Seoul · CF UTC 간 9시간 경계 차이)',
-        ...headline(ratioSeries(views, cfViews), undefined, false, partial),
+        ...headline(ratioSeries(views, cfViews), undefined, false, ratioPartial),
         unit: 'percent',
-        partial,
         series: [{ label: 'GA / CF Views', values: ratioSeries(views, cfViews) }],
       },
     ]
@@ -1090,35 +1083,31 @@
       {
         key: 'gsc-clicks',
         label: 'Clicks',
-        ...headline(seriesOfGsc(resp, 'clicks'), undefined, false, partial),
+        ...headline(seriesOfGsc(resp, 'clicks'), undefined, false, partial, resp.observed_days?.clicks),
         unit: 'count',
-        partial,
         dailyAvg: true,
         series: [{ label: 'Clicks', values: seriesOfGsc(resp, 'clicks') }],
       },
       {
         key: 'gsc-impressions',
         label: 'Impressions',
-        ...headline(seriesOfGsc(resp, 'impressions'), undefined, false, partial),
+        ...headline(seriesOfGsc(resp, 'impressions'), undefined, false, partial, resp.observed_days?.impressions),
         unit: 'count',
-        partial,
         dailyAvg: true,
         series: [{ label: 'Impressions', values: seriesOfGsc(resp, 'impressions') }],
       },
       {
         key: 'gsc-ctr',
         label: 'CTR',
-        ...headline(seriesOfGsc(resp, 'ctr'), undefined, false, partial),
+        ...headline(seriesOfGsc(resp, 'ctr'), undefined, false, partial, resp.observed_days?.ctr),
         unit: 'percent',
-        partial,
         series: [{ label: 'CTR', values: seriesOfGsc(resp, 'ctr') }],
       },
       {
         key: 'gsc-position',
         label: 'Position',
-        ...headline(seriesOfGsc(resp, 'position'), undefined, false, partial),
+        ...headline(seriesOfGsc(resp, 'position'), undefined, false, partial, resp.observed_days?.position),
         unit: 'rank',
-        partial,
         series: [{ label: 'Position', values: seriesOfGsc(resp, 'position') }],
       },
     ]
@@ -1152,7 +1141,7 @@
       {
         key: 'k8s-pvc-storage',
         label: 'PVC Storage',
-        ...k8sHeadline(seriesOfK8s(resp, 'pvc_storage_usage'), seriesOfK8s(resp, 'pvc_storage_capacity')),
+        ...headline(seriesOfK8s(resp, 'pvc_storage_usage'), seriesOfK8s(resp, 'pvc_storage_capacity'), true),
         unit: 'bytes',
         series: [
           { label: 'PVC Storage Usage', area: true, layer: 'main', values: seriesOfK8s(resp, 'pvc_storage_usage') },
@@ -1168,7 +1157,7 @@
       {
         key: 'docker-system-size',
         label: 'Docker Size',
-        ...k8sHeadline(seriesOfK8s(resp, 'docker_system_size')),
+        ...headline(seriesOfK8s(resp, 'docker_system_size'), undefined, true),
         unit: 'bytes',
         series: [{ label: 'Docker Size', area: true, values: seriesOfK8s(resp, 'docker_system_size') }],
       },
@@ -1243,7 +1232,13 @@
     const requests = seriesOfK8s(resp, 'origin_requests')
     const rejected = percentOf(seriesOfK8s(resp, 'origin_rejected'), requests)
     const errors = seriesOfK8s(resp, 'origin_5xx')
-    const shed = seriesOfK8s(resp, 'origin_shed').map((v, idx) => (v == null || errors[idx] == null ? null : Math.min(v, errors[idx])))
+    const shed = seriesOfK8s(resp, 'origin_shed').map((v, idx) =>
+      v == null ||
+      errors[idx] == null ||
+      (resp.observed_days?.origin_shed?.[idx] ?? 0) !== (resp.observed_days?.origin_requests?.[idx] ?? 0)
+        ? null
+        : Math.min(v, errors[idx]),
+    )
     const other = errors.map((v, idx) => (v == null ? null : v - (shed[idx] ?? 0)))
     const failed = percentOf(errors, requests)
     const rounded = requests.map((v) => (v == null ? null : Math.round(v)))
@@ -1253,15 +1248,16 @@
       {
         key: 'ingress-requests',
         label: `Requests ${per}`,
-        ...k8sHeadline(rounded),
+        ...k8sHeadline(rounded, undefined, 'origin_requests'),
+        dailyAvg: true,
         unit: 'count',
         series: [{ label: `Requests ${per}`, values: rounded }],
       },
       {
         key: 'ingress-errors',
         label: 'Fail%',
-        info: '403·429·5xx 응답 비율',
-        ...k8sHeadline(sumOf(failed, rejected)),
+        info: '403·429·5xx 응답 비율. 관측 기간이 다르면 503을 분리하지 않고 5xx 합계로 표시합니다.',
+        ...k8sHeadline(sumOf(failed, rejected), undefined, 'origin_requests'),
         unit: 'percent',
         stacked: true,
         series: [
@@ -1289,12 +1285,12 @@
     const crawlerPeak = seriesOfK8s(resp, 'crawler_conn_peak')
     const backendP95 = seriesOfK8s(resp, 'backend_p95_ms').map((v) => (v == null ? null : Math.round(v)))
     return [
-      ratioRow('varnish-cache-hit', 'Cache Hit%', percentOf(hits, sumOf(hits, misses))),
+      ratioRow('varnish-cache-hit', 'cache_hits', 'Cache Hit%', percentOf(hits, sumOf(hits, misses))),
       {
         key: 'varnish-shed',
         label: 'Shed%',
-        info: '연결 한도 초과로 거절한 비율 (503)',
-        ...k8sHeadline(anonRatio),
+        info: '연결 한도 초과로 거절한 비율 (503). 관측 일수는 Anon 기준입니다.',
+        ...k8sHeadline(anonRatio, undefined, 'anon_shed'),
         unit: 'percent',
         series: [
           { label: 'Anon', layer: 'main', values: anonRatio },
@@ -1305,6 +1301,7 @@
       connRow('varnish-crawler-conn', 'Crawler Conn', crawlerPeak, seriesOfK8s(resp, 'crawler_conn_limit')),
       ratioRow(
         'varnish-backend-error',
+        'backend_requests',
         'Error%',
         percentOf(seriesOfK8s(resp, 'backend_errors'), seriesOfK8s(resp, 'backend_requests')),
         '연결 실패 및 백엔드 5xx 비율 (503 shed 제외)',
@@ -1351,12 +1348,13 @@
           },
         ],
       },
-      ratioRow('redis-volatile-hit', 'Volatile Hit%', percentOf(hits, sumOf(hits, misses)), 'volatile 캐시 적중률'),
+      ratioRow('redis-volatile-hit', 'redis_volatile_hits', 'Volatile Hit%', percentOf(hits, sumOf(hits, misses)), 'volatile 캐시 적중률'),
       {
         key: 'redis-volatile-evicted',
         label: `Evicted Keys ${per}`,
         info: 'volatile 캐시에서 밀려난 키 수',
-        ...k8sHeadline(evicted),
+        ...k8sHeadline(evicted, undefined, 'redis_volatile_evicted_keys'),
+        dailyAvg: true,
         unit: 'count',
         series: [{ label: `Evicted Keys ${per}`, values: evicted }],
       },
@@ -1378,8 +1376,15 @@
     }
   }
 
-  function ratioRow(key: string, label: string, values: Array<number | null>, info?: string): RowDef {
-    return { key, label, ...(info ? { info } : {}), ...k8sHeadline(values), unit: 'percent', series: [{ label, values }] }
+  function ratioRow(key: string, metric: string, label: string, values: Array<number | null>, info?: string): RowDef {
+    return {
+      key,
+      label,
+      ...(info ? { info } : {}),
+      ...k8sHeadline(values, undefined, metric),
+      unit: 'percent',
+      series: [{ label, values }],
+    }
   }
 
   function latencyRow(key: string, label: string, meaning: string, values: Array<number | null>, unit: Range): RowDef {
@@ -1402,32 +1407,8 @@
     })
   }
 
-  function headline(values: Array<number | null>, secondary?: Array<number | null>, live = false, partial?: boolean[]) {
-    const known = (v: number | null) => v != null
-    let finished = -1
-    if (live) {
-      finished = values.findLastIndex(known)
-    } else if (partial && partial.length === values.length) {
-      for (let i = values.length - 1; i >= 0; i -= 1) {
-        if (!partial[i] && values[i] != null) {
-          finished = i
-          break
-        }
-      }
-    } else {
-      finished = values.slice(0, -1).findLastIndex(known)
-    }
-    const restIndex = finished >= 0 ? finished : values.findLastIndex(known)
-    return {
-      value: values[restIndex] ?? null,
-      restIndex,
-      slotValues: values,
-      ...(secondary ? { secondaryValue: secondary[restIndex] ?? null, slotSecondary: secondary } : {}),
-    }
-  }
-
-  function k8sHeadline(values: Array<number | null>, secondary?: Array<number | null>) {
-    return headline(values, secondary, range === 'hourly', k8sData.partial)
+  function k8sHeadline(values: Array<number | null>, secondary?: Array<number | null>, metric?: string) {
+    return headline(values, secondary, range === 'hourly', k8sData.partial, metric ? k8sData.observed_days?.[metric] : undefined)
   }
 
   function seriesOf(resp: AnalyticsResp, key: MetricKey): Array<number | null> {
@@ -1458,13 +1439,7 @@
   function diffSeriesOfMw(resp: MwStatisticsResp, key: MwMetricKey): Array<number | null> {
     const base = seriesOfMw(resp, key)
     const prevFirst = toNumber(resp.prev_values?.[key] ?? null)
-    return base.map((value, index) => {
-      if (value == null) return null
-      const prev = index === 0 ? prevFirst : base[index - 1]
-      if (prev == null) return null
-      const diff = value - prev
-      return Number.isFinite(diff) ? diff : null
-    })
+    return differences(base, prevFirst)
   }
 
   function formatSignedCount(value: number | null | undefined) {
@@ -1644,6 +1619,11 @@
               {range === 'hourly' ? formatHourLabel(rowLabels[hovered]) : formatDateLabel(rowLabels[hovered])}
             </span>
           {/if}
+          {#if hovered == null && row.provisional && idx != null}
+            <span class="text-xs font-medium text-a-gray-500"
+              >{row.partial?.[idx] ? '진행 중' : coverageLabel(rowLabels[idx], row.observed?.[idx])}</span
+            >
+          {/if}
           {formatStatValue(value, row.unit, row.currency)}
           {#if row.diffValues && diff != null}
             <span class={['ml-1 text-[0.9rem] font-medium', diff.startsWith('-') ? 'text-a-red-700' : 'text-a-gray-500']}>
@@ -1661,7 +1641,7 @@
     {#snippet statSection(title: string, sectionRows: RowDef[], sectionLabels: string[], first = false)}
       <section class={first ? undefined : 'mt-8'}>
         <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">{title}</h3>
-        <div class="grid gap-x-8 md:grid-cols-2">
+        <div class="grid grid-cols-1 gap-x-8 md:grid-cols-2">
           {#each sectionRows as row (row.key)}
             <div class="border-t border-a-gray-200 pb-1 pt-2">
               {@render rowHead(row, sectionLabels, hoverIndexIn(sectionLabels))}
@@ -1689,6 +1669,7 @@
                 notes={row.notes}
                 restIndex={row.restIndex}
                 partial={row.partial}
+                observed={row.observed}
                 showDailyAvg={row.dailyAvg}
                 markers={markersIn(sectionLabels)}
               />
@@ -1708,7 +1689,7 @@
 
     <section class="mt-8">
       <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">Google Search Console</h3>
-      <div class="grid gap-x-8 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-x-8 md:grid-cols-2">
         {#each gscRows as row (row.key)}
           <div class="border-t border-a-gray-200 pb-1 pt-2">
             {@render rowHead(row, labelsGsc, gscSharesTimeAxis ? hoverIndexIn(labelsGsc) : gscHoverIndex)}
@@ -1727,6 +1708,7 @@
                 else gscHoverIndex = index
               }}
               partial={row.partial}
+              observed={row.observed}
               showDailyAvg={row.dailyAvg}
               series={row.series}
             />
@@ -1741,7 +1723,7 @@
 
     <section class="mt-8">
       <h3 class="mb-1 mt-0 rounded bg-a-gray-100 px-2 py-1 text-base font-normal text-a-gray-500">MediaWiki</h3>
-      <div class="grid gap-x-8 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-x-8 md:grid-cols-2">
         {#each mwRows as row (row.key)}
           <div class="border-t border-a-gray-200 pb-1 pt-2">
             {@render rowHead(row, labelsMw, hoverIndexIn(labelsMw))}
@@ -1762,6 +1744,7 @@
               series={row.diffValues ? [{ label: `${row.label} change`, color: 'transparent', values: row.diffValues }] : row.series}
               restIndex={row.restIndex}
               partial={row.partial}
+              observed={row.observed}
               totals={row.diffValues ? row.series[0].values : null}
               barValues={row.diffValues ?? null}
               negativeBarColor={row.diffValues ? NEGATIVE_COLOR : null}

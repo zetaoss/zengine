@@ -14,13 +14,6 @@ import (
 	"gorm.io/gorm"
 )
 
-func gaPropertyLocation() *time.Location {
-	if loc, err := time.LoadLocation("Asia/Seoul"); err == nil {
-		return loc
-	}
-	return time.UTC
-}
-
 func hourlyPartial(slots []string, now time.Time) []bool {
 	out := make([]bool, len(slots))
 	nowUTC := now.UTC()
@@ -134,7 +127,7 @@ func GADaily(c *serverctx.Context) {
 		return
 	}
 	payload := buildNumericDailyPayload(from, to, rows, statmodels.StatGAMetricNames, pickGA)
-	payload["partial"] = dailyPartial(payload["timeslots"].([]string), now, gaPropertyLocation())
+	payload["partial"] = dailyPartial(payload["timeslots"].([]string), now, statmodels.GAZone)
 	c.JSON(payload)
 }
 
