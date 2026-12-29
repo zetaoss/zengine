@@ -26,6 +26,8 @@
 }
 
 .mw-collapsible-toggle.mw-collapsible-toggle-default {
+  padding: 0 0 0 1em;
+
   &::before {
     content: '》';
     font-size: 9px;
