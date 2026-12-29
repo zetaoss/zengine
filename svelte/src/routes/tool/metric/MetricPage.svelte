@@ -10,7 +10,7 @@
 
   import InfoTip from './InfoTip.svelte'
   import LineChart from './LineChart.svelte'
-  import { alignViews, differences, headline, isProvisional } from './period'
+  import { alignViews, differences, eitherIncomplete, headline, isProvisional } from './period'
   import { formatDateLabel, formatHourLabel } from './slotLabel'
 
   type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_pageViews' | 'sum_bytes' | 'sum_cachedBytes' | 'sum_cachedRequests'
@@ -891,7 +891,13 @@
         key: 'data-served',
         label: 'Cached Bytes',
         info: '캐시된 전송량 / 전체 전송량 (비율)',
-        ...headline(seriesOf(resp, 'sum_cachedBytes'), seriesOf(resp, 'sum_bytes'), false, partial, resp.observed_days?.sum_cachedBytes),
+        ...headline(
+          seriesOf(resp, 'sum_cachedBytes'),
+          seriesOf(resp, 'sum_bytes'),
+          false,
+          partial,
+          eitherIncomplete(resp.observed_days?.sum_cachedBytes, resp.observed_days?.sum_bytes),
+        ),
         unit: 'bytes',
         series: [
           { label: 'Data Cached', area: true, layer: 'main', values: seriesOf(resp, 'sum_cachedBytes') },
@@ -1298,9 +1304,7 @@
     const crawlerShed = seriesOfK8s(resp, 'crawler_shed')
     const anonRatio = percentOf(shed, sumOf(anon, shed))
     const crawlerRatio = percentOf(crawlerShed, sumOf(seriesOfK8s(resp, 'crawler_requests'), crawlerShed))
-    const shedObserved = resp.timeslots.map(
-      (_, idx) => resp.observed_days?.anon_shed?.[idx] || resp.observed_days?.crawler_shed?.[idx] || 0,
-    )
+    const shedObserved = eitherIncomplete(resp.observed_days?.anon_shed, resp.observed_days?.crawler_shed)
     const anonPeak = seriesOfK8s(resp, 'anon_conn_peak')
     const crawlerPeak = seriesOfK8s(resp, 'crawler_conn_peak')
     const backendP95 = seriesOfK8s(resp, 'backend_p95_ms').map((v) => (v == null ? null : Math.round(v)))

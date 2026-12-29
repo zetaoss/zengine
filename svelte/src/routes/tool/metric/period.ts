@@ -51,6 +51,10 @@ export function isProvisional(index: number | null, partial?: boolean[], observe
   return index != null && Boolean(partial?.[index] || observed?.[index])
 }
 
+export function eitherIncomplete(a: number[] = [], b: number[] = []) {
+  return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => a[i] || b[i] || 0)
+}
+
 export function alignViews(
   ga: string[],
   cf: string[],

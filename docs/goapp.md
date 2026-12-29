@@ -254,7 +254,7 @@ The Hourly, Daily and Monthly tabs of `/tool/metric` give each metric one defini
 | `null` | Nothing was measured. A measured zero is `0`. |
 | `prev_values[metric]` | MediaWiki only: the value of the slot before the first one, for the first slot's change. |
 
-The two flags are independent. The page does not tell them apart: a value with either flag is provisional, drawn at 40% opacity in the chart and 60% in the headline, with no text or legend. The headline takes the latest slot with neither, and falls back to a provisional one. Current-state metrics, such as page counts and storage, show the latest value instead. The daily average in the tooltip appears only on closed months with every day.
+The two flags are independent. The page does not tell them apart: a value with either flag is provisional, drawn at 40% opacity in the chart and 60% in the headline, with no text or legend. For running totals such as Pages, only the change (bar and signed number) is provisional; the total line and value stay opaque. The headline takes the latest slot with neither, and falls back to a provisional one. Current-state metrics, such as page counts and storage, show the latest value instead. The daily average in the tooltip appears only on closed months with every day.
 
 Cloudflare and GA4 slots are joined by label for `GA / CF Views`. The ratio stays open until both calendars have closed the slot, and is empty when the Cloudflare side misses days.
 

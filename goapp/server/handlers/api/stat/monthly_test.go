@@ -217,12 +217,23 @@ func TestRateCoverage(t *testing.T) {
 func TestCrawlerMonthlyCoverage(t *testing.T) {
 	t.Parallel()
 
+	seoul := time.FixedZone("KST", 9*3600)
 	months := []string{"2026-10", "2026-11", "2026-12"}
-	payload := app.H{}
-	noteCrawlerCoverage(payload, months, []crawlerMonthDays{{"2026-09", 3}, {"2026-10", 31}, {"2026-11", 25}, {"2026-12", 29}},
-		time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC))
-	if want := (map[string][]int{"requests": {0, 25, 0}}); !reflect.DeepEqual(payload["observed_days"], want) {
-		t.Fatalf("observed_days=%v, want %v", payload["observed_days"], want)
+	for name, tc := range map[string]struct {
+		now      time.Time
+		december int
+		want     []int
+	}{
+		"every elapsed day":                {time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC), 29, []int{0, 25, 0}},
+		"missing days in the open month":   {time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC), 25, []int{0, 25, 25}},
+		"next month in Seoul, not in UTC":  {time.Date(2027, 1, 1, 5, 0, 0, 0, seoul), 31, []int{0, 25, 0}},
+		"last UTC day missing after Seoul": {time.Date(2027, 1, 1, 5, 0, 0, 0, seoul), 30, []int{0, 25, 30}},
+	} {
+		payload := app.H{}
+		noteCrawlerCoverage(payload, months, []crawlerMonthDays{{"2026-09", 3}, {"2026-10", 31}, {"2026-11", 25}, {"2026-12", tc.december}}, tc.now)
+		if want := (map[string][]int{"requests": tc.want}); !reflect.DeepEqual(payload["observed_days"], want) {
+			t.Errorf("%s: observed_days=%v, want %v", name, payload["observed_days"], want)
+		}
 	}
 }
 
@@ -262,5 +273,53 @@ func TestGSCPositionCoverage(t *testing.T) {
 	got := buildGSCMonthlyPayload([]string{"2026-11"}, rows, []bool{false})
 	if want := (map[string][]int{"position": {29}}); !reflect.DeepEqual(got["observed_days"], want) {
 		t.Fatalf("observed_days=%v, want %v", got["observed_days"], want)
+	}
+}
+
+func TestOmitUnmatchedMonths(t *testing.T) {
+	t.Parallel()
+
+	days := []string{"2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02"}
+	for name, tc := range map[string]struct{ part, whole, wantPart, wantWhole []any }{
+		"part misses a day":            {[]any{1.0, nil, 1.0, 1.0}, []any{5.0, 5.0, 5.0, 5.0}, []any{nil, 2.0}, []any{10.0, 10.0}},
+		"whole misses a day":           {[]any{1.0, 1.0, 1.0, 1.0}, []any{5.0, 5.0, nil, 5.0}, []any{2.0, nil}, []any{10.0, 5.0}},
+		"zero is a measurement":        {[]any{0.0, 0.0, 0.0, 1.0}, []any{0.0, 5.0, 0.0, 5.0}, []any{0.0, 1.0}, []any{5.0, 5.0}},
+		"part misses a month":          {[]any{nil, nil, 1.0, 1.0}, []any{5.0, 5.0, 5.0, 5.0}, []any{nil, 2.0}, []any{10.0, 10.0}},
+		"both sides of a month change": {[]any{1.0, nil, nil, 1.0}, []any{5.0, 5.0, 5.0, 5.0}, []any{nil, nil}, []any{10.0, 10.0}},
+	} {
+		daily := app.H{"timeslots": days, "part": tc.part, "whole": tc.whole}
+		payload := buildMonthlyPayload(daily, map[string]monthRule{"part": sumMonthRule, "whole": sumMonthRule}, []bool{false, false})
+		omitUnmatchedMonths(payload, daily, "part", "whole")
+		if !reflect.DeepEqual(payload["part"], tc.wantPart) || !reflect.DeepEqual(payload["whole"], tc.wantWhole) {
+			t.Errorf("%s: part=%v whole=%v, want %v %v", name, payload["part"], payload["whole"], tc.wantPart, tc.wantWhole)
+		}
+	}
+}
+
+func TestCFProviderTotalsReplaceUnmatchedDays(t *testing.T) {
+	t.Parallel()
+
+	daily := app.H{
+		"timeslots":          []string{"2026-10-01", "2026-10-02"},
+		"sum_requests":       []any{10.0, 10.0},
+		"sum_cachedRequests": []any{1.0, nil},
+	}
+	payload := buildMonthlyPayload(daily, map[string]monthRule{"sum_requests": sumMonthRule, "sum_cachedRequests": sumMonthRule}, []bool{false})
+	omitUnmatchedMonths(payload, daily, "sum_cachedRequests", "sum_requests")
+	if payload["sum_cachedRequests"].([]any)[0] != nil {
+		t.Fatalf("daily fallback kept %v", payload["sum_cachedRequests"])
+	}
+	requests, cached := uint64(620), uint64(62)
+	mergeCFMonthly(payload, []string{"2026-10"}, []statmodels.CFMonthly{{
+		Timeslot: "2026-10-01", ThroughDate: "2026-10-31", FetchedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
+		SumRequests: &requests, SumCachedRequests: &cached, SumPageViews: &requests, SumBytes: &requests, SumCachedBytes: &cached,
+	}})
+	if !reflect.DeepEqual(payload["sum_requests"], []any{620.0}) || !reflect.DeepEqual(payload["sum_cachedRequests"], []any{62.0}) {
+		t.Fatalf("requests=%v cached=%v", payload["sum_requests"], payload["sum_cachedRequests"])
+	}
+	for name, days := range payload["observed_days"].(map[string][]int) {
+		if days[0] != 0 {
+			t.Errorf("%s still marked with %d days", name, days[0])
+		}
 	}
 }

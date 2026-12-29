@@ -380,6 +380,7 @@
 
       if (!Number.isFinite(xCenter) || !Number.isFinite(yTop) || !Number.isFinite(barHeight)) continue
 
+      ctx.globalAlpha = totals && isProvisional(i, partial, observed) ? PROVISIONAL_OPACITY : 1
       ctx.fillStyle = fillColor(value < 0 && negativeBarColor ? negativeBarColor : barColor, 0.32)
       ctx.fillRect(xCenter - barWidth / 2, yTop, barWidth, barHeight)
     }
@@ -616,7 +617,7 @@
         draw: [
           (u) => {
             if (destroyed) return
-            fadeProvisionalSlots(u)
+            if (!totals) fadeProvisionalSlots(u)
             drawZeroLine(u)
             drawMarkers(u)
           },

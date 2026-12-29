@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { alignViews, daysInMonth, differences, headline, isProvisional } from './period'
+import { alignViews, daysInMonth, differences, eitherIncomplete, headline, isProvisional } from './period'
 
 describe('metric calendar slots', () => {
   it('includes the prior hour at 14:05 and excludes the live hour at 14:15', () => {
@@ -24,6 +24,11 @@ describe('metric calendar slots', () => {
   })
   it('uses calendar day counts', () => {
     expect(['2026-02', '2024-02', '2026-04', '2026-12'].map(daysInMonth)).toEqual([28, 29, 30, 31])
+  })
+  it('marks a slot when either of two series misses days', () => {
+    expect(eitherIncomplete([0, 28, 0], [0, 28, 29])).toEqual([0, 28, 29])
+    expect(eitherIncomplete(undefined, [0, 2])).toEqual([0, 2])
+    expect(eitherIncomplete()).toEqual([])
   })
   it('treats open slots and missing days alike', () => {
     expect([0, 1, 2, 3].map((i) => isProvisional(i, [false, false, true, true], [0, 2, 0, 28]))).toEqual([false, true, true, true])
