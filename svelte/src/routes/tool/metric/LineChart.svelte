@@ -381,7 +381,7 @@
       if (!Number.isFinite(xCenter) || !Number.isFinite(yTop) || !Number.isFinite(barHeight)) continue
 
       ctx.globalAlpha = totals && isProvisional(i, partial, observed) ? PROVISIONAL_OPACITY : 1
-      ctx.fillStyle = fillColor(value < 0 && negativeBarColor ? negativeBarColor : barColor, totals ? 0.32 : 0.8)
+      ctx.fillStyle = fillColor(value < 0 && negativeBarColor ? negativeBarColor : barColor, totals ? 0.32 : 0.6)
       ctx.fillRect(xCenter - barWidth / 2, yTop, barWidth, barHeight)
     }
 
