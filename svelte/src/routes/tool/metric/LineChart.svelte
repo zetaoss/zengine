@@ -89,8 +89,7 @@
   }: Props = $props()
 
   const TOTAL_COLOR = '#7d7d7d'
-  const OPEN_BAND = 'rgba(120, 120, 120, 0.12)'
-  const INCOMPLETE_BAND = 'rgba(217, 119, 6, 0.2)'
+  const PROVISIONAL_OPACITY = 0.4
 
   let hostEl = $state<HTMLDivElement | null>(null)
   let chartEl = $state<HTMLDivElement | null>(null)
@@ -380,54 +379,26 @@
 
       if (!Number.isFinite(xCenter) || !Number.isFinite(yTop) || !Number.isFinite(barHeight)) continue
 
-      const isPartialBar = Boolean(partial[i])
-      const fill = value < 0 && negativeBarColor ? negativeBarColor : barColor
-      ctx.fillStyle = fillColor(fill, isPartialBar ? 0.14 : 0.32)
+      ctx.fillStyle = fillColor(value < 0 && negativeBarColor ? negativeBarColor : barColor, 0.32)
       ctx.fillRect(xCenter - barWidth / 2, yTop, barWidth, barHeight)
-      if (isPartialBar) {
-        ctx.save()
-        ctx.strokeStyle = fillColor(fill, 0.55)
-        ctx.lineWidth = Math.max(1, Math.round(devicePixelRatio))
-        ctx.setLineDash([2 * devicePixelRatio, 2 * devicePixelRatio])
-        ctx.strokeRect(xCenter - barWidth / 2, yTop, barWidth, barHeight)
-        ctx.restore()
-      }
     }
 
     ctx.restore()
   }
 
-  function drawPeriodBands(u: uPlot) {
-    if (!partial.some(Boolean) && !observed.some(Boolean)) return
-    const ctx = u.ctx
-    const { left, top, width: plotWidth, height: plotHeight } = u.bbox
+  function fadeProvisionalSlots(u: uPlot) {
+    const { ctx } = u
     const count = labels.length
-    if (count === 0) return
-
     ctx.save()
-    ctx.beginPath()
-    ctx.rect(left, top, plotWidth, plotHeight)
-    ctx.clip()
-
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.fillStyle = `rgba(0, 0, 0, ${1 - PROVISIONAL_OPACITY})`
     for (let i = 0; i < count; i += 1) {
       if (!partial[i] && !observed[i]) continue
-      const xCenter = u.valToPos(i, 'x', true)
-      const step = pointStep(u, i, count)
-      const xStart = i > 0 ? (u.valToPos(i - 1, 'x', true) + xCenter) / 2 : xCenter - step / 2
-      const xEnd = i < count - 1 ? (xCenter + u.valToPos(i + 1, 'x', true)) / 2 : xCenter + step / 2
+      const xStart = i > 0 ? Math.round(u.valToPos(i - 0.5, 'x', true)) : 0
+      const xEnd = i < count - 1 ? Math.round(u.valToPos(i + 0.5, 'x', true)) : ctx.canvas.width
       if (!Number.isFinite(xStart) || !Number.isFinite(xEnd)) continue
-      ctx.fillStyle = observed[i] ? INCOMPLETE_BAND : OPEN_BAND
-      ctx.fillRect(xStart, top, Math.max(xEnd - xStart, 1), plotHeight)
-      if (!partial[i]) continue
-      ctx.strokeStyle = 'rgba(120, 120, 120, 0.45)'
-      ctx.lineWidth = Math.max(1, Math.round(devicePixelRatio))
-      ctx.setLineDash([3 * devicePixelRatio, 3 * devicePixelRatio])
-      ctx.beginPath()
-      ctx.moveTo(Math.round(xStart) + 0.5, top)
-      ctx.lineTo(Math.round(xStart) + 0.5, top + plotHeight)
-      ctx.stroke()
+      ctx.fillRect(xStart, 0, xEnd - xStart, ctx.canvas.height)
     }
-
     ctx.restore()
   }
 
@@ -638,14 +609,14 @@
           (u) => {
             if (destroyed) return
             drawWeekendBands(u)
-            drawPeriodBands(u)
             drawBars(u)
-            drawZeroLine(u)
           },
         ],
         draw: [
           (u) => {
             if (destroyed) return
+            fadeProvisionalSlots(u)
+            drawZeroLine(u)
             drawMarkers(u)
           },
         ],

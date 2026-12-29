@@ -377,7 +377,7 @@
   const RATE_LIMIT_COLOR = '#8b5cf6'
   const ACCENT_COLOR = '#d28e05'
   const LABEL_MODE = { hourly: 'hour', daily: 'date', monthly: 'month' } as const
-  const PER: Record<Range, string> = { hourly: '/ h', daily: '/ day', monthly: '/ month' }
+  const TRAILING_HOUR = '10분마다 직전 1시간을 집계'
   const PHP_MEASURED_MIN_PERCENT = 70
   const PHP_ACTUAL_COLOR = '#7d7d7d'
 
@@ -430,7 +430,7 @@
   const changes = $derived.by(() => (range === 'monthly' ? [] : buildChanges(k8sData, labelsK8s, range === 'hourly')))
   const ingressRows = $derived.by<RowDef[]>(() => buildIngressRows(k8sData, range))
   const varnishRows = $derived.by<RowDef[]>(() => buildVarnishRows(k8sData, range))
-  const redisRows = $derived.by<RowDef[]>(() => buildRedisRows(k8sData, range))
+  const redisRows = $derived.by<RowDef[]>(() => buildRedisRows(k8sData))
   const visibleTimeslots = $derived.by(() => {
     if (data.timeslots.length > 0) return data.timeslots
     if (gaData.timeslots.length > 0) return gaData.timeslots
@@ -1201,6 +1201,11 @@
       {
         key: 'php-requests',
         label: 'PHP Requests / h',
+        info: {
+          hourly: '10분 동안의 요청 수를 시간당으로 환산한 비율',
+          daily: '시간당 요청 수의 하루 평균 (UTC 기준)',
+          monthly: '시간당 요청 수의 일별 평균 (UTC 기준)',
+        }[range],
         ...k8sHeadline(requests),
         unit: 'count',
         stacked: true,
@@ -1247,20 +1252,20 @@
     const failed = percentOf(errors, requests)
     const rounded = requests.map((v) => (v == null ? null : Math.round(v)))
     const p95 = seriesOfK8s(resp, 'origin_p95_ms').map((v) => (v == null ? null : Math.round(v)))
-    const per = PER[unit]
     return [
       {
         key: 'ingress-requests',
-        label: `Requests ${per}`,
+        label: 'Requests',
+        info: k8sTotalInfo('Ingress가 받은 요청 수'),
         ...k8sHeadline(rounded, undefined, 'origin_requests'),
         dailyAvg: true,
         unit: 'count',
-        series: [{ label: `Requests ${per}`, values: rounded }],
+        series: [{ label: 'Requests', values: rounded }],
       },
       {
         key: 'ingress-errors',
         label: 'Fail%',
-        info: '403·429·5xx 응답 비율. 관측 기간이 다르면 503을 분리하지 않고 5xx 합계로 표시합니다.',
+        info: withK8sWindow('403·429·5xx 응답 비율. 관측 기간이 다르면 503을 분리하지 않고 5xx 합계로 표시'),
         ...k8sHeadline(sumOf(failed, rejected), undefined, 'origin_requests'),
         unit: 'percent',
         stacked: true,
@@ -1289,11 +1294,11 @@
     const crawlerPeak = seriesOfK8s(resp, 'crawler_conn_peak')
     const backendP95 = seriesOfK8s(resp, 'backend_p95_ms').map((v) => (v == null ? null : Math.round(v)))
     return [
-      ratioRow('varnish-cache-hit', 'cache_hits', 'Cache Hit%', percentOf(hits, sumOf(hits, misses))),
+      ratioRow('varnish-cache-hit', 'cache_hits', 'Cache Hit%', percentOf(hits, sumOf(hits, misses)), '캐시에서 바로 응답한 비율'),
       {
         key: 'varnish-shed',
         label: 'Shed%',
-        info: '연결 한도 초과로 거절한 비율 (503). 관측 일수는 Anon 기준입니다.',
+        info: withK8sWindow('연결 한도 초과로 거절한 비율 (503). 관측 일수는 Anon 기준'),
         ...k8sHeadline(anonRatio, undefined, 'anon_shed'),
         unit: 'percent',
         series: [
@@ -1314,11 +1319,10 @@
     ]
   }
 
-  function buildRedisRows(resp: K8sResp, unit: Range): RowDef[] {
+  function buildRedisRows(resp: K8sResp): RowDef[] {
     const hits = seriesOfK8s(resp, 'redis_volatile_hits')
     const misses = seriesOfK8s(resp, 'redis_volatile_misses')
     const evicted = seriesOfK8s(resp, 'redis_volatile_evicted_keys').map((v) => (v == null ? null : Math.round(v)))
-    const per = PER[unit]
     return [
       {
         key: 'redis-persist-memory',
@@ -1355,12 +1359,12 @@
       ratioRow('redis-volatile-hit', 'redis_volatile_hits', 'Volatile Hit%', percentOf(hits, sumOf(hits, misses)), 'volatile 캐시 적중률'),
       {
         key: 'redis-volatile-evicted',
-        label: `Evicted Keys ${per}`,
-        info: 'volatile 캐시에서 밀려난 키 수',
+        label: 'Evicted Keys',
+        info: k8sTotalInfo('volatile 캐시에서 밀려난 키 수'),
         ...k8sHeadline(evicted, undefined, 'redis_volatile_evicted_keys'),
         dailyAvg: true,
         unit: 'count',
-        series: [{ label: `Evicted Keys ${per}`, values: evicted }],
+        series: [{ label: 'Evicted Keys', values: evicted }],
       },
     ]
   }
@@ -1370,7 +1374,7 @@
     return {
       key,
       label,
-      info: `동시 연결 최대 수와 한도${range === 'monthly' ? ' (일별 중앙값)' : ''}`,
+      info: withK8sWindow(`동시 연결 최대 수와 한도${range === 'monthly' ? ' (일별 중앙값)' : ''}`),
       ...k8sHeadline(peak, limit),
       unit: 'count',
       series: [
@@ -1380,11 +1384,11 @@
     }
   }
 
-  function ratioRow(key: string, metric: string, label: string, values: Array<number | null>, info?: string): RowDef {
+  function ratioRow(key: string, metric: string, label: string, values: Array<number | null>, info: string): RowDef {
     return {
       key,
       label,
-      ...(info ? { info } : {}),
+      info: withK8sWindow(info),
       ...k8sHeadline(values, undefined, metric),
       unit: 'percent',
       series: [{ label, values }],
@@ -1392,7 +1396,7 @@
   }
 
   function latencyRow(key: string, label: string, meaning: string, values: Array<number | null>, unit: Range): RowDef {
-    const info = meaning + { hourly: '', daily: ' (시간별 중앙값)', monthly: ' (일별 중앙값)' }[unit]
+    const info = withK8sWindow(meaning + { hourly: '', daily: ' (시간별 중앙값)', monthly: ' (일별 중앙값)' }[unit])
     return { key, label, info, ...k8sHeadline(values), unit: 'ms', series: [{ label, values }] }
   }
 
@@ -1409,6 +1413,19 @@
       if (part == null || total == null || total <= 0) return null
       return (part / total) * 100
     })
+  }
+
+  function withK8sWindow(meaning: string) {
+    return range === 'hourly' ? `${meaning}. ${TRAILING_HOUR}` : meaning
+  }
+
+  function k8sTotalInfo(meaning: string) {
+    const period = {
+      hourly: `${TRAILING_HOUR}한 합계라 이웃한 점끼리 기간이 겹침`,
+      daily: '해당 날짜의 합계 (UTC 기준)',
+      monthly: '해당 월의 합계 (UTC 기준). 일부 날짜만 있으면 관측 합계',
+    }[range]
+    return `${meaning}. ${period}`
   }
 
   function k8sHeadline(values: Array<number | null>, secondary?: Array<number | null>, metric?: string) {
@@ -1595,17 +1612,9 @@
   <div class="mb-4 mt-3 flex flex-wrap items-center justify-between gap-3">
     <ZTabs tabs={rangeTabs} selected={range} onChange={setRange} />
 
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-a-gray-500">
-      <span class="flex items-center gap-1 text-xs">
-        <span class="h-3 w-3 border-l border-dashed border-a-gray-500 bg-[rgba(120,120,120,0.12)]"></span>진행 중
-      </span>
-      {#if range === 'monthly'}
-        <span class="flex items-center gap-1 text-xs">
-          <span class="h-3 w-3 bg-[rgba(217,119,6,0.2)]"></span>일부 날짜만 관측
-        </span>
-      {/if}
-      <span>{md(visibleTimeslots[0])} - {md(visibleTimeslots[visibleTimeslots.length - 1])}</span>
-    </div>
+    <p class="text-sm text-a-gray-500">
+      {md(visibleTimeslots[0])} - {md(visibleTimeslots[visibleTimeslots.length - 1])}
+    </p>
   </div>
 
   {#if loading}

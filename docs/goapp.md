@@ -249,14 +249,16 @@ The Hourly, Daily and Monthly tabs of `/tool/metric` give each metric one defini
 
 | Field | Meaning |
 | --- | --- |
-| `partial[i]` | The slot is still open in the source's calendar. Hourly slots are UTC. Days and months are UTC for Cloudflare, Kubernetes and MediaWiki, Asia/Seoul for GA4, and America/Los_Angeles for Search Console and the money totals. The 10-minute Kubernetes slots carry no flag. |
+| `partial[i]` | The slot is still open in the source's calendar. Hourly slots are UTC. Days and months are UTC for Cloudflare, Kubernetes and MediaWiki, Asia/Seoul for GA4, and America/Los_Angeles for Search Console and the money totals. The 10-minute Kubernetes slots carry no flag, since each covers a full trailing window. |
 | `observed_days[metric][i]` | The value covers only this many days: fewer than the month has, or fewer than have started in an open month. `0` or a missing metric means that there is nothing to note. Search Console data arrives days late, so its open month is not flagged. |
 | `null` | Nothing was measured. A measured zero is `0`. |
 | `prev_values[metric]` | MediaWiki only: the value of the slot before the first one, for the first slot's change. |
 
-The two flags are independent. The page draws an open slot as a gray band with a dashed edge and a month with missing days as an amber band. The headline takes the latest slot with neither, and names the state if it has to fall back. Current-state metrics, such as page counts and storage, show the latest value instead. The daily average in the tooltip appears only on closed months with every day.
+The two flags are independent. The page draws the slots with either flag at 40% opacity, with no other mark; the tooltip names the state (`진행 중`, `2/30일 관측`, or both). The headline takes the latest slot with neither, and names the state if it has to fall back. Current-state metrics, such as page counts and storage, show the latest value instead. The daily average in the tooltip appears only on closed months with every day.
 
 Cloudflare and GA4 slots are joined by label for `GA / CF Views`. The ratio stays open until both calendars have closed the slot, and is empty when the Cloudflare side misses days.
+
+**Titles.** The tab names the period, so titles leave it out. A unit that is part of the measurement stays, as in `PHP Requests / h`. The Hourly tab reads Kubernetes metrics every 10 minutes: counts, ratios, p95 and connection peaks cover the trailing hour (`increase(...[1h])`), so neighboring points overlap and must not be added up, while PHP requests are the last 10 minutes scaled to an hour. The info tip of each metric says which.
 
 For ratios of Kubernetes counters (`k8sRatioPairs`), a day counts only if both counters have it, so a counter added later does not skew the month.
 
