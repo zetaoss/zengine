@@ -4,6 +4,10 @@
   &.toctitle td {
     padding: 1em;
   }
+
+  &.toctitle > tbody > tr:first-child > th {
+    cursor: pointer;
+  }
 }
 
 .NavFrame .NavToggle {
@@ -21,7 +25,9 @@
   padding: 0 1em;
 }
 
-.mw-collapsible-toggle-default {
+.mw-collapsible-toggle.mw-collapsible-toggle-default {
+  padding: 0 0 0 1em;
+
   &::before {
     content: '》';
     font-size: 9px;
@@ -35,14 +41,17 @@
   }
 }
 
-.mw-collapsed .mw-collapsible-toggle-default::before {
+.mw-collapsed .mw-collapsible-toggle.mw-collapsible-toggle-default::before {
   transform: rotate(0deg);
 }
 
-.mw-collapsible-text {
-  padding-left: 1em;
+.mw-collapsible-toggle.mw-collapsible-toggle-default .mw-collapsible-text {
+  padding-left: 0.4em;
 
-  &:hover {
+  &,
+  &:hover,
+  &:active {
+    color: inherit;
     text-decoration: none;
   }
 }

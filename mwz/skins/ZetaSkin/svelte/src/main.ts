@@ -17,6 +17,7 @@ import { mount } from 'svelte'
 import LoginMethodsView from '#shared/components/loginMethods/LoginMethodsView.svelte'
 
 import shortcutForPageButtons from '#lib/utils/shortcutForPageButtons.ts'
+import setupCollapsibleTitle from '#lib/utils/collapsibleTitle.ts'
 import wikitableScroll from '#lib/utils/wikitableScroll.ts'
 import { mountYouTubeEmbeds } from '#lib/utils/youtubePlaylist.ts'
 import setupWikiCompatibility from './utils/wikiCompatibility'
@@ -38,6 +39,7 @@ mountYouTubeEmbeds()
 shortcutForPageButtons()
 wikitableScroll()
 setupWikiCompatibility()
+setupCollapsibleTitle()
 
 if (!document.querySelector('confirm-host')) {
   document.body.appendChild(document.createElement('confirm-host'))
