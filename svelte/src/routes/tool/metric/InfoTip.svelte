@@ -1,5 +1,9 @@
 <svelte:options runes={true} />
 
+<script lang="ts" module>
+  let closeActive: (() => void) | null = null
+</script>
+
 <script lang="ts">
   const { label, text }: { label: string; text: string } = $props()
   const id = $props.id()
@@ -12,6 +16,22 @@
   function close() {
     peeking = false
     pinned = false
+  }
+
+  function activate() {
+    if (closeActive !== close) closeActive?.()
+    closeActive = close
+  }
+
+  function peek() {
+    activate()
+    peeking = true
+  }
+
+  function togglePin() {
+    if (pinned) return close()
+    activate()
+    pinned = true
   }
 </script>
 
@@ -29,7 +49,7 @@
   role="presentation"
   bind:this={root}
   onpointerenter={(event) => {
-    if (event.pointerType === 'mouse') peeking = true
+    if (event.pointerType === 'mouse') peek()
   }}
   onpointerleave={(event) => {
     if (event.pointerType === 'mouse') peeking = false
@@ -44,12 +64,9 @@
     aria-expanded={open}
     aria-describedby={open ? id : undefined}
     onfocus={(event) => {
-      if (event.currentTarget.matches(':focus-visible')) peeking = true
+      if (event.currentTarget.matches(':focus-visible')) peek()
     }}
-    onclick={() => {
-      if (pinned) close()
-      else pinned = true
-    }}
+    onclick={togglePin}
   >
     {label}
   </button>

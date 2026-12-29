@@ -43,6 +43,17 @@ describe('InfoTip', () => {
     expect(tooltips()).toEqual([])
   })
 
+  it('replaces a pinned tip when the mouse moves onto another title', () => {
+    act(() => button(0).click())
+    const second = button(1).parentElement!
+    pointer(second, 'pointerenter')
+    expect(tooltips()).toEqual(['Second info'])
+    pointer(second, 'pointerleave')
+    expect(tooltips()).toEqual([])
+    act(() => button(0).click())
+    expect(tooltips()).toEqual(['First info'])
+  })
+
   it('closes on Escape', () => {
     act(() => button(0).click())
     act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
