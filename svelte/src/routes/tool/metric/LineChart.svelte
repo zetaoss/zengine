@@ -6,7 +6,7 @@
   import { onDestroy, onMount } from 'svelte'
   import uPlot from 'uplot'
 
-  import { daysInMonth, slotStatus } from './period'
+  import { daysInMonth, isProvisional } from './period'
   import { formatDateLabel, formatHourLabel } from './slotLabel'
 
   type Unit = 'count' | 'bytes' | 'cores' | 'percent' | 'rank' | 'money' | 'ms'
@@ -18,6 +18,7 @@
     layer?: 'main' | 'sub'
     currency?: string
     values: Array<number | null>
+    slotLabels?: Array<string | null>
   }
 
   interface ValueRow {
@@ -90,6 +91,7 @@
 
   const TOTAL_COLOR = '#7d7d7d'
   const PROVISIONAL_OPACITY = 0.4
+  const ISOLATED_POINT_SIZE = 8
 
   let hostEl = $state<HTMLDivElement | null>(null)
   let chartEl = $state<HTMLDivElement | null>(null)
@@ -139,16 +141,12 @@
   })
 
   const selectedMarker = $derived.by(() => (selectedIdx == null ? null : (markers.find((m) => m.index === selectedIdx)?.label ?? null)))
-  const selectedIsPartial = $derived.by(() => selectedIdx != null && Boolean(partial[selectedIdx]))
-  const selectedIsIncomplete = $derived(selectedIdx != null && Boolean(observed[selectedIdx]))
-  const selectedStatus = $derived(selectedIdx == null ? '' : slotStatus(labels[selectedIdx], selectedIsPartial, observed[selectedIdx]))
   const selectedDailyAvg = $derived.by(() => {
     if (
       !showDailyAvg ||
       selectedLabelMode !== 'month' ||
       selectedIdx == null ||
-      selectedIsPartial ||
-      selectedIsIncomplete ||
+      isProvisional(selectedIdx, partial, observed) ||
       tooltipRows.length !== 1
     )
       return null
@@ -186,7 +184,10 @@
 
   function rowsAt(idx: number): ValueRow[] {
     if (totals) return totalRows(idx)
-    return series.map((line) => ({ line, value: toNumber(line.values[idx] ?? null) }))
+    return series.map((line) => ({
+      line: { ...line, label: line.slotLabels?.[idx] ?? line.label },
+      value: toNumber(line.values[idx] ?? null),
+    }))
   }
 
   // The legend follows the hovered slot, else shows the headline's slot or the last one with data.
@@ -393,7 +394,7 @@
     ctx.globalCompositeOperation = 'destination-out'
     ctx.fillStyle = `rgba(0, 0, 0, ${1 - PROVISIONAL_OPACITY})`
     for (let i = 0; i < count; i += 1) {
-      if (!partial[i] && !observed[i]) continue
+      if (!isProvisional(i, partial, observed)) continue
       const xStart = i > 0 ? Math.round(u.valToPos(i - 0.5, 'x', true)) : 0
       const xEnd = i < count - 1 ? Math.round(u.valToPos(i + 0.5, 'x', true)) : ctx.canvas.width
       if (!Number.isFinite(xStart) || !Number.isFinite(xEnd)) continue
@@ -586,7 +587,7 @@
               return unit === 'rank' ? max : 0
             },
             width: lineIdx < stackCount ? 0 : stackCount > 0 ? 1.5 : 2.2,
-            points: { show: false, size: 6, stroke: seriesColor, fill: seriesColor, filter: isolatedPoints },
+            points: { show: false, size: ISOLATED_POINT_SIZE, stroke: seriesColor, fill: seriesColor, filter: isolatedPoints },
           }
         }),
         ...(totals
@@ -595,7 +596,7 @@
                 scale: 'total',
                 stroke: TOTAL_COLOR,
                 width: 1.5,
-                points: { show: false, size: 5, stroke: TOTAL_COLOR, fill: TOTAL_COLOR, filter: isolatedPoints },
+                points: { show: false, size: ISOLATED_POINT_SIZE, stroke: TOTAL_COLOR, fill: TOTAL_COLOR, filter: isolatedPoints },
               },
             ]
           : []),
@@ -734,10 +735,7 @@
       class="pointer-events-none absolute z-20 min-w-[78px] whitespace-nowrap rounded border border-a-gray-200 bg-background/70 px-2 py-1.5 text-[15px] font-semibold leading-[1.2] shadow-sm"
       style={`left:${valueLabelX}px; top:${valueLabelY}px;`}
     >
-      <span class="mr-1.5 font-medium text-a-gray-500"
-        >{selectedLabel}{#if selectedStatus}
-          <span class="ml-1 text-[0.75rem]">({selectedStatus})</span>{/if}</span
-      >
+      <span class="mr-1.5 font-medium text-a-gray-500">{selectedLabel}</span>
       {#if listRows.length > 0 && !summary}{:else if tooltipRows.length === 1}
         <span>{formatHoverValue(tooltipRows[0]?.value ?? null)}</span>
       {:else}

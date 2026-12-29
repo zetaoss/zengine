@@ -1,11 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-  import { mdiInformationOutline } from '@mdi/js'
-
-  import ZIcon from '#shared/ui/ZIcon.svelte'
-
-  const { text }: { text: string } = $props()
+  const { label, text }: { label: string; text: string } = $props()
   const id = $props.id()
 
   let peeking = $state(false)
@@ -28,11 +24,10 @@
   }}
 />
 
-<span class="inline-flex" bind:this={root}>
+<span class="flex min-w-0" bind:this={root}>
   <button
     type="button"
-    class={['m-0 inline-flex cursor-pointer border-0 bg-transparent p-0', pinned ? 'text-a-gray-900' : 'text-a-gray-500']}
-    aria-label="설명"
+    class="m-0 cursor-help truncate border-0 bg-transparent p-0 text-left text-inherit underline decoration-a-gray-300 decoration-dotted underline-offset-4 hover:decoration-a-gray-500"
     aria-expanded={open}
     aria-describedby={open ? id : undefined}
     onpointerenter={(event) => {
@@ -50,7 +45,7 @@
       else pinned = true
     }}
   >
-    <ZIcon path={mdiInformationOutline} size={16} />
+    {label}
   </button>
   {#if open}
     <span

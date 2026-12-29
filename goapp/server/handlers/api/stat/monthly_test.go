@@ -213,3 +213,54 @@ func TestRateCoverage(t *testing.T) {
 		t.Fatal(daily)
 	}
 }
+
+func TestCrawlerMonthlyCoverage(t *testing.T) {
+	t.Parallel()
+
+	months := []string{"2026-10", "2026-11", "2026-12"}
+	payload := app.H{}
+	noteCrawlerCoverage(payload, months, []crawlerMonthDays{{"2026-09", 3}, {"2026-10", 31}, {"2026-11", 25}, {"2026-12", 29}},
+		time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC))
+	if want := (map[string][]int{"requests": {0, 25, 0}}); !reflect.DeepEqual(payload["observed_days"], want) {
+		t.Fatalf("observed_days=%v, want %v", payload["observed_days"], want)
+	}
+}
+
+func TestOmitUnmatchedMonthsComparesDatesNotCounts(t *testing.T) {
+	t.Parallel()
+
+	daily := app.H{
+		"timeslots": []string{"2026-10-01", "2026-10-02", "2026-11-01", "2026-11-02", "2026-11-03"},
+		"whole":     []any{10.0, nil, 10.0, 20.0, nil},
+		"part":      []any{1.0, nil, nil, 2.0, 3.0},
+	}
+	payload := buildMonthlyPayload(daily, map[string]monthRule{"whole": sumMonthRule, "part": sumMonthRule}, []bool{false, false})
+	omitUnmatchedMonths(payload, daily, "part", "whole")
+	if !reflect.DeepEqual(payload["part"], []any{1.0, nil}) || !reflect.DeepEqual(payload["whole"], []any{10.0, 30.0}) {
+		t.Fatalf("part=%v whole=%v", payload["part"], payload["whole"])
+	}
+	if want := (map[string][]int{"part": {1, 0}, "whole": {1, 2}}); !reflect.DeepEqual(payload["observed_days"], want) {
+		t.Fatalf("observed_days=%v, want %v", payload["observed_days"], want)
+	}
+}
+
+func TestGSCPositionCoverage(t *testing.T) {
+	t.Parallel()
+
+	var rows []statmodels.StatNumeric
+	for day := 1; day <= 30; day++ {
+		clicks, impressions, position := 1.0, 10.0, 5.0
+		row := statmodels.StatNumeric{Timeslot: time.Date(2026, 11, day, 0, 0, 0, 0, time.UTC), Clicks: &clicks, Impressions: &impressions, Position: &position}
+		switch day {
+		case 1:
+			row.Position = nil
+		case 2:
+			impressions, row.Position = 0, nil
+		}
+		rows = append(rows, row)
+	}
+	got := buildGSCMonthlyPayload([]string{"2026-11"}, rows, []bool{false})
+	if want := (map[string][]int{"position": {29}}); !reflect.DeepEqual(got["observed_days"], want) {
+		t.Fatalf("observed_days=%v, want %v", got["observed_days"], want)
+	}
+}

@@ -2,6 +2,7 @@ package stat
 
 import (
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/zetaoss/zengine/goapp/app"
@@ -68,6 +69,39 @@ func selectCrawlerRows(db *gorm.DB, slotExpr string, from, until time.Time) ([]c
 		Where("timeslot >= ? AND timeslot < ?", from.Format(time.DateTime), until.Format(time.DateTime)).
 		Group("slot, bot, status").Find(&rows).Error
 	return rows, err
+}
+
+type crawlerMonthDays struct {
+	Month string `gorm:"column:month"`
+	Days  int    `gorm:"column:days"`
+}
+
+func selectCrawlerDays(db *gorm.DB, from, until time.Time) ([]crawlerMonthDays, error) {
+	var rows []crawlerMonthDays
+	if !db.Migrator().HasTable("stat_cf_crawler_hourly") {
+		return rows, nil
+	}
+	err := db.Table("stat_cf_crawler_hourly").
+		Select("DATE_FORMAT(timeslot, '%Y-%m') AS month, COUNT(DISTINCT DATE(timeslot)) AS days").
+		Where("timeslot >= ? AND timeslot < ?", from.Format(time.DateTime), until.Format(time.DateTime)).
+		Group("month").Find(&rows).Error
+	return rows, err
+}
+
+func noteCrawlerCoverage(payload app.H, months []string, observed []crawlerMonthDays, now time.Time) {
+	for _, r := range observed {
+		idx := slices.Index(months, r.Month)
+		if idx < 0 {
+			continue
+		}
+		expected := daysInMonth(r.Month)
+		if r.Month == now.UTC().Format(monthLayout) {
+			expected = now.UTC().Day()
+		}
+		if r.Days < expected {
+			noteCoverage(payload, "requests", idx, len(months), r.Days)
+		}
+	}
 }
 
 // buildCrawlerPayload gives, per crawler, <bot>_requests and the shares (percent of the slot's

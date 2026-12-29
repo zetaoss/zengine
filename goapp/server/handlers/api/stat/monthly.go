@@ -131,7 +131,10 @@ func CFMonthly(c *serverctx.Context) {
 	}
 	months := monthSlots(from, to)
 	partial := monthlyPartial(months, now, time.UTC)
-	payload := buildMonthlyPayload(buildCFDailyPayload(from, to, rows), cfMonthRules, partial)
+	daily := buildCFDailyPayload(from, to, rows)
+	payload := buildMonthlyPayload(daily, cfMonthRules, partial)
+	omitUnmatchedMonths(payload, daily, "sum_cachedRequests", "sum_requests")
+	omitUnmatchedMonths(payload, daily, "sum_cachedBytes", "sum_bytes")
 	mergeCFMonthly(payload, months, monthlyRows)
 	c.JSON(payload)
 }
@@ -190,8 +193,14 @@ func CFCrawlersMonthly(c *serverctx.Context) {
 		return
 	}
 	months := monthSlots(from, to)
+	days, err := selectCrawlerDays(c.DB, from, to.AddDate(0, 0, 1))
+	if err != nil {
+		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		return
+	}
 	payload := buildCrawlerPayload(months, rows)
 	payload["partial"] = monthlyPartial(months, now, time.UTC)
+	noteCrawlerCoverage(payload, months, days, now)
 	c.JSON(payload)
 }
 
@@ -313,7 +322,28 @@ func K8sMonthly(c *serverctx.Context) {
 	for _, pair := range k8sRatioPairs {
 		keepDaysWithBoth(daily, pair[0], pair[1])
 	}
-	c.JSON(buildMonthlyPayload(daily, k8sMonthRules, partial))
+	payload := buildMonthlyPayload(daily, k8sMonthRules, partial)
+	omitUnmatchedMonths(payload, daily, "origin_shed", "origin_5xx")
+	c.JSON(payload)
+}
+
+func omitUnmatchedMonths(payload, daily app.H, part, whole string) {
+	days, _ := daily["timeslots"].([]string)
+	months, _ := payload["timeslots"].([]string)
+	partDays, _ := daily[part].([]any)
+	wholeDays, _ := daily[whole].([]any)
+	totals, _ := payload[part].([]any)
+	coverage, _ := payload["observed_days"].(map[string][]int)
+	for i, day := range days {
+		if (partDays[i] == nil) == (wholeDays[i] == nil) {
+			continue
+		}
+		month := slices.Index(months, day[:len(monthLayout)])
+		totals[month] = nil
+		if counts := coverage[part]; counts != nil {
+			counts[month] = 0
+		}
+	}
 }
 
 func keepDaysWithBoth(daily app.H, a, b string) {
@@ -410,7 +440,7 @@ func buildGSCMonthlyPayload(months []string, rows []statmodels.StatNumeric, part
 		index[month] = i
 	}
 	type tally struct {
-		days                                          int
+		days, positionDays                            int
 		clicks, impressions, weighted, positionWeight float64
 	}
 	tallies := make([]tally, len(months))
@@ -422,6 +452,9 @@ func buildGSCMonthlyPayload(months []string, rows []statmodels.StatNumeric, part
 		tallies[i].days++
 		tallies[i].clicks += *r.Clicks
 		tallies[i].impressions += *r.Impressions
+		if r.Position != nil || *r.Impressions == 0 {
+			tallies[i].positionDays++
+		}
 		if r.Position != nil {
 			tallies[i].positionWeight += *r.Impressions
 			tallies[i].weighted += *r.Position * *r.Impressions
@@ -435,9 +468,12 @@ func buildGSCMonthlyPayload(months []string, rows []statmodels.StatNumeric, part
 		}
 		isPartial := i < len(partial) && partial[i]
 		if !isPartial && t.days < daysInMonth(months[i]) {
-			for _, name := range statmodels.StatGSCMetricNames {
+			for _, name := range []string{"clicks", "impressions", "ctr"} {
 				noteCoverage(payload, name, i, len(months), t.days)
 			}
+		}
+		if !isPartial && t.positionWeight > 0 && t.positionDays < daysInMonth(months[i]) {
+			noteCoverage(payload, "position", i, len(months), t.positionDays)
 		}
 		series["clicks"][i] = t.clicks
 		series["impressions"][i] = t.impressions

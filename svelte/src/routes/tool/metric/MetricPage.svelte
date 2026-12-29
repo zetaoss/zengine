@@ -10,7 +10,7 @@
 
   import InfoTip from './InfoTip.svelte'
   import LineChart from './LineChart.svelte'
-  import { alignViews, differences, headline, slotStatus } from './period'
+  import { alignViews, differences, headline, isProvisional } from './period'
   import { formatDateLabel, formatHourLabel } from './slotLabel'
 
   type MetricKey = 'uniq_uniques' | 'sum_requests' | 'sum_pageViews' | 'sum_bytes' | 'sum_cachedBytes' | 'sum_cachedRequests'
@@ -204,6 +204,7 @@
     timeslots: string[]
     bots: string[]
     series: Record<string, Array<unknown>>
+    observed_days?: Record<string, number[]>
   }
 
   interface MoneyResp {
@@ -249,7 +250,7 @@
 
   interface RowDef {
     observed?: number[]
-    provisional?: boolean
+    live?: boolean
     key: string
     label: string
     info?: string
@@ -267,6 +268,7 @@
       layer?: 'main' | 'sub'
       currency?: string
       values: Array<number | null>
+      slotLabels?: Array<string | null>
     }>
     diffValues?: Array<number | null>
     partial?: boolean[]
@@ -586,7 +588,13 @@
         series[`${bot}_${name}`] = arr(input[`${bot}_${name}`])
       }
     }
-    return { partial: normalizePartial(input.partial), timeslots: arr(input.timeslots).map((v) => String(v)), bots, series }
+    return {
+      partial: normalizePartial(input.partial),
+      observed_days: input.observed_days as CrawlerResp['observed_days'],
+      timeslots: arr(input.timeslots).map((v) => String(v)),
+      bots,
+      series,
+    }
   }
 
   // Requests of all crawlers, then per crawler the shares refused (403), rate limited (429), not found (404) and
@@ -611,7 +619,7 @@
         key: 'crawler-requests',
         label: 'Requests',
         info: 'Cloudflare가 확인한 검색엔진 크롤러의 요청 수. 이름만 흉내 낸 봇은 제외',
-        ...headline(total, undefined, false, resp.partial),
+        ...headline(total, undefined, false, resp.partial, resp.observed_days?.requests),
         unit: 'count',
         stacked: true,
         series: bots.map(({ name, color, requests }) => ({
@@ -636,7 +644,7 @@
         key: `crawler-${bot}-ratios`,
         label: `${name} Fail%`,
         info: '403·404·429·5xx 응답 비율',
-        ...headline(errors, undefined, false, resp.partial),
+        ...headline(errors, undefined, false, resp.partial, resp.observed_days?.requests),
         unit: 'percent',
         stacked: true,
         series: kinds.map((kind) => ({ ...kind, layer: 'main' })),
@@ -1145,7 +1153,7 @@
       {
         key: 'k8s-pvc-storage',
         label: 'PVC Storage',
-        ...headline(seriesOfK8s(resp, 'pvc_storage_usage'), seriesOfK8s(resp, 'pvc_storage_capacity'), true),
+        ...headline(seriesOfK8s(resp, 'pvc_storage_usage'), seriesOfK8s(resp, 'pvc_storage_capacity'), true, resp.partial),
         unit: 'bytes',
         series: [
           { label: 'PVC Storage Usage', area: true, layer: 'main', values: seriesOfK8s(resp, 'pvc_storage_usage') },
@@ -1161,7 +1169,7 @@
       {
         key: 'docker-system-size',
         label: 'Docker Size',
-        ...headline(seriesOfK8s(resp, 'docker_system_size'), undefined, true),
+        ...headline(seriesOfK8s(resp, 'docker_system_size'), undefined, true, resp.partial),
         unit: 'bytes',
         series: [{ label: 'Docker Size', area: true, values: seriesOfK8s(resp, 'docker_system_size') }],
       },
@@ -1241,13 +1249,7 @@
     const requests = seriesOfK8s(resp, 'origin_requests')
     const rejected = percentOf(seriesOfK8s(resp, 'origin_rejected'), requests)
     const errors = seriesOfK8s(resp, 'origin_5xx')
-    const shed = seriesOfK8s(resp, 'origin_shed').map((v, idx) =>
-      v == null ||
-      errors[idx] == null ||
-      (resp.observed_days?.origin_shed?.[idx] ?? 0) !== (resp.observed_days?.origin_requests?.[idx] ?? 0)
-        ? null
-        : Math.min(v, errors[idx]),
-    )
+    const shed = seriesOfK8s(resp, 'origin_shed').map((v, idx) => (v == null || errors[idx] == null ? null : Math.min(v, errors[idx])))
     const other = errors.map((v, idx) => (v == null ? null : v - (shed[idx] ?? 0)))
     const failed = percentOf(errors, requests)
     const rounded = requests.map((v) => (v == null ? null : Math.round(v)))
@@ -1265,12 +1267,18 @@
       {
         key: 'ingress-errors',
         label: 'Fail%',
-        info: withK8sWindow('403·429·5xx 응답 비율. 관측 기간이 다르면 503을 분리하지 않고 5xx 합계로 표시'),
+        info: withK8sWindow('403·429·5xx 응답 비율. 503과 5xx를 관측한 날짜가 다르면 나누지 않고 5xx로 표시'),
         ...k8sHeadline(sumOf(failed, rejected), undefined, 'origin_requests'),
         unit: 'percent',
         stacked: true,
         series: [
-          { label: 'Other 5xx', color: SERVER_ERROR_COLOR, layer: 'main', values: percentOf(other, requests) },
+          {
+            label: 'Other 5xx',
+            color: SERVER_ERROR_COLOR,
+            layer: 'main',
+            values: percentOf(other, requests),
+            slotLabels: shed.map((v) => (v == null ? '5xx' : null)),
+          },
           { label: '503 (shed)', color: UNAVAILABLE_COLOR, layer: 'main', values: percentOf(shed, requests) },
           { label: '403·429', color: DEFAULT_LINE_COLOR, layer: 'main', values: rejected },
         ],
@@ -1290,6 +1298,9 @@
     const crawlerShed = seriesOfK8s(resp, 'crawler_shed')
     const anonRatio = percentOf(shed, sumOf(anon, shed))
     const crawlerRatio = percentOf(crawlerShed, sumOf(seriesOfK8s(resp, 'crawler_requests'), crawlerShed))
+    const shedObserved = resp.timeslots.map(
+      (_, idx) => resp.observed_days?.anon_shed?.[idx] || resp.observed_days?.crawler_shed?.[idx] || 0,
+    )
     const anonPeak = seriesOfK8s(resp, 'anon_conn_peak')
     const crawlerPeak = seriesOfK8s(resp, 'crawler_conn_peak')
     const backendP95 = seriesOfK8s(resp, 'backend_p95_ms').map((v) => (v == null ? null : Math.round(v)))
@@ -1298,8 +1309,8 @@
       {
         key: 'varnish-shed',
         label: 'Shed%',
-        info: withK8sWindow('연결 한도 초과로 거절한 비율 (503). 관측 일수는 Anon 기준'),
-        ...k8sHeadline(anonRatio, undefined, 'anon_shed'),
+        info: withK8sWindow('연결 한도 초과로 거절한 비율 (503)'),
+        ...headline(anonRatio, undefined, range === 'hourly', resp.partial, shedObserved),
         unit: 'percent',
         series: [
           { label: 'Anon', layer: 'main', values: anonRatio },
@@ -1374,7 +1385,11 @@
     return {
       key,
       label,
-      info: withK8sWindow(`동시 연결 최대 수와 한도${range === 'monthly' ? ' (일별 중앙값)' : ''}`),
+      info: {
+        hourly: '10분마다 측정한 직전 1시간의 최대 동시 연결 수와 해당 시점의 연결 한도',
+        daily: '하루 중 최대 동시 연결 수와 연결 한도 (UTC 기준)',
+        monthly: '일별 최대 동시 연결 수와 연결 한도의 월 중앙값 (UTC 기준)',
+      }[range],
       ...k8sHeadline(peak, limit),
       unit: 'count',
       series: [
@@ -1628,11 +1643,15 @@
       {@const idx = hovered ?? row.restIndex ?? null}
       {@const value = hovered == null ? row.value : (row.slotValues[hovered] ?? null)}
       {@const secondary = hovered == null ? row.secondaryValue : row.slotSecondary?.[hovered]}
+      {@const provisional = !row.live && isProvisional(idx, row.partial, row.observed)}
       {@const diff = row.diffValues && idx != null ? formatSignedCount(row.diffValues[idx] ?? null) : null}
       <aside class="flex items-baseline justify-between gap-2">
         <div class="relative flex min-w-0 items-center gap-1 text-a-gray-500">
-          <span class="truncate">{row.label}</span>
-          {#if row.info}<InfoTip text={row.info} />{/if}
+          {#if row.info}
+            <InfoTip label={row.label} text={row.info} />
+          {:else}
+            <span class="truncate">{row.label}</span>
+          {/if}
         </div>
         <div class="shrink-0 text-[1.1rem] font-bold tabular-nums">
           {#if hovered != null}
@@ -1640,16 +1659,19 @@
               {range === 'hourly' ? formatHourLabel(rowLabels[hovered]) : formatDateLabel(rowLabels[hovered])}
             </span>
           {/if}
-          {#if hovered == null && row.provisional && idx != null}
-            <span class="text-xs font-medium text-a-gray-500">{slotStatus(rowLabels[idx], row.partial?.[idx], row.observed?.[idx])}</span>
-          {/if}
-          {formatStatValue(value, row.unit, row.currency)}
+          <span class={{ 'opacity-60': provisional }}>{formatStatValue(value, row.unit, row.currency)}</span>
           {#if row.diffValues && diff != null}
-            <span class={['ml-1 text-[0.9rem] font-medium', diff.startsWith('-') ? 'text-a-red-700' : 'text-a-gray-500']}>
+            <span
+              class={[
+                'ml-1 text-[0.9rem] font-medium',
+                diff.startsWith('-') ? 'text-a-red-700' : 'text-a-gray-500',
+                row.partial?.[idx ?? -1] && 'opacity-60',
+              ]}
+            >
               {diff}
             </span>
           {:else if row.slotSecondary}
-            <span class="text-[0.9rem] font-medium text-a-gray-500">
+            <span class={['text-[0.9rem] font-medium text-a-gray-500', provisional && 'opacity-60']}>
               / {formatStatValue(secondary ?? null, row.unit)} ({formatUsagePercent(value, secondary)})
             </span>
           {/if}
