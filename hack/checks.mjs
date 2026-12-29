@@ -76,7 +76,7 @@ async function checkPhpSyntax(run) {
 async function checkMainSvelte(run) {
   await run("node", ["hack/svelte-common-deps.mjs"]);
   await run("node", ["hack/check-shared.mjs"]);
-  await checkSvelteProject(run, "svelte", "check", ["exec", "svelte-kit", "sync"]);
+  await checkSvelteProject(run, "svelte", "check:types", ["exec", "svelte-kit", "sync"]);
 }
 
 // The type check stands in for a build: the docker-build job builds both apps for the image anyway.
