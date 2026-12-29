@@ -19,6 +19,7 @@ import LoginMethodsView from '#shared/components/loginMethods/LoginMethodsView.s
 import shortcutForPageButtons from '#lib/utils/shortcutForPageButtons.ts'
 import wikitableScroll from '#lib/utils/wikitableScroll.ts'
 import { mountYouTubeEmbeds } from '#lib/utils/youtubePlaylist.ts'
+import setupCollapsibleTitle from './utils/collapsibleTitle'
 import setupWikiCompatibility from './utils/wikiCompatibility'
 import { setTrackingGate } from '#shared/stores/trackingStore.ts'
 import { runVisibleHeightsUpdater } from '#lib/utils/runVisibleHeightsUpdater.ts'
@@ -38,6 +39,7 @@ mountYouTubeEmbeds()
 shortcutForPageButtons()
 wikitableScroll()
 setupWikiCompatibility()
+setupCollapsibleTitle()
 
 if (!document.querySelector('confirm-host')) {
   document.body.appendChild(document.createElement('confirm-host'))
