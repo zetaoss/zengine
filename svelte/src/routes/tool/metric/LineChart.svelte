@@ -380,8 +380,8 @@
 
       if (!Number.isFinite(xCenter) || !Number.isFinite(yTop) || !Number.isFinite(barHeight)) continue
 
-      ctx.globalAlpha = totals && isProvisional(i, partial, observed) ? PROVISIONAL_OPACITY : 1
-      ctx.fillStyle = fillColor(value < 0 && negativeBarColor ? negativeBarColor : barColor, totals ? 0.3 : 0.6)
+      const changeOpacity = isProvisional(i, partial, observed) ? 0.15 : 0.3
+      ctx.fillStyle = fillColor(value < 0 && negativeBarColor ? negativeBarColor : barColor, totals ? changeOpacity : 0.5)
       ctx.fillRect(xCenter - barWidth / 2, yTop, barWidth, barHeight)
     }
 
