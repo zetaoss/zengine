@@ -1,5 +1,7 @@
 # Frontend
 
+See [Public page performance](public-page-performance.md) for the proposed rendering architecture and forum experiment.
+
 zengine has two Svelte apps:
 
 - **main** (`svelte/`): SvelteKit app for the home page, forum, onelines and tools. Routes are split into chunks, so a library used by one route is downloaded only on that route.
