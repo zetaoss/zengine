@@ -20,6 +20,14 @@ The gear button (`CSiteRemocon.svelte`) opens `CSiteSettings.svelte`. `svelte/sr
 
 Inline head scripts in `svelte/src/app.html` and `SkinZetaSkin.php` set these classes before the first paint. Change them together with `siteSettings.ts`.
 
+## Main first paint
+
+The main app renders in the browser (`ssr = false`), so without help the page stays blank until its scripts run. Three things shorten that:
+
+- `svelte/src/app.html` holds a static copy of the navbar (`#app-shell`) that paints with the CSS. `+layout.svelte` removes it in the same frame the real navbar appears. Change it together with `TheNavbar.svelte`, `UserMenu.svelte` and `CSearch.svelte`; the [runtime test](runtime-test.md) compares the size and position of both in a browser.
+- `svelte/route-preload.js` runs after the build and puts a script in `index.html` that starts downloading the current route's scripts and styles, `/api/me`, and the first API calls listed in `routeApis`, instead of waiting for the entry scripts. A preloaded API response is used only if the page requests exactly the same URL.
+- The main area is at least one screen tall and the home cards reserve their usual height, so content that arrives later does not push the footer and cards around.
+
 ## Skin islands
 
 The skin page is rendered by MediaWiki (`templates/skin.mustache`); Svelte components are custom elements (`<c-search>`, `<page-meta>`, `<toc-apex>`, ...) that `app.js` fills in after it loads. Until then each element is empty, so anything that takes space must have that space reserved, or the content below jumps when `app.js` runs (layout shift, CLS).

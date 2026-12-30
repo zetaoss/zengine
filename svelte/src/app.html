@@ -22,9 +22,81 @@
       })()
     </script>
     %sveltekit.head%
+    <!-- route-preload -->
     <script src="/track.js" defer></script>
   </head>
   <body data-sveltekit-preload-data="hover">
+    <div id="app-shell">
+      <nav class="bg-slate-700 text-sm" aria-label="메뉴">
+        <div class="mx-auto flex w-full max-w-8xl flex-wrap items-center">
+          <div class="order-1 flex h-12 items-stretch">
+            <a class="navlink" href="/"><img alt="zetawiki" src="/zeta.svg?1" class="h-6 w-6" /></a>
+            <a class="navlink" href="/" data-shell="wiki"> 위키 </a>
+            <a class="navlink" href="/forum" data-shell="forum"> 포럼 </a>
+            <a class="navlink" href="/tool/binder" data-shell="tool"> 도구 </a>
+          </div>
+          <div class="order-2 contents md:ml-auto md:flex md:w-auto md:max-w-2xl md:flex-1 md:items-stretch">
+            <div class="order-2 ml-auto flex h-12 w-12 items-center justify-center text-white md:w-auto md:px-3">
+              <svg viewBox="0 0 24 24" width="20" height="20">
+                <path
+                  fill="currentColor"
+                  d="M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z"
+                />
+              </svg>
+            </div>
+            <div class="order-3 basis-full min-w-0 md:order-1 md:basis-auto md:flex-1">
+              <div id="app-shell-search" class="ml-auto flex w-full md:max-w-2xl" hidden>
+                <div
+                  class="m-1.5 flex h-9 grow items-center rounded border border-transparent bg-background pr-2 pl-3 text-muted-foreground"
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18">
+                    <path
+                      fill="currentColor"
+                      d="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z"
+                    />
+                  </svg>
+                </div>
+                <div class="flex flex-none">
+                  <a class="navlink" href="/wiki/특수:임의문서" title="랜덤">
+                    <svg viewBox="0 0 24 24" class="h-5 w-5">
+                      <path
+                        fill="currentColor"
+                        d="M14.83,13.41L13.42,14.82L16.55,17.95L14.5,20H20V14.5L17.96,16.54L14.83,13.41M14.5,4L16.54,6.04L4,18.59L5.41,20L17.96,7.46L20,9.5V4M10.59,9.17L5.41,4L4,5.41L9.17,10.58L10.59,9.17Z"
+                      />
+                    </svg>
+                    <span class="ml-1 hidden xl:inline">랜덤</span>
+                  </a>
+                  <a class="navlink" href="/wiki/특수:최근바뀜" title="바뀐글">
+                    <svg viewBox="0 0 24 24" class="h-5 w-5">
+                      <path
+                        fill="currentColor"
+                        d="M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3"
+                      />
+                    </svg>
+                    <span class="ml-1 hidden xl:inline">바뀐글</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </div>
+    <script>
+      ;(() => {
+        const path = location.pathname
+        const section =
+          path === '/' || path.startsWith('/wiki') || path.startsWith('/onelines')
+            ? 'wiki'
+            : path.startsWith('/forum')
+              ? 'forum'
+              : path.startsWith('/tool')
+                ? 'tool'
+                : ''
+        if (section) document.querySelector(`[data-shell="${section}"]`).classList.add('current')
+        document.getElementById('app-shell-search').hidden = section !== 'wiki'
+      })()
+    </script>
     <div style="display: contents">%sveltekit.body%</div>
   </body>
 </html>
