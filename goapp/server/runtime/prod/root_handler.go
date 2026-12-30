@@ -74,7 +74,6 @@ func newIndexInjector(injector *common.Injector) (*indexInjector, error) {
 }
 
 func (ii *indexInjector) serveInjectedIndex(w http.ResponseWriter, r *http.Request, status int) {
-	// The HTML includes the request's consent policy. Never share it across visitors.
 	if status == http.StatusOK {
 		w.Header().Set("Cache-Control", "private, no-cache")
 	} else {

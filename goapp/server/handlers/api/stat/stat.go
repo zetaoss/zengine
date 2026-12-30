@@ -72,7 +72,7 @@ func CFHourly(c *serverctx.Context) {
 	from := to.Add(-47 * time.Hour)
 	rows, err := selectCFRows(c.DB, []string{"stat_cf_hourly"}, from, to, false)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	payload := buildCFHourlyPayload(from, to, rows)
@@ -86,7 +86,7 @@ func CFDaily(c *serverctx.Context) {
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectCFRows(c.DB, []string{"stat_cf_daily"}, from, to, true)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	payload := buildCFDailyPayload(from, to, rows)
@@ -109,7 +109,7 @@ func GAHourly(c *serverctx.Context) {
 	from := to.Add(-47 * time.Hour)
 	rows, err := selectNumericRows(c.DB, "stat_ga_hourly", statmodels.StatGAMetricNames, from, to, false)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	payload := buildNumericHourlyPayload(from, to, rows, statmodels.StatGAMetricNames, pickGA)
@@ -123,7 +123,7 @@ func GADaily(c *serverctx.Context) {
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectNumericRows(c.DB, "stat_ga_daily", statmodels.StatGAMetricNames, from, to, true)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	payload := buildNumericDailyPayload(from, to, rows, statmodels.StatGAMetricNames, pickGA)
@@ -137,7 +137,7 @@ func GSCHourly(c *serverctx.Context) {
 	from := to.Add(-47 * time.Hour)
 	rows, err := selectNumericRows(c.DB, "stat_gsc_hourly", statmodels.StatGSCMetricNames, from, to, false)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	payload := buildNumericHourlyPayload(from, to, rows, statmodels.StatGSCMetricNames, pickGSC)
@@ -152,7 +152,7 @@ func GSCDaily(c *serverctx.Context) {
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectNumericRows(c.DB, "stat_gsc_daily", statmodels.StatGSCMetricNames, from, to, true)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	payload := buildNumericDailyPayload(from, to, rows, statmodels.StatGSCMetricNames, pickGSC)
@@ -167,7 +167,7 @@ func MWHourly(c *serverctx.Context) {
 	prevFrom := from.Add(-time.Hour)
 	rows, err := selectNumericRows(c.DB, "stat_mw_hourly", statmodels.StatMWMetricNames, prevFrom, to, false)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	ext := buildNumericHourlyPayload(prevFrom, to, rows, statmodels.StatMWMetricNames, pickMW)
@@ -184,7 +184,7 @@ func MWDaily(c *serverctx.Context) {
 	prevFrom := from.AddDate(0, 0, -1)
 	rows, err := selectNumericRows(c.DB, "stat_mw_daily", statmodels.StatMWMetricNames, prevFrom, to, true)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	ext := buildNumericDailyPayload(prevFrom, to, rows, statmodels.StatMWMetricNames, pickMW)
@@ -258,7 +258,7 @@ func K8sHourly(c *serverctx.Context) {
 	var rows []statmodels.K8sHourly
 	if c.DB.Migrator().HasTable("stat_k8s_hourly") {
 		if err := c.DB.Table("stat_k8s_hourly").Where("timeslot >= ? AND timeslot <= ?", from.Format("2006-01-02 15:04:05"), to.Format("2006-01-02 15:04:05")).Order("timeslot ASC").Find(&rows).Error; err != nil {
-			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			statError(c.W)
 			return
 		}
 	}
@@ -275,7 +275,7 @@ func K8s10m(c *serverctx.Context) {
 	var rows []statmodels.K8sHourly
 	if c.DB.Migrator().HasTable("stat_k8s_10m") {
 		if err := c.DB.Table("stat_k8s_10m").Where("timeslot >= ? AND timeslot <= ?", from.Format("2006-01-02 15:04:05"), to.Format("2006-01-02 15:04:05")).Order("timeslot ASC").Find(&rows).Error; err != nil {
-			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			statError(c.W)
 			return
 		}
 	}
@@ -288,7 +288,7 @@ func K8sDaily(c *serverctx.Context) {
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectK8sDailyRows(c.DB, from, to)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	payload := buildK8sDailyPayload(from, to, rows)
@@ -664,4 +664,9 @@ func dailyEndUTC(now time.Time) time.Time {
 func dailyEndInLocation(now time.Time, loc *time.Location) time.Time {
 	current := now.In(loc)
 	return time.Date(current.Year(), current.Month(), current.Day(), 0, 0, 0, 0, loc)
+}
+
+func statError(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	http.Error(w, "internal server error", http.StatusInternalServerError)
 }

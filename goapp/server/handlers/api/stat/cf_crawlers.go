@@ -1,7 +1,6 @@
 package stat
 
 import (
-	"net/http"
 	"slices"
 	"time"
 
@@ -28,7 +27,7 @@ func CFCrawlersHourly(c *serverctx.Context) {
 	from := to.Add(-47 * time.Hour)
 	rows, err := selectCrawlerRows(c.DB, "DATE_FORMAT(timeslot, '%Y-%m-%dT%H:00:00Z')", from, to.Add(time.Hour))
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	var timeslots []string
@@ -47,7 +46,7 @@ func CFCrawlersDaily(c *serverctx.Context) {
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	rows, err := selectCrawlerRows(c.DB, "DATE_FORMAT(timeslot, '%Y-%m-%d')", from, to.AddDate(0, 0, 1))
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	var timeslots []string

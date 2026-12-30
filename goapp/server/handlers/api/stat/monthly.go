@@ -1,7 +1,6 @@
 package stat
 
 import (
-	"net/http"
 	"slices"
 	"time"
 
@@ -121,12 +120,12 @@ func CFMonthly(c *serverctx.Context) {
 	from := firstMonth(to)
 	rows, err := selectCFRows(c.DB, []string{"stat_cf_daily"}, from, to, true)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	monthlyRows, err := selectCFMonthlyRows(c.DB, from, to)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	months := monthSlots(from, to)
@@ -189,13 +188,13 @@ func CFCrawlersMonthly(c *serverctx.Context) {
 	from := firstMonth(to)
 	rows, err := selectCrawlerRows(c.DB, "DATE_FORMAT(timeslot, '%Y-%m')", from, to.AddDate(0, 0, 1))
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	months := monthSlots(from, to)
 	days, err := selectCrawlerDays(c.DB, from, to.AddDate(0, 0, 1))
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	payload := buildCrawlerPayload(months, rows)
@@ -211,7 +210,7 @@ func GAMonthly(c *serverctx.Context) {
 	from := firstMonth(to)
 	rows, err := selectGAMonthlyRows(c.DB, from, to)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	months := monthSlots(from, to)
@@ -261,7 +260,7 @@ func GSCMonthly(c *serverctx.Context) {
 	from := firstMonth(to)
 	rows, err := selectNumericRows(c.DB, "stat_gsc_daily", statmodels.StatGSCMetricNames, from, to, true)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	months := monthSlots(from, to)
@@ -276,7 +275,7 @@ func GSCIndexMonthly(c *serverctx.Context) {
 	from := firstMonth(to)
 	inspections, sitemaps, err := selectGSCIndex(c.DB, from, to)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	months := monthSlots(from, to)
@@ -292,7 +291,7 @@ func MWMonthly(c *serverctx.Context) {
 	prevFrom := from.AddDate(0, -1, 0)
 	rows, err := selectNumericRows(c.DB, "stat_mw_daily", statmodels.StatMWMetricNames, prevFrom, to, true)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	rules := map[string]monthRule{}
@@ -314,7 +313,7 @@ func K8sMonthly(c *serverctx.Context) {
 	from := firstMonth(to)
 	rows, err := selectK8sDailyRows(c.DB, from, to)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	partial := monthlyPartial(monthSlots(from, to), now, time.UTC)

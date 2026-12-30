@@ -1,6 +1,8 @@
 package stat
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -212,5 +214,13 @@ func TestBuildK8sPayloadLeavesUncollectedConnEmpty(t *testing.T) {
 	payload := buildK8sPayload(from, from.Add(time.Hour), time.Hour, rows)
 	if values, ok := payload["anon_conn_peak"].([]any); !ok || values[0] != nil || values[1] != float64(0) {
 		t.Fatalf("anon_conn_peak=%v", payload["anon_conn_peak"])
+	}
+}
+
+func TestStatErrorIsNotCacheable(t *testing.T) {
+	w := httptest.NewRecorder()
+	statError(w)
+	if w.Code != http.StatusInternalServerError || w.Result().Header.Get("Cache-Control") != "no-store" || w.Body.String() != "internal server error\n" {
+		t.Fatalf("status = %d, headers = %v, body = %q", w.Code, w.Header(), w.Body.String())
 	}
 }
