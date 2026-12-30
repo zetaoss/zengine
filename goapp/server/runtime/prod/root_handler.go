@@ -74,6 +74,11 @@ func newIndexInjector(injector *common.Injector) (*indexInjector, error) {
 }
 
 func (ii *indexInjector) serveInjectedIndex(w http.ResponseWriter, r *http.Request, status int) {
+	if status == http.StatusOK {
+		w.Header().Set("Cache-Control", "private, no-cache")
+	} else {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	injected := ii.injector.InjectScript(ii.index, r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Method == http.MethodHead {

@@ -1,7 +1,6 @@
 package stat
 
 import (
-	"net/http"
 	"time"
 
 	"github.com/zetaoss/zengine/goapp/app"
@@ -39,7 +38,7 @@ func GSCIndexDaily(c *serverctx.Context) {
 	from := to.AddDate(0, 0, -(dailyDays - 1))
 	inspections, sitemaps, err := selectGSCIndex(c.DB, from, to)
 	if err != nil {
-		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		statError(c.W)
 		return
 	}
 	days := dateSlots(from, to)
@@ -141,7 +140,7 @@ func GSCIndexHourly(c *serverctx.Context) {
 			Where("inspected_at >= ? AND inspected_at < ?", from.Add(-23*time.Hour).Format(time.DateTime), to.Add(time.Hour).Format(time.DateTime)).
 			Find(&rows).Error
 		if err != nil {
-			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			statError(c.W)
 			return
 		}
 	}
@@ -150,7 +149,7 @@ func GSCIndexHourly(c *serverctx.Context) {
 			Where("timeslot BETWEEN ? AND ?", from.In(gscLoc).Format(time.DateOnly), to.In(gscLoc).Format(time.DateOnly)).
 			Find(&sitemaps).Error
 		if err != nil {
-			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			statError(c.W)
 			return
 		}
 	}

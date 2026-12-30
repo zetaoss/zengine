@@ -5,3 +5,9 @@ Anonymous page views are cached by the CDN in front of MediaWiki (`$wgUseCdn`) f
 MediaWiki answers `Cache-Control: private` instead when the response sets a cookie. Rendering a page that is not in the parser cache writes to the database, and MediaWiki then sets the short-lived `cpPosIndex` cookie (ChronologyProtector), which makes the next request wait for database replicas. So the first view of a page, the one a CDN stores, would not be shareable.
 
 `ZetaExtension\Cdn\CdnHooks` turns ChronologyProtector off for `GET` and `HEAD` requests of visitors who are not logged in. The cookie has no use there: such a request does not save anything that the visitor reads back, and zengine uses one database server without replicas. Logged-in users and `POST` requests keep it.
+
+## Go responses
+
+The router sets `Cache-Control: private, no-store` before middleware runs, including on social login redirects and callbacks. Authentication can reject a request before its handler runs. JSON errors and statistics failures send `no-store`. Successful public statistics GET routes (including HEAD) remain eligible for caching. Check the Varnish allowlist when adding a public statistics route.
+
+The main app injects the visitor's consent policy into its HTML. Successful HTML responses use `private, no-cache` so the browser revalidates the page and shared caches cannot reuse it. Missing routes and missing build assets receive a 404 with `no-store`.

@@ -85,8 +85,16 @@ func TestServeInjectedIndexStatus(t *testing.T) {
 
 	ii := &indexInjector{index: []byte("<html><head></head></html>"), injector: &common.Injector{}}
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		page := httptest.NewRecorder()
+		ii.serveInjectedIndex(page, httptest.NewRequest(method, "/forum", nil), http.StatusOK)
+		if page.Header().Get("Cache-Control") != "private, no-cache" {
+			t.Fatal("policy-specific HTML must be private and revalidated")
+		}
 		w := httptest.NewRecorder()
 		ii.serveInjectedIndex(w, httptest.NewRequest(method, "/missing", nil), http.StatusNotFound)
+		if w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("missing route must not be cached")
+		}
 		if w.Code != http.StatusNotFound {
 			t.Fatalf("%s status = %d, want 404", method, w.Code)
 		}

@@ -2,7 +2,6 @@ package stat
 
 import (
 	"math"
-	"net/http"
 	"time"
 
 	"github.com/zetaoss/zengine/goapp/app"
@@ -33,7 +32,7 @@ func MoneyMonthly(c *serverctx.Context) {
 			err = c.DB.Table("stat_exchange_rates").Find(&rates).Error
 		}
 		if err != nil {
-			http.Error(c.W, "internal server error", http.StatusInternalServerError)
+			statError(c.W)
 			return
 		}
 	}

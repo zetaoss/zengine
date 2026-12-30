@@ -2,6 +2,7 @@ package router
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/zetaoss/zengine/goapp/server/serverctx"
 )
@@ -48,7 +49,16 @@ func (r *Router) handle(method string, path string, h HandlerFunc, m ...Middlewa
 		c.R = req
 		h(&c)
 	})
-	r.mux.Handle(pattern, Chain(handler, m...))
+	next := Chain(handler, m...)
+	publicStat := method == http.MethodGet && strings.HasPrefix(path, "/api/stat/")
+	if !publicStat {
+		r.mux.HandleFunc(pattern, func(w http.ResponseWriter, req *http.Request) {
+			w.Header().Set("Cache-Control", "private, no-store")
+			next.ServeHTTP(w, req)
+		})
+		return
+	}
+	r.mux.Handle(pattern, next)
 }
 
 func (r *Router) Routes() []Route {
