@@ -51,7 +51,8 @@ func (r *Router) handle(method string, path string, h HandlerFunc, m ...Middlewa
 	})
 	next := Chain(handler, m...)
 	// Decide from the registered route, before authentication or validation can fail.
-	if strings.HasPrefix(path, "/api/") && !(method == http.MethodGet && strings.HasPrefix(path, "/api/stat/")) {
+	publicStat := method == http.MethodGet && strings.HasPrefix(path, "/api/stat/")
+	if strings.HasPrefix(path, "/api/") && !publicStat {
 		r.mux.HandleFunc(pattern, func(w http.ResponseWriter, req *http.Request) {
 			w.Header().Set("Cache-Control", "private, no-store")
 			next.ServeHTTP(w, req)
