@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation'
   import { resolve } from '$app/paths'
   import useAuthStore from '#lib/stores/auth.ts'
   import CAdsenseSlot from '#shared/components/CAdsenseSlot.svelte'
@@ -12,6 +13,10 @@
 
   const auth = useAuthStore()
   const { isLoggedIn } = auth
+
+  afterNavigate(({ from }) => {
+    if (from) void auth.update()
+  })
 </script>
 
 <div class="p-5">

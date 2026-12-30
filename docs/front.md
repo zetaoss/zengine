@@ -24,7 +24,7 @@ Inline head scripts in `svelte/src/app.html` and `SkinZetaSkin.php` set these cl
 
 The main app renders in the browser (`ssr = false`), so without help the page stays blank until its scripts run. Three things shorten that:
 
-- `svelte/src/app.html` holds a static copy of the navbar (`#app-shell`) that paints with the CSS. `+layout.svelte` removes it in the same frame the real navbar appears. Change it together with `TheNavbar.svelte`, `UserMenu.svelte` and `CSearch.svelte`; a unit test compares only the section links.
+- `svelte/src/app.html` holds a static copy of the navbar (`#app-shell`) that paints with the CSS. `+layout.svelte` removes it in the same frame the real navbar appears. Change it together with `TheNavbar.svelte`, `UserMenu.svelte` and `CSearch.svelte`; the [runtime test](runtime-test.md) compares the size and position of both in a browser.
 - `svelte/route-preload.js` runs after the build and puts a script in `index.html` that starts downloading the current route's scripts and styles, `/api/me`, and the first API calls listed in `routeApis`, instead of waiting for the entry scripts. A preloaded API response is used only if the page requests exactly the same URL.
 - The main area is at least one screen tall and the home cards reserve their usual height, so content that arrives later does not push the footer and cards around.
 

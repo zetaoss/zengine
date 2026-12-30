@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { buildRoutePreload } from './route-preload.js'
@@ -47,16 +45,5 @@ describe('buildRoutePreload', () => {
 
   it('preloads only the user on an unknown path', () => {
     expect(preloaded('/no-such-page')).toEqual(['preload /api/me'])
-  })
-})
-
-describe('app shell', () => {
-  it('has the same section links as TheNavbar', () => {
-    const shell = readFileSync('src/app.html', 'utf8')
-    const navbar = readFileSync('src/lib/components/navbar/TheNavbar.svelte', 'utf8')
-    const links = [...navbar.matchAll(/href=\{resolve\('([^']+)'\)\}> (\S+) <\/a>/g)].map((m) => `${m[1]} ${m[2]}`)
-    const shellLinks = [...shell.matchAll(/href="([^"]+)" data-shell="\w+"> (\S+) <\/a>/g)].map((m) => `${m[1]} ${m[2]}`)
-    expect(links).toHaveLength(3)
-    expect(shellLinks).toEqual(links)
   })
 })

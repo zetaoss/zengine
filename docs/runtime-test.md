@@ -11,6 +11,7 @@ It covers what this repository adds to MediaWiki, not MediaWiki itself:
 | binder from a saved page | Saving a binder page runs the ZetaExtension hook, and `/api/binders` lists it |
 | edited page | A reader sees each edit at once |
 | login page in a browser | The login form signs in, and the Google button leaves for Google (answered by the test). Uses Chrome; set `CHROME=<path>` if it is not installed as `google-chrome` |
+| main navbar before and after scripts | On the main app, at mobile and desktop widths, the static navbar in `app.html` has the same size, links, icons and search box as the real one that replaces it |
 | article page with the skin | An article renders with ZetaSkin, and its built CSS and JS are served |
 | social login start | `/auth/redirect/google` sends the browser to Google's authorization URL with the same state as in the cookie; Google is not contacted |
 

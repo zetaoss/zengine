@@ -241,6 +241,39 @@ const tests = {
     const me = await (await page.request.get("/api/me")).json();
     expectEqual(me.me?.name, USERNAME, "/api/me after the login form");
   }),
+  "main navbar before and after scripts": () => browse(async (page) => {
+    await page.route((url) => url.origin !== URL_BASE, (route) => route.abort());
+    const layout = () => page.evaluate(() => {
+      const navbar = document.querySelector("#navbar, #app-shell nav");
+      const box = (element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round).join(" ");
+      };
+      const visible = (selector) => [...navbar.querySelectorAll(selector)].filter((element) => element.getBoundingClientRect().width);
+      return {
+        navbar: box(navbar),
+        links: visible("a").map((link) => `${link.textContent.trim()} ${box(link)} ${getComputedStyle(link).color}`),
+        icons: visible("svg").map(box),
+        search: visible(".bg-background").map(box),
+      };
+    });
+    const scripts = "**/_app/immutable/**/*.js";
+    for (const width of [412, 1300]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of ["/", "/forum", "/tool/binder", "/login"]) {
+        await page.route(scripts, (route) => route.abort());
+        await page.goto(path);
+        await page.locator("#app-shell").waitFor();
+        const before = await layout();
+        await page.unroute(scripts);
+        await page.goto(path);
+        await page.locator("#navbar").waitFor();
+        expectEqual(await page.locator("#app-shell").count(), 0, `static navbars left on ${path}`);
+        const after = await layout();
+        for (const part of Object.keys(after)) expectEqual(JSON.stringify(before[part]), JSON.stringify(after[part]), `static ${part} on ${path} at ${width}px`);
+      }
+    }
+  }),
   "article page with the skin": async () => {
     const client = new Client();
     const { query } = await client.api({ action: "query", list: "allpages", aplimit: "1" });
