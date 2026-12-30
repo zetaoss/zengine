@@ -45,19 +45,21 @@
   onMount(load)
 </script>
 
-{#each rows as r (r.id)}
-  <div class="py-2">
-    <a href={getWikiViewHref(r.page_title)} rel="external" data-sveltekit-reload>{r.page_title.replace(/_/g, ' ')}</a>
-    <span class="ml-3">
-      <AvatarUser user={{ id: r.user_id, name: r.user_name }} />
-    </span>
-    <div class="line-clamp-3 wrap-break-word text-ellipsis">
-      {#if r.loading}
-        <ZSkeleton width="12rem" height="0.875rem" />
-      {:else}
-        <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-        {@html r.message}
-      {/if}
+<div class="min-h-96">
+  {#each rows as r (r.id)}
+    <div class="py-2">
+      <a href={getWikiViewHref(r.page_title)} rel="external" data-sveltekit-reload>{r.page_title.replace(/_/g, ' ')}</a>
+      <span class="ml-3">
+        <AvatarUser user={{ id: r.user_id, name: r.user_name }} />
+      </span>
+      <div class="line-clamp-3 wrap-break-word text-ellipsis">
+        {#if r.loading}
+          <ZSkeleton width="12rem" height="0.875rem" />
+        {:else}
+          <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+          {@html r.message}
+        {/if}
+      </div>
     </div>
-  </div>
-{/each}
+  {/each}
+</div>

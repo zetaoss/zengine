@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-
   import { resolve } from '$app/paths'
   import useAuthStore from '#lib/stores/auth.ts'
   import CAdsenseSlot from '#shared/components/CAdsenseSlot.svelte'
@@ -14,10 +12,6 @@
 
   const auth = useAuthStore()
   const { isLoggedIn } = auth
-
-  onMount(() => {
-    auth.update()
-  })
 </script>
 
 <div class="p-5">

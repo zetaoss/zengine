@@ -105,16 +105,18 @@
   <button type="submit" class="rounded border px-3 py-1 text-sm disabled:opacity-40" disabled={!$canWrite || !canSubmit}> 등록 </button>
 </form>
 
-{#each rows as r (r.id)}
-  <div class="py-2">
-    <AvatarUser user={{ id: r.user_id, name: r.user_name }} />
-    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-    <span class="ml-1">{@html r.message}</span>
-    <span class="z-muted2 ml-1 text-xs">{r.created.substring(0, 10)}</span>
-    {#if $canDelete(r.user_id)}
-      <CButton variant="ghost" class="z-muted3 py-1 align-middle leading-none" onclick={() => del(r)}>
-        <ZIcon path={mdiTrashCanOutline} />
-      </CButton>
-    {/if}
-  </div>
-{/each}
+<div class="min-h-96">
+  {#each rows as r (r.id)}
+    <div class="py-2">
+      <AvatarUser user={{ id: r.user_id, name: r.user_name }} />
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+      <span class="ml-1">{@html r.message}</span>
+      <span class="z-muted2 ml-1 text-xs">{r.created.substring(0, 10)}</span>
+      {#if $canDelete(r.user_id)}
+        <CButton variant="ghost" class="z-muted3 py-1 align-middle leading-none" onclick={() => del(r)}>
+          <ZIcon path={mdiTrashCanOutline} />
+        </CButton>
+      {/if}
+    </div>
+  {/each}
+</div>

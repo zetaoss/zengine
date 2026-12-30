@@ -25,13 +25,15 @@
   onMount(load)
 </script>
 
-{#each rows as r (r.id)}
-  <div class="p-1">
-    <a href={resolve('/forum/[id]', { id: String(r.id) })}>
-      {r.title}
-      {#if r.replies_count > 0}
-        <small>[{r.replies_count}]</small>
-      {/if}
-    </a>
-  </div>
-{/each}
+<div class="min-h-48">
+  {#each rows as r (r.id)}
+    <div class="p-1">
+      <a href={resolve('/forum/[id]', { id: String(r.id) })}>
+        {r.title}
+        {#if r.replies_count > 0}
+          <small>[{r.replies_count}]</small>
+        {/if}
+      </a>
+    </div>
+  {/each}
+</div>

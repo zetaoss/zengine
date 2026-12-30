@@ -1,6 +1,7 @@
 import adapter from '@sveltejs/adapter-static'
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 
+import { injectRoutePreload } from './route-preload.js'
 import { finalizeTrackScript } from './track-script.js'
 
 const outDir = 'dist'
@@ -25,6 +26,7 @@ const config = {
     ...staticAdapter,
     async adapt(builder) {
       await staticAdapter.adapt(builder)
+      await injectRoutePreload(builder, outDir)
       await finalizeTrackScript(outDir)
     },
   },
