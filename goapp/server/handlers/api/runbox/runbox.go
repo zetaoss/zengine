@@ -19,6 +19,19 @@ import (
 
 const unfinishedTTL = 24 * time.Hour
 
+type result struct {
+	Hash      string     `json:"hash"`
+	Phase     string     `json:"phase"`
+	UserID    int        `json:"user_id"`
+	PageID    int        `json:"page_id"`
+	Type      string     `json:"type"`
+	Outs      *string    `json:"outs"`
+	CPU       *float32   `json:"cpu" gorm:"column:cpu"`
+	Mem       *float32   `json:"mem"`
+	Time      *float32   `json:"time"`
+	UpdatedAt *time.Time `json:"updated_at"`
+}
+
 func Show(c *serverctx.Context) {
 	hash := strings.TrimSpace(c.R.PathValue("hash"))
 	if hash == "" {
@@ -26,7 +39,7 @@ func Show(c *serverctx.Context) {
 		return
 	}
 
-	var row app.H
+	var row result
 	if err := c.DB.Table("runboxes").
 		Select("hash, phase, user_id, page_id, type, outs, cpu, mem, time, updated_at").
 		Where("hash = ?", hash).
@@ -38,20 +51,18 @@ func Show(c *serverctx.Context) {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	phase, _ := row["phase"].(string)
-	updatedAt, _ := row["updated_at"].(time.Time)
-	if expired(phase, updatedAt, time.Now()) {
+	if expired(row.Phase, row.UpdatedAt, time.Now()) {
 		c.JSON(app.H{"phase": "none", "outs": nil})
 		return
 	}
 	c.JSON(row)
 }
 
-func expired(phase string, updatedAt, now time.Time) bool {
+func expired(phase string, updatedAt *time.Time, now time.Time) bool {
 	if phase != "failed" && phase != "pending" {
 		return false
 	}
-	return !updatedAt.IsZero() && now.Sub(updatedAt) > unfinishedTTL
+	return updatedAt != nil && now.Sub(*updatedAt) > unfinishedTTL
 }
 
 func Store(c *serverctx.Context) {

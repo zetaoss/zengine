@@ -8,8 +8,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zetaoss/zengine/goapp/app/config"
 	"gorm.io/gorm"
 )
+
+func TestDSNCountsChangedRows(t *testing.T) {
+	if dsn := buildMySQLDSN(&config.Config{}); strings.Contains(dsn, "clientFoundRows") {
+		t.Errorf("DSN sets clientFoundRows, which breaks the duplicate check in runbox: %s", dsn)
+	}
+}
 
 func TestLoggerSkipsOnlyRecordNotFound(t *testing.T) {
 	for _, tc := range []struct {
