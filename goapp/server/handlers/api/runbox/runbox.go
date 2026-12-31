@@ -14,7 +14,23 @@ import (
 	"github.com/zetaoss/zengine/goapp/tasks/runbox"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+const unfinishedTTL = 24 * time.Hour
+
+type result struct {
+	Hash      string     `json:"hash"`
+	Phase     string     `json:"phase"`
+	UserID    int        `json:"user_id"`
+	PageID    int        `json:"page_id"`
+	Type      string     `json:"type"`
+	Outs      *string    `json:"outs"`
+	CPU       *float32   `json:"cpu" gorm:"column:cpu"`
+	Mem       *float32   `json:"mem"`
+	Time      *float32   `json:"time"`
+	UpdatedAt *time.Time `json:"updated_at"`
+}
 
 func Show(c *serverctx.Context) {
 	hash := strings.TrimSpace(c.R.PathValue("hash"))
@@ -23,7 +39,7 @@ func Show(c *serverctx.Context) {
 		return
 	}
 
-	var row app.H
+	var row result
 	if err := c.DB.Table("runboxes").
 		Select("hash, phase, user_id, page_id, type, outs, cpu, mem, time, updated_at").
 		Where("hash = ?", hash).
@@ -35,7 +51,18 @@ func Show(c *serverctx.Context) {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
+	if expired(row.Phase, row.UpdatedAt, time.Now()) {
+		c.JSON(app.H{"phase": "none", "outs": nil})
+		return
+	}
 	c.JSON(row)
+}
+
+func expired(phase string, updatedAt *time.Time, now time.Time) bool {
+	if phase != "failed" && phase != "pending" {
+		return false
+	}
+	return updatedAt != nil && now.Sub(*updatedAt) > unfinishedTTL
 }
 
 func Store(c *serverctx.Context) {
@@ -55,19 +82,27 @@ func Store(c *serverctx.Context) {
 		return
 	}
 
-	insert := app.H{
+	now := time.Now()
+	created, err := createPending(c.DB, app.H{
 		"hash":       body.Hash,
 		"phase":      "pending",
 		"user_id":    0,
 		"page_id":    body.PageID,
 		"type":       body.Type,
 		"payload":    toJSON(body.Payload),
-		"created_at": time.Now(),
-		"updated_at": time.Now(),
-	}
-	_ = c.DB.Table("runboxes").Where("hash = ?", body.Hash).Delete(nil).Error
-	if err := c.DB.Table("runboxes").Create(insert).Error; err != nil {
+		"outs":       nil,
+		"cpu":        nil,
+		"mem":        nil,
+		"time":       nil,
+		"created_at": now,
+		"updated_at": now,
+	}, now)
+	if err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if !created {
+		c.JSONStatus(http.StatusAccepted, map[string]string{"phase": "pending"})
 		return
 	}
 
@@ -77,6 +112,19 @@ func Store(c *serverctx.Context) {
 		return
 	}
 	c.JSONStatus(http.StatusAccepted, map[string]string{"phase": "pending"})
+}
+
+func createPending(db *gorm.DB, row app.H, now time.Time) (bool, error) {
+	renewed := db.Table("runboxes").
+		Where("hash = ? AND phase IN ? AND updated_at < ?", row["hash"], []string{"failed", "pending"}, now.Add(-unfinishedTTL)).
+		Updates(row)
+	if renewed.Error != nil || renewed.RowsAffected > 0 {
+		return renewed.Error == nil, renewed.Error
+	}
+	inserted := db.Table("runboxes").
+		Clauses(clause.OnConflict{DoUpdates: clause.Assignments(map[string]any{"hash": gorm.Expr("hash")})}).
+		Create(map[string]any(row))
+	return inserted.Error == nil && inserted.RowsAffected > 0, inserted.Error
 }
 
 func Rerun(c *serverctx.Context) {
