@@ -12,7 +12,7 @@ func NewComponents(cfg *config.Config) (*common.Components, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build prod injector: %w", err)
 	}
-	rootHandler, err := newRootHandler(injector)
+	rootHandler, err := newRootHandler(injector, distDir)
 	if err != nil {
 		return nil, fmt.Errorf("build prod root handler: %w", err)
 	}

@@ -100,3 +100,82 @@ func TestServeInjectedIndexStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestRootHandlerCacheControl(t *testing.T) {
+	t.Parallel()
+
+	const (
+		immutable = "public, max-age=31536000, immutable"
+		chunk     = "/_app/immutable/chunks/BYUKpcdh.js"
+	)
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"index.html":        "<html><head><title>t</title></head></html>",
+		"version.json":      "{}",
+		"track.js":          "track",
+		"_app/version.json": "{}",
+		chunk:               "chunk",
+	} {
+		file := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler, err := newRootHandler(&common.Injector{}, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modified, err := os.Stat(filepath.Join(dir, chunk))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lastModified := modified.ModTime().UTC().Format(http.TimeFormat)
+	longAgo := "Mon, 01 Jan 2001 00:00:00 GMT"
+
+	tests := []struct {
+		name         string
+		path         string
+		header       string
+		value        string
+		status       int
+		cacheControl string
+	}{
+		{"hashed file", chunk, "", "", http.StatusOK, immutable},
+		{"hashed file with a query", chunk + "?v=1", "", "", http.StatusOK, immutable},
+		{"changed since", chunk, "If-Modified-Since", longAgo, http.StatusOK, immutable},
+		{"revalidation", chunk, "If-Modified-Since", lastModified, http.StatusNotModified, immutable},
+		{"failed precondition", chunk, "If-Unmodified-Since", longAgo, http.StatusPreconditionFailed, ""},
+		{"trailing slash redirect", chunk + "/", "", "", http.StatusMovedPermanently, ""},
+		{"directory redirect", "/_app/immutable/chunks", "", "", http.StatusMovedPermanently, ""},
+		{"directory listing", "/_app/immutable/chunks/", "", "", http.StatusOK, ""},
+		{"prefix directory", "/_app/immutable/", "", "", http.StatusOK, ""},
+		{"missing hashed file", "/_app/immutable/chunks/AAAAAAAA.js", "", "", http.StatusNotFound, "no-store"},
+		{"path leaving the directory", "/_app/immutable/../version.json", "", "", http.StatusOK, ""},
+		{"app version file", "/_app/version.json", "", "", http.StatusOK, ""},
+		{"file without a hash", "/track.js", "", "", http.StatusOK, ""},
+		{"version", "/version.json", "", "", http.StatusOK, "public, max-age=300"},
+		{"page", "/forum", "", "", http.StatusOK, "private, no-cache"},
+	}
+	for _, tt := range tests {
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			t.Run(method+" "+tt.name, func(t *testing.T) {
+				t.Parallel()
+				r := httptest.NewRequest(method, tt.path, nil)
+				if tt.header != "" {
+					r.Header.Set(tt.header, tt.value)
+				}
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, r)
+				if w.Code != tt.status {
+					t.Errorf("status = %d, want %d", w.Code, tt.status)
+				}
+				if got := w.Header().Get("Cache-Control"); got != tt.cacheControl {
+					t.Errorf("Cache-Control = %q, want %q", got, tt.cacheControl)
+				}
+			})
+		}
+	}
+}
