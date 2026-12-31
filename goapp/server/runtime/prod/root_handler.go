@@ -36,12 +36,15 @@ func newRootHandler(injector *common.Injector, distDir string) (http.Handler, er
 			// Every page footer requests it, so let browsers and shared caches absorb the traffic.
 			w.Header().Set("Cache-Control", "public, max-age=300")
 		}
-		if cleanPath != "/" && distPathExists(distDir, cleanPath) {
-			if strings.HasPrefix(cleanPath, immutablePrefix) {
-				w = &immutableWriter{ResponseWriter: w}
+		if cleanPath != "/" {
+			info, exists := statDistPath(distDir, cleanPath)
+			if exists {
+				if strings.HasPrefix(cleanPath, immutablePrefix) && info != nil && info.Mode().IsRegular() {
+					w = &immutableWriter{ResponseWriter: w}
+				}
+				fs.ServeHTTP(w, r)
+				return
 			}
-			fs.ServeHTTP(w, r)
-			return
 		}
 
 		status := http.StatusOK
@@ -67,14 +70,14 @@ func (w *immutableWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
-func distPathExists(distDir, cleanPath string) bool {
+func statDistPath(distDir, cleanPath string) (os.FileInfo, bool) {
 	localPath := filepath.Join(distDir, filepath.FromSlash(strings.TrimPrefix(cleanPath, "/")))
-	_, err := os.Stat(localPath)
+	info, err := os.Stat(localPath)
 	if err == nil {
-		return true
+		return info, true
 	}
 	// Let FileServer handle non-not-found errors (e.g. permission issues).
-	return !os.IsNotExist(err)
+	return nil, !os.IsNotExist(err)
 }
 
 type indexInjector struct {

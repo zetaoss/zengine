@@ -128,11 +128,13 @@ func TestRootHandlerCacheControl(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	modified, err := os.Stat(filepath.Join(dir, chunk))
-	if err != nil {
-		t.Fatal(err)
+	lastModified := func(name string) string {
+		info, err := os.Stat(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.ModTime().UTC().Format(http.TimeFormat)
 	}
-	lastModified := modified.ModTime().UTC().Format(http.TimeFormat)
 	longAgo := "Mon, 01 Jan 2001 00:00:00 GMT"
 
 	tests := []struct {
@@ -146,11 +148,12 @@ func TestRootHandlerCacheControl(t *testing.T) {
 		{"hashed file", chunk, "", "", http.StatusOK, immutable},
 		{"hashed file with a query", chunk + "?v=1", "", "", http.StatusOK, immutable},
 		{"changed since", chunk, "If-Modified-Since", longAgo, http.StatusOK, immutable},
-		{"revalidation", chunk, "If-Modified-Since", lastModified, http.StatusNotModified, immutable},
+		{"revalidation", chunk, "If-Modified-Since", lastModified(chunk), http.StatusNotModified, immutable},
 		{"failed precondition", chunk, "If-Unmodified-Since", longAgo, http.StatusPreconditionFailed, ""},
 		{"trailing slash redirect", chunk + "/", "", "", http.StatusMovedPermanently, ""},
 		{"directory redirect", "/_app/immutable/chunks", "", "", http.StatusMovedPermanently, ""},
 		{"directory listing", "/_app/immutable/chunks/", "", "", http.StatusOK, ""},
+		{"directory revalidation", "/_app/immutable/chunks/", "If-Modified-Since", lastModified("/_app/immutable/chunks"), http.StatusNotModified, ""},
 		{"prefix directory", "/_app/immutable/", "", "", http.StatusOK, ""},
 		{"missing hashed file", "/_app/immutable/chunks/AAAAAAAA.js", "", "", http.StatusNotFound, "no-store"},
 		{"path leaving the directory", "/_app/immutable/../version.json", "", "", http.StatusOK, ""},
