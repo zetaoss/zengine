@@ -8,13 +8,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/zetaoss/zengine/goapp/app/config"
 	"gorm.io/gorm"
 )
 
 func TestDSNCountsChangedRows(t *testing.T) {
-	if dsn := buildMySQLDSN(&config.Config{}); strings.Contains(dsn, "clientFoundRows") {
-		t.Errorf("DSN sets clientFoundRows, which breaks the duplicate check in runbox: %s", dsn)
+	dsn, err := mysql.ParseDSN(buildMySQLDSN(&config.Config{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dsn.ClientFoundRows {
+		t.Error("DSN enables clientFoundRows, which breaks the duplicate check in runbox")
 	}
 }
 

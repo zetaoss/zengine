@@ -25,6 +25,7 @@ func TestExpired(t *testing.T) {
 		{"old running", "running", ago(25 * time.Hour), false},
 		{"old succeeded", "succeeded", ago(25 * time.Hour), false},
 		{"no time", "failed", nil, false},
+		{"zero time", "failed", &time.Time{}, true},
 	}
 	for _, tt := range tests {
 		if got := expired(tt.phase, tt.updatedAt, now); got != tt.want {
