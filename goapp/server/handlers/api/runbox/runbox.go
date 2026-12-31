@@ -16,6 +16,8 @@ import (
 	"gorm.io/gorm"
 )
 
+const unfinishedTTL = 24 * time.Hour
+
 func Show(c *serverctx.Context) {
 	hash := strings.TrimSpace(c.R.PathValue("hash"))
 	if hash == "" {
@@ -35,7 +37,20 @@ func Show(c *serverctx.Context) {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return
 	}
+	phase, _ := row["phase"].(string)
+	updatedAt, _ := row["updated_at"].(time.Time)
+	if expired(phase, updatedAt, time.Now()) {
+		c.JSON(app.H{"phase": "none", "outs": nil})
+		return
+	}
 	c.JSON(row)
+}
+
+func expired(phase string, updatedAt, now time.Time) bool {
+	if phase != "failed" && phase != "pending" {
+		return false
+	}
+	return !updatedAt.IsZero() && now.Sub(updatedAt) > unfinishedTTL
 }
 
 func Store(c *serverctx.Context) {
