@@ -23,6 +23,7 @@
   "zeta-login-or": "or",
   "zeta-login-remember-help": "Applies to password logins only. Logging in with $1 keeps you logged in.",
   "zeta-login-social-button": "Log in with $1",
+  "zeta-login-throttled": "Too many login attempts, so logging in is blocked for now, even with the correct password. Please wait up to $1 before trying again. If you forgot your password and can use the email address of your account, you can [[Special:PasswordReset|reset your password]].",
   "zeta-loginmethods-mail-body-password-remove": "The password of the account $1 was removed. You now log in with your linked social account.\n\nIf you did not do this, tell an administrator.",
   "zeta-google-search-loading": "Loading…",
   "zeta-google-search-title": "Google results",

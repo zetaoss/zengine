@@ -75,6 +75,15 @@ async function up() {
   ]);
 }
 
+const startPhp = (env = {}) =>
+  docker("exec", "-d", ...Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]), APP, "sh", "-c", "exec php-fpm -F -g /run/php-fpm.pid >/proc/1/fd/1 2>&1");
+
+async function restartPhp(env) {
+  await inApp("pid=$(cat /run/php-fpm.pid); kill $pid; while kill -0 $pid 2> /dev/null; do sleep 0.1; done");
+  await startPhp(env);
+  await until("php-fpm", 30, async () => expectEqual((await fetch(`${URL_BASE}/w/api.php?action=query&format=json`)).status, 200, "api"));
+}
+
 const inApp = (script) => docker("exec", APP, "bash", "-ec", script);
 const sql = (input) => run("docker", ["exec", "-i", DB, "mariadb", "-uroot", "-proot", "--default-character-set=utf8mb4"], { input });
 
@@ -103,7 +112,7 @@ async function start(image) {
   });
   await timed("setup", "extension tables", () => inApp("su -s /bin/sh www-data -c 'php /app/w/maintenance/run.php update --quick'"));
   await timed("setup", "start servers", async () => {
-    await docker("exec", "-d", APP, "sh", "-c", "exec php-fpm -F >/proc/1/fd/1 2>&1");
+    await startPhp();
     await docker("exec", "-d", APP, "sh", "-c", "exec /app/bin/server >/proc/1/fd/1 2>&1");
     await inApp("nginx");
     await until("server", 30, async () => {
@@ -177,8 +186,8 @@ async function browse(action) {
   }
 }
 
-async function submitLogin(page, password, answer) {
-  await page.locator("#wpName1").fill(USERNAME);
+async function submitLogin(page, password, answer, username = USERNAME) {
+  await page.locator("#wpName1").fill(username);
   await page.locator("#wpPassword1").fill(password);
   if (answer !== undefined) await page.locator("[name=captchaWord]").fill(answer);
   await page.locator("#wpPassword1").press("Enter");
@@ -197,6 +206,8 @@ async function solveCaptcha(page) {
   expect(sign, `no captcha in the form: ${text}`);
   return String(sign === "+" ? Number(a) + Number(b) : Number(a) - Number(b));
 }
+
+const forgetFailedLogins = () => docker("exec", REDIS, "sh", "-c", "redis-cli --scan --pattern '*:badlogin:*' | xargs -r redis-cli del");
 
 const tests = {
   "extensions and patches": async () => {
@@ -344,7 +355,7 @@ const lastTests = {
   },
   "failed social login, then a password without keeping the login": () => browse(async (page) => {
     // A login that solved a captcha does not reset the count of the account.
-    await docker("exec", REDIS, "sh", "-c", "redis-cli --scan --pattern '*:badlogin:*' | xargs redis-cli del");
+    await forgetFailedLogins();
     await page.route("https://accounts.google.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "outside" }));
     await page.goto(`/login?${new URLSearchParams({ returnto: "Runtime_login", returntoquery: "action=info&from=social" })}`);
     await page.getByRole("link", { name: "Google로 로그인" }).click();
@@ -387,6 +398,61 @@ const lastTests = {
     expectEqual(await page.locator(".zeta-reauth-social a").count(), 1, "reauthentication buttons");
     expectEqual(await page.locator(".zeta-login-social").count(), 0, "login buttons on the reauthentication form");
   }),
+  "sixth login of an account in five minutes": async () => {
+    const username = "RuntimeThrottle";
+    await inApp(`su -s /bin/sh www-data -c 'php /app/w/maintenance/run.php createAndPromote ${username} ${PASSWORD}'`);
+    await forgetFailedLogins();
+    await browse(async (page) => {
+      const error = page.locator("form[name=userlogin] .cdx-message--error");
+      await page.goto("/login");
+      for (let i = 1; i <= 5; i++) {
+        const answer = i > 3 ? await solveCaptcha(page) : undefined;
+        await Promise.all([page.waitForEvent("load"), submitLogin(page, "wrong", answer, username)]);
+        const text = await error.textContent();
+        expect(!text.includes("잠시 막혔습니다"), `blocked after ${i} logins: ${text}`);
+      }
+      await Promise.all([page.waitForEvent("load"), submitLogin(page, PASSWORD, await solveCaptcha(page), username)]);
+      const text = await error.textContent();
+      expect(text.includes("비밀번호가 맞아도 로그인되지 않습니다. 길어도 5분 뒤에는"), `message after the sixth login: ${text}`);
+      const reset = new URL(await error.getByRole("link", { name: "비밀번호를 재설정" }).getAttribute("href"), URL_BASE);
+      expectEqual((await page.request.get(reset.href)).status(), 200, "password reset page");
+      const me = await (await page.request.get("/api/me")).json();
+      expect(!me.me?.name, `logged in as ${me.me?.name}`);
+    });
+    for (const [uselang, part] of Object.entries({ ko: "길어도 5분 뒤에는", en: "wait up to 5 minutes", ja: "Too many login attempts" })) {
+      const client = new Client();
+      const { query } = await client.api({ action: "query", meta: "tokens", type: "login" });
+      const { clientlogin } = await client.api({
+        action: "clientlogin", username, password: PASSWORD, logintoken: query.tokens.logintoken, loginreturnurl: `${URL_BASE}/`, uselang,
+      });
+      expectEqual(clientlogin.messagecode, "login-throttled", `message code in ${uselang}`);
+      expect(clientlogin.message.includes(part), `message in ${uselang}: ${clientlogin.message}`);
+    }
+  },
+  "Turnstile on the login form only": async () => {
+    await restartPhp({ TURNSTILE_SITE_KEY: "test-site-key", TURNSTILE_SECRET_KEY: "test-secret-key" });
+    await forgetFailedLogins();
+    const form = async (special) => {
+      const { status, text } = await new Client().request(`/w/index.php?title=${encodeURIComponent(special)}`);
+      expectEqual(status, 200, special);
+      return { turnstile: text.includes('data-sitekey="test-site-key"'), arithmetic: text.includes('name="captchaWord"') };
+    };
+    const expectForm = async (special, turnstile, arithmetic, when) =>
+      expectEqual(JSON.stringify(await form(special)), JSON.stringify({ turnstile, arithmetic }), `${special} ${when}`);
+    await expectForm("특수:로그인", false, false, "before failed logins");
+    for (let i = 0; i < 3; i++) {
+      const client = new Client();
+      const { query } = await client.api({ action: "query", meta: "tokens", type: "login" });
+      const { clientlogin } = await client.api({
+        action: "clientlogin", username: "RuntimeNobody", password: "wrong", logintoken: query.tokens.logintoken, loginreturnurl: `${URL_BASE}/`,
+      });
+      expectEqual(clientlogin.status, "FAIL", "login with a wrong password");
+    }
+    await expectForm("특수:로그인", true, false, "after three failed logins");
+    await expectForm("특수:계정만들기", false, true, "with the keys");
+    await restartPhp({ TURNSTILE_SITE_KEY: "", TURNSTILE_SECRET_KEY: "" });
+    await expectForm("특수:로그인", false, true, "without the keys");
+  },
 };
 
 function report() {

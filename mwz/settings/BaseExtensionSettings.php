@@ -63,3 +63,10 @@ $wgHiddenPrefs[]                           = 'visualeditor-tabs';
 
 $wgScribuntoDefaultEngine = 'luasandbox';
 
+if (getenv('TURNSTILE_SITE_KEY') && getenv('TURNSTILE_SECRET_KEY')) {
+    wfLoadExtension('ConfirmEdit/Turnstile');
+    $wgTurnstileSiteKey                = getenv('TURNSTILE_SITE_KEY');
+    $wgTurnstileSecretKey              = getenv('TURNSTILE_SECRET_KEY');
+    $wgCaptchaTriggers['badlogin']     = ['trigger' => true, 'class' => 'Turnstile'];
+    $wgCaptchaTriggers['loginattempt'] = ['trigger' => false, 'class' => 'Turnstile'];
+}

@@ -17,11 +17,13 @@ It covers what this repository adds to MediaWiki, not MediaWiki itself:
 | captcha for an account attacked from another address | After 21 failed logins from inside the container, the first login with the right password from another address asks for the captcha, and solving it returns to the page with its query |
 | failed social login, then a password without keeping the login | The form shows the social error; "keep me logged in" stays unchecked after wrong passwords and a wrong captcha; the login returns to the page with its query and leaves no lasting cookie |
 | social login is kept whatever the checkbox says | The bridge sets a lasting cookie, and the reauthentication form shows only its own buttons |
+| sixth login of an account in five minutes | After five wrong passwords, the right one is refused with our message, which links to the password reset page; the message is in Korean, in English, and in English for other languages |
+| Turnstile on the login form only | With the Turnstile keys set, the login form shows the widget after three failed logins and the signup form keeps the arithmetic captcha; without the keys the login form returns to it. Cloudflare is not contacted |
 
 ## How it runs
 
 - `up` starts MariaDB and Redis. The job runs it in the background before the image build, so they are ready when the build ends.
-- `test <image>` installs MediaWiki into the empty database, loads `goapp/app/database/schema.sql`, applies the Go migrations, runs `update.php`, starts PHP-FPM, the Go server and nginx in one container, and runs the tests at the same time. Each test creates its own data, so they do not depend on each other. The last three run one by one after the rest, because MediaWiki counts failed logins per client address and per account.
+- `test <image>` installs MediaWiki into the empty database, loads `goapp/app/database/schema.sql`, applies the Go migrations, runs `update.php`, starts PHP-FPM, the Go server and nginx in one container, and runs the tests at the same time. Each test creates its own data, so they do not depend on each other. The last five run one by one after the rest, because MediaWiki counts failed logins per client address and per account.
 - `down` removes the containers. `make runtime-test` also does this when a test fails; `KEEP=1` leaves them for a look.
 
 The container names and the port (18080) are fixed, and `up` removes the containers of an earlier run, so run it once at a time on one computer.
