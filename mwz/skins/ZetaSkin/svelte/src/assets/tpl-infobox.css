@@ -98,6 +98,7 @@
   --ib-section: light-dark(#dbe3e7, #36424b);
   --ib-line: light-dark(#c9d3d8, #41494f);
   --ib-text: light-dark(#202122, #e4e4e7);
+  --color-link-external: light-dark(#00802b, #3a6);
   float: none;
   width: 100% !important;
   margin: 0 0 1em;
