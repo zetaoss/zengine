@@ -35,6 +35,8 @@ const (
 	linkBindCookie = "social_link_bind"
 )
 
+const maxReturnto = 1024
+
 var (
 	returntoRE = regexp.MustCompile(`^[\pL\pN _:\-/().%]+$`)
 	// ":/path?query" is a route on this site, such as a page's history.
@@ -429,7 +431,7 @@ func findUserSocial(db *gorm.DB, provider, socialID string) (userSocialRow, erro
 
 func sanitizeReturnto(returnto string) string {
 	returnto = strings.TrimSpace(returnto)
-	if returnto == "" || len(returnto) > 200 {
+	if returnto == "" || len(returnto) > maxReturnto {
 		return ""
 	}
 	// Only the path decides where the browser goes; a query value may hold "..", as in a title, or a URL.

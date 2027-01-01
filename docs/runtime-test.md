@@ -13,12 +13,15 @@ It covers what this repository adds to MediaWiki, not MediaWiki itself:
 | login page in a browser | The login form signs in, and the Google button leaves for Google (answered by the test). Uses Chrome; set `CHROME=<path>` if it is not installed as `google-chrome` |
 | main navbar before and after scripts | On the main app, at mobile and desktop widths, the static navbar in `app.html` has the same size, links, icons and search box as the real one that replaces it |
 | article page with the skin | An article renders with ZetaSkin, and its built CSS and JS are served |
+| captcha for an account attacked from another address | After 21 failed logins from inside the container, the first login with the right password from another address shows the captcha, and solving it returns to the page with its query |
+| captcha after failed logins | The third failed login shows the captcha; a wrong answer brings a new one and keeps the password |
+| MediaWiki login form with a captcha | `/login` opens MediaWiki's form when it meets required input it does not know; that form logs in, returns to the page with its query and keeps the login |
 | social login start | `/auth/redirect/google` sends the browser to Google's authorization URL with the same state as in the cookie; Google is not contacted |
 
 ## How it runs
 
 - `up` starts MariaDB and Redis. The job runs it in the background before the image build, so they are ready when the build ends.
-- `test <image>` installs MediaWiki into the empty database, loads `goapp/app/database/schema.sql`, applies the Go migrations, runs `update.php`, starts PHP-FPM, the Go server and nginx in one container, and runs the tests at the same time. Each test creates its own data, so they do not depend on each other.
+- `test <image>` installs MediaWiki into the empty database, loads `goapp/app/database/schema.sql`, applies the Go migrations, runs `update.php`, starts PHP-FPM, the Go server and nginx in one container, and runs the tests at the same time. Each test creates its own data, so they do not depend on each other. The captcha tests run one by one after the rest, because MediaWiki counts failed logins per client address and per account.
 - `down` removes the containers. `make runtime-test` also does this when a test fails; `KEEP=1` leaves them for a look.
 
 The container names and the port (18080) are fixed, and `up` removes the containers of an earlier run, so run it once at a time on one computer.

@@ -2,14 +2,15 @@
 
 <script lang="ts">
   import { mdiAccount, mdiGithub, mdiGoogle, mdiLock } from '@mdi/js'
+  import { tick } from 'svelte'
 
   import { page } from '$app/state'
   import useAuthStore from '#lib/stores/auth.ts'
-  import { getReturntoHref } from '#lib/utils/returnto.ts'
+  import { getReturntoHref, getReturntoRoute } from '#lib/utils/returnto.ts'
   import CButton from '#shared/ui/CButton.svelte'
   import ZIcon from '#shared/ui/ZIcon.svelte'
 
-  import doLogin, { getContinueHref } from './login'
+  import doLogin, { type Captcha, getContinueHref, getFailMessage, getLoginNeeds, getNativeLoginHref } from './login'
 
   const auth = useAuthStore()
 
@@ -17,8 +18,15 @@
   let username = $state('')
   let password = $state('')
   let loading = $state(false)
+  let attempted = $state(false)
+  let captcha = $state<Captcha | null>(null)
+  let captchaWord = $state('')
+  let captchaAgain = $state(false)
+  let captchaInput = $state<HTMLInputElement | null>(null)
+  let showNativeLink = $state(false)
 
   let returnto = $derived(page.url.searchParams.get('returnto')?.trim() ?? '')
+  let returntoquery = $derived(page.url.searchParams.get('returntoquery')?.trim() ?? '')
   let errorParam = $derived(page.url.searchParams.get('error')?.trim() ?? '')
 
   function socialErrorMessage(code: string): string {
@@ -32,26 +40,29 @@
   }
 
   function redirectAfterLogin() {
-    window.location.href = getReturntoHref(returnto, window.location.origin)
+    window.location.href = getReturntoHref(returnto, window.location.origin, returntoquery)
   }
 
   function socialHref(provider: 'google' | 'github') {
     let href = `/auth/redirect/${provider}`
 
     if (returnto) {
-      href += `?returnto=${encodeURIComponent(returnto)}`
+      href += `?returnto=${encodeURIComponent(getReturntoRoute(returnto, returntoquery))}`
     }
 
     return href
   }
 
   async function login() {
-    if (!username || !password || loading) return
+    if (!username || !password || loading || (captcha && !captchaWord.trim())) return
 
     message = ''
+    attempted = true
+    showNativeLink = false
     loading = true
 
-    const [clientLogin, err] = await doLogin(username, password, window.location.origin)
+    const sent = captcha ? { id: captcha.id, word: captchaWord.trim() } : undefined
+    const [clientLogin, err] = await doLogin(username, password, window.location.origin, sent)
     if (err) {
       message = err.message
       loading = false
@@ -71,16 +82,29 @@
     }
 
     if (clientLogin.status === 'UI') {
-      window.location.href = getContinueHref(returnto)
+      window.location.href = getContinueHref(returnto, returntoquery)
       return
     }
 
-    message = clientLogin.message || `Login failed: ${clientLogin.status}`
+    const [needs, needsErr] = await getLoginNeeds()
+    if (needs?.kind === 'unsupported') {
+      window.location.href = getNativeLoginHref(returnto, returntoquery)
+      return
+    }
+
+    message = getFailMessage(clientLogin, needs, sent !== undefined)
+    showNativeLink = needsErr !== null
+    captcha = needs?.kind === 'captcha' ? needs.captcha : null
+    captchaWord = ''
+    captchaAgain = sent !== undefined
     loading = false
+
+    await tick()
+    captchaInput?.focus()
   }
 
   $effect(() => {
-    if (message.length > 0) return
+    if (attempted || message.length > 0) return
     if (!errorParam) return
 
     message = socialErrorMessage(errorParam)
@@ -119,6 +143,13 @@
       </div>
     {/if}
 
+    {#if showNativeLink}
+      <p class="py-2 text-sm">
+        계속 로그인되지 않으면
+        <a class="underline" href={getNativeLoginHref(returnto, returntoquery)} rel="external">기본 로그인 화면</a>을 이용해 주세요.
+      </p>
+    {/if}
+
     <form
       onsubmit={(e) => {
         e.preventDefault()
@@ -154,11 +185,33 @@
         />
       </div>
 
+      {#if captcha}
+        <div class="my-3 rounded border p-3">
+          <p id="captcha-note" class="text-sm" role="status">
+            {captchaAgain ? '새 문제가 나왔습니다. 다시 풀어 주세요.' : '로그인을 계속하려면 아래 문제를 풀어 주세요.'}
+          </p>
+          <div class="mt-2 flex items-center gap-2">
+            <label for="captcha-word" class="whitespace-nowrap">{captcha.question}</label>
+            <input
+              bind:this={captchaInput}
+              bind:value={captchaWord}
+              id="captcha-word"
+              aria-describedby="captcha-note"
+              type="text"
+              class="block w-full min-w-0 flex-1 rounded border bg-background p-2.5 text-sm text-foreground focus:border-a-blue-500 focus:outline-none focus:ring"
+              placeholder="정답"
+              required
+              autocomplete="off"
+            />
+          </div>
+        </div>
+      {/if}
+
       <CButton
         type="submit"
         size="lg"
         class="py-5 w-full h-auto"
-        disabled={loading || username === '' || password === ''}
+        disabled={loading || username === '' || password === '' || (captcha !== null && captchaWord.trim() === '')}
       >
         {#if loading}
           로그인 중...

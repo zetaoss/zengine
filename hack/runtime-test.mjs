@@ -297,6 +297,87 @@ const tests = {
   },
 };
 
+const solve = (question) => {
+  const [, a, sign, b] = /(\d+)\s*([+−-])\s*(\d+)/.exec(question) ?? [];
+  expect(sign, `no sum in the captcha ${question}`);
+  return String(sign === "+" ? Number(a) + Number(b) : Number(a) - Number(b));
+};
+
+// Failed logins count per client address and per account, so these run one by one, in this order, after the others.
+const lastTests = {
+  "captcha for an account attacked from another address": async () => {
+    await inApp(`
+      for i in $(seq 21); do
+        rm -f /tmp/jar
+        token=$(curl -s -c /tmp/jar -b /tmp/jar 'http://127.0.0.1/w/api.php?action=query&meta=tokens&type=login&format=json' | php -r 'echo json_decode(stream_get_contents(STDIN))->query->tokens->logintoken;')
+        curl -s -o /dev/null -c /tmp/jar -b /tmp/jar http://127.0.0.1/w/api.php --data-urlencode "logintoken=$token" \
+          -d 'action=clientlogin&format=json&loginreturnurl=http://127.0.0.1/&username=${USERNAME}&password=wrong'
+      done`);
+    await browse(async (page) => {
+      await page.goto("/login?returnto=Runtime_login&returntoquery=action%3Dinfo");
+      await page.getByRole("textbox", { name: "username" }).fill(USERNAME);
+      await page.getByLabel("password").fill(PASSWORD);
+      await page.getByRole("button", { name: "로그인", exact: true }).click();
+      await page.getByText("로그인을 계속하려면 아래 문제를 풀어 주세요.").waitFor();
+      await page.locator("#captcha-word").fill(solve(await page.locator("label[for=captcha-word]").textContent()));
+      await page.getByRole("button", { name: "로그인", exact: true }).click();
+      await page.waitForURL("**/wiki/Runtime_login?action=info");
+    });
+  },
+  "captcha after failed logins": () => browse(async (page) => {
+    const submit = async (password) => {
+      await page.getByLabel("password").fill(password);
+      const answered = page.waitForResponse((response) => response.request().postData()?.includes("authmanagerinfo"));
+      await page.getByRole("button", { name: "로그인", exact: true }).click();
+      await answered;
+      await page.getByRole("button", { name: "로그인", exact: true }).waitFor();
+    };
+    const question = page.locator("label[for=captcha-word]");
+    // A login that solved a captcha does not reset the count of the account.
+    await docker("exec", REDIS, "sh", "-c", "redis-cli --scan --pattern '*:badlogin:*' | xargs redis-cli del");
+    await page.goto("/login");
+    await page.getByRole("textbox", { name: "username" }).fill(USERNAME);
+    for (let i = 0; i < 3; i++) {
+      expectEqual(await question.count(), 0, `captchas after ${i} failed logins`);
+      await submit("wrong");
+    }
+    await page.getByText("로그인을 계속하려면 아래 문제를 풀어 주세요.").waitFor();
+    await page.getByText("잘못된 사용자 이름 또는 비밀번호").waitFor();
+    await page.locator("#captcha-word").fill("wrong");
+    await submit(PASSWORD);
+    await page.getByText("새 문제가 나왔습니다. 다시 풀어 주세요.").waitFor();
+    await page.getByText("비밀번호와 문제의 답을 확인해 주세요.").waitFor();
+    expectEqual(await page.getByLabel("password").inputValue(), PASSWORD, "password kept");
+    expectEqual(await page.locator("#captcha-word").inputValue(), "", "answer cleared");
+    await page.locator("#captcha-word").fill(solve(await question.textContent()));
+    await page.getByRole("button", { name: "로그인", exact: true }).click();
+    await page.waitForURL((url) => url.pathname !== "/login");
+    const me = await (await page.request.get("/api/me")).json();
+    expectEqual(me.me?.name, USERNAME, "/api/me after the captcha");
+  }),
+  "MediaWiki login form with a captcha": () => browse(async (page) => {
+    await page.route("**/w/api.php", async (route) => {
+      if (!route.request().postData()?.includes("authmanagerinfo")) return route.fallback();
+      const response = await route.fetch();
+      const data = await response.json();
+      data.query.authmanagerinfo.requests.push({ id: "Other", required: "required", metadata: {}, fields: { code: {} } });
+      await route.fulfill({ response, json: data });
+    });
+    await page.goto("/login?returnto=Runtime_login&returntoquery=action%3Dinfo");
+    await page.getByRole("textbox", { name: "username" }).fill(USERNAME);
+    await page.getByLabel("password").fill(PASSWORD);
+    await page.getByRole("button", { name: "로그인", exact: true }).click();
+    await page.locator("#wpName1").fill(USERNAME);
+    await page.locator("#wpPassword1").fill(PASSWORD);
+    await page.locator("[name=captchaWord]").fill(solve(await page.locator("form[name=userlogin]").textContent()));
+    await page.locator("form[name=userlogin] button[type=submit]").first().click();
+    await page.waitForURL((url) => url.searchParams.get("action") === "info");
+    expect(decodeURIComponent(page.url()).includes("Runtime_login"), `returned to ${page.url()}`);
+    const token = (await page.context().cookies()).find(({ name }) => name === "wikiToken");
+    expect(token?.expires > Date.now() / 1000 + 86400, `no lasting login cookie: ${JSON.stringify(token?.expires)}`);
+  }),
+};
+
 function report() {
   if (!process.env.GITHUB_STEP_SUMMARY) return;
   const rows = times.map(({ kind, name, seconds, ok }) => `| ${kind} | ${name} | ${seconds} | ${ok ? "✅" : "❌"} |`);
@@ -307,6 +388,7 @@ async function test(image) {
   try {
     await start(image);
     const results = await Promise.allSettled(Object.entries(tests).map(([name, action]) => timed("test", name, action)));
+    for (const [name, action] of Object.entries(lastTests)) results.push(...(await Promise.allSettled([timed("test", name, action)])));
     const failed = results.filter(({ status }) => status === "rejected");
     for (const { reason } of failed) console.error(`\n${reason.stack}`);
     if (failed.length) throw new Error(`${failed.length} of ${results.length} tests failed`);
