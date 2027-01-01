@@ -30,4 +30,13 @@ class ReturnToTest extends TestCase
     {
         $this->assertSame($expected, ReturnTo::route($returnto));
     }
+
+    public function testQuery(): void
+    {
+        $this->assertSame('/forum?page=2', ReturnTo::route(':/forum', 'page=2'));
+        $this->assertSame('/forum?q=a&page=2#x', ReturnTo::route(':/forum?q=a#x', 'page=2'));
+        $this->assertSame(':/forum?page=2', ReturnTo::socialRoute(':/forum', 'page=2'));
+        $this->assertSame('', ReturnTo::socialRoute('://evil.example', 'page=2'));
+        $this->assertNull(ReturnTo::route('://evil.example', 'page=2'));
+    }
 }

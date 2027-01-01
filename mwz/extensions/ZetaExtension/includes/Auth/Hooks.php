@@ -2,8 +2,14 @@
 
 namespace ZetaExtension\Auth;
 
+use MediaWiki\MediaWikiServices;
+
 class Hooks
 {
+    private const LOGIN_ERRORS = ['social_auth_failed', 'invalid_social_id', 'social_link_failed', 'social_reauth_mismatch'];
+
+    private static ?string $loginRoute = null;
+
     private static function redirectWithReturnTo($special, string $path): bool
     {
         $req = $special->getRequest();
@@ -31,15 +37,6 @@ class Hooks
 
     public static function onSpecialPageBeforeExecute($special, $subPage)
     {
-        if ($special instanceof \SpecialUserLogin) {
-            $req = $special->getRequest();
-            if ($req->getVal('force', '') !== '' || $req->getVal('authAction', '') === 'login-continue') {
-                return true;
-            }
-
-            return self::redirectWithReturnTo($special, '/login');
-        }
-
         if ($special instanceof \SpecialUserLogout) {
             return self::redirectWithReturnTo($special, '/logout');
         }
@@ -50,6 +47,7 @@ class Hooks
     public static function onAuthChangeFormFields($requests, $fieldInfo, &$formDescriptor, $action): void
     {
         $out = \RequestContext::getMain()->getOutput();
+        LoginForm::change($requests, $formDescriptor, $action);
         if ($action === 'login-continue' && isset($fieldInfo['auth_info'])) {
             $out->addModules('ext.webauthn.login');
         }
@@ -58,9 +56,38 @@ class Hooks
         }
     }
 
-    public static function onPostLoginRedirect($returnTo, $returnToQuery, $type)
+    public static function onPostLoginRedirect($returnTo, $returnToQuery, $type): void
     {
-        return self::returnTo();
+        $returnTo = (string) $returnTo;
+        $direct = $type === 'successredirect';
+        $route = $direct && $returnTo === '' ? '/' : ReturnTo::route($returnTo, is_array($returnToQuery) ? wfArrayToCgi($returnToQuery) : (string) $returnToQuery);
+        if ($route === null) {
+            return;
+        }
+        if ($direct) {
+            self::$loginRoute = $route;
+        } elseif ($type === 'signup' || $type === 'success') {
+            \RequestContext::getMain()->getOutput()->redirect(self::expand($route));
+        }
+    }
+
+    public static function onBeforePageRedirect($out, &$redirect, &$code): void
+    {
+        if (self::$loginRoute !== null) {
+            $redirect = self::expand(self::$loginRoute);
+        }
+    }
+
+    public static function onLoginFormValidErrorMessages(array &$messages): void
+    {
+        foreach (self::LOGIN_ERRORS as $code) {
+            $messages[] = 'zeta-login-error-'.$code;
+        }
+    }
+
+    private static function expand(string $route): string
+    {
+        return (string) MediaWikiServices::getInstance()->getUrlUtils()->expand($route, PROTO_CURRENT);
     }
 
     public static function onUserLoggedIn($user): void
@@ -68,22 +95,5 @@ class Hooks
         $user->touch();
         $user->debouncedDBTouch();
         SocialReauth::recordLogin(\RequestContext::getMain()->getRequest()->getSession(), $user->getId());
-    }
-
-    public static function onUserLogoutComplete($user, $inject_html, $old_name)
-    {
-        return self::returnTo();
-    }
-
-    private static function returnTo()
-    {
-        $target = (string) (\RequestContext::getMain()->getRequest()->getVal('returnto', ''));
-        $route = ReturnTo::route($target);
-        if ($route !== null) {
-            header('Location: '.$route);
-            exit;
-        }
-
-        return true;
     }
 }

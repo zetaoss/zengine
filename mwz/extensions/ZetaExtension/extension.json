@@ -57,6 +57,7 @@
   "Hooks": {
     "AuthChangeFormFields": "ZetaExtension\\Auth\\Hooks::onAuthChangeFormFields",
     "BeforeInitialize": "ZetaExtension\\Cdn\\CdnHooks::onBeforeInitialize",
+    "BeforePageRedirect": "ZetaExtension\\Auth\\Hooks::onBeforePageRedirect",
     "BeforePageDisplay": "ZetaExtension\\Description\\DescriptionHooks::onBeforePageDisplay",
     "GetPreferences": "preferences",
     "InternalParseBeforeLinks": "ZetaExtension\\Toc\\Toc::onInternalParseBeforeLinks",
@@ -68,13 +69,13 @@
     "SpecialSearchResultsAppend": "ZetaExtension\\Search\\GoogleSearchHooks::onSpecialSearchResultsAppend",
     "SpecialSearchNogomatch": "ZetaExtension\\WriteRequest\\SearchHooks::onSpecialSearchNogomatch",
     "ParserFirstCallInit": "ZetaExtension\\Tag\\Tag::onParserFirstCallInit",
+    "LoginFormValidErrorMessages": "ZetaExtension\\Auth\\Hooks::onLoginFormValidErrorMessages",
     "PostLoginRedirect": "ZetaExtension\\Auth\\Hooks::onPostLoginRedirect",
     "SpecialPageBeforeExecute": [
       "ZetaExtension\\Auth\\Hooks::onSpecialPageBeforeExecute",
       "ZetaExtension\\Auth\\PreferencesHooks::onSpecialPageBeforeExecute"
     ],
     "UserLoggedIn": "ZetaExtension\\Auth\\Hooks::onUserLoggedIn",
-    "UserLogoutComplete": "ZetaExtension\\Auth\\Hooks::onUserLogoutComplete",
     "SecuritySensitiveOperationStatus": "ZetaExtension\\Auth\\SocialReauth::onSecuritySensitiveOperationStatus",
     "SpecialPageAfterExecute": "ZetaExtension\\Auth\\SocialReauth::onSpecialPageAfterExecute",
     "VisualEditorBeforeEditor": "ZetaExtension\\VisualEditor\\VisualEditorHooks::onVisualEditorBeforeEditor"
@@ -150,6 +151,9 @@
     },
     "ext.zeta.googleSearch.styles": {
       "styles": ["resources/googleSearch.css"]
+    },
+    "ext.zeta.login.styles": {
+      "styles": ["resources/login.css"]
     }
   },
   "ResourceFileModulePaths": {

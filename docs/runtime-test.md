@@ -10,15 +10,18 @@ It covers what this repository adds to MediaWiki, not MediaWiki itself:
 | login and session | `clientlogin`, as the login page calls it, gives a session that `/api/me` recognizes; the cookie name and session store come from `BaseSettings.php` |
 | binder from a saved page | Saving a binder page runs the ZetaExtension hook, and `/api/binders` lists it |
 | edited page | A reader sees each edit at once |
-| login page in a browser | The login form signs in, and the Google button leaves for Google (answered by the test). Uses Chrome; set `CHROME=<path>` if it is not installed as `google-chrome` |
+| login page in a browser | `/login` leads to MediaWiki's form with the return address, the form signs in and keeps the login, and the Google button leaves for Google (answered by the test). Uses Chrome; set `CHROME=<path>` if it is not installed as `google-chrome` |
 | main navbar before and after scripts | On the main app, at mobile and desktop widths, the static navbar in `app.html` has the same size, links, icons and search box as the real one that replaces it |
 | article page with the skin | An article renders with ZetaSkin, and its built CSS and JS are served |
 | social login start | `/auth/redirect/google` sends the browser to Google's authorization URL with the same state as in the cookie; Google is not contacted |
+| captcha for an account attacked from another address | After 21 failed logins from inside the container, the first login with the right password from another address asks for the captcha, and solving it returns to the page with its query |
+| failed social login, then a password without keeping the login | The form shows the social error; "keep me logged in" stays unchecked after wrong passwords and a wrong captcha; the login returns to the page with its query and leaves no lasting cookie |
+| social login is kept whatever the checkbox says | The bridge sets a lasting cookie, and the reauthentication form shows only its own buttons |
 
 ## How it runs
 
 - `up` starts MariaDB and Redis. The job runs it in the background before the image build, so they are ready when the build ends.
-- `test <image>` installs MediaWiki into the empty database, loads `goapp/app/database/schema.sql`, applies the Go migrations, runs `update.php`, starts PHP-FPM, the Go server and nginx in one container, and runs the tests at the same time. Each test creates its own data, so they do not depend on each other.
+- `test <image>` installs MediaWiki into the empty database, loads `goapp/app/database/schema.sql`, applies the Go migrations, runs `update.php`, starts PHP-FPM, the Go server and nginx in one container, and runs the tests at the same time. Each test creates its own data, so they do not depend on each other. The last three run one by one after the rest, because MediaWiki counts failed logins per client address and per account.
 - `down` removes the containers. `make runtime-test` also does this when a test fails; `KEEP=1` leaves them for a look.
 
 The container names and the port (18080) are fixed, and `up` removes the containers of an earlier run, so run it once at a time on one computer.

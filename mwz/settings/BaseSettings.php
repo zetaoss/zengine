@@ -102,7 +102,7 @@ $wgShellboxSecretKey = getenv('SHELLBOX_SECRET_KEY');
 $wgAccountCreationThrottle = [['count' => 1, 'seconds' => 86400]];
 
 $wgCookiePrefix = 'wiki';
-$wgRememberMe   = 'always';
+$wgRememberMe   = 'choose';
 
 $wgGroupPermissions['*']['edit']                      = false;
 $wgGroupPermissions['user']['move']                   = false;

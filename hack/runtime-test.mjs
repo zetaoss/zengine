@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -83,7 +84,7 @@ async function start(image) {
     DB_HOST: "db", DB_USERNAME: "zengine", DB_PASSWORD: "zengine", REDIS_PERSIST_HOST: "redis", REDIS_VOLATILE_HOST: "redis",
     MW_SECRET_KEY: "0".repeat(64), MW_UPGRADE_KEY: "0".repeat(16), MW_CDN_SERVERS: "", SHELLBOX_SCORE_URL: "", SHELLBOX_SECRET_KEY: "",
     AVATAR_BASE_URL: "", GA_MEASUREMENT_ID: "", AD_CLIENT: "", AD_SLOTS: "", BOB_ENDPOINT: "",
-    GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret",
+    GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret", GITHUB_CLIENT_ID: "test-client", GITHUB_CLIENT_SECRET: "test-secret",
     TEST_USERNAME: USERNAME, TEST_PASSWORD: PASSWORD,
   };
   await timed("setup", "database ready", () =>
@@ -176,6 +177,27 @@ async function browse(action) {
   }
 }
 
+async function submitLogin(page, password, answer) {
+  await page.locator("#wpName1").fill(USERNAME);
+  await page.locator("#wpPassword1").fill(password);
+  if (answer !== undefined) await page.locator("[name=captchaWord]").fill(answer);
+  await page.locator("#wpPassword1").press("Enter");
+}
+
+async function rememberCookie(page) {
+  const cookie = (await page.context().cookies()).find(({ name }) => name === "wikiToken");
+  return cookie ? cookie.expires - Date.now() / 1000 : 0;
+}
+
+const isInfo = (url) => url.searchParams.get("action") === "info" && !url.searchParams.has("returnto") && decodeURIComponent(url.href).includes("Runtime_login");
+
+async function solveCaptcha(page) {
+  const text = await page.locator("form[name=userlogin]").textContent();
+  const [, a, sign, b] = /(\d+)\s*([+−-])\s*(\d+)\s*=/.exec(text) ?? [];
+  expect(sign, `no captcha in the form: ${text}`);
+  return String(sign === "+" ? Number(a) + Number(b) : Number(a) - Number(b));
+}
+
 const tests = {
   "extensions and patches": async () => {
     const client = new Client();
@@ -223,21 +245,25 @@ const tests = {
     await page.route((url) => url.origin !== URL_BASE, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "outside" }));
     // page.route() sees only the first request of a redirect chain, so the redirect to Google is stopped here.
     let target;
-    await page.route("**/auth/redirect/google", async (route) => {
+    await page.route("**/auth/redirect/google**", async (route) => {
       const response = await route.fetch({ maxRedirects: 0 });
       target = `${response.status()} ${response.headers().location}`;
       await route.fulfill({ status: 200, contentType: "text/html", body: "outside" });
     });
-    await page.goto("/login");
-    expectEqual(await page.getByRole("link", { name: "Log in with GitHub" }).getAttribute("href"), "/auth/redirect/github", "GitHub link");
-    await page.getByRole("link", { name: "Login with Google" }).click();
-    await page.waitForURL("**/auth/redirect/google");
+    await page.goto("/login?returnto=Runtime_login&returntoquery=action%3Dinfo");
+    expectEqual(new URL(page.url()).searchParams.get("title"), "특수:로그인", "title after /login");
+    const github = new URL(await page.getByRole("link", { name: "GitHub로 로그인" }).getAttribute("href"), URL_BASE);
+    expectEqual(github.pathname, "/auth/redirect/github", "GitHub link");
+    expectEqual(github.searchParams.get("returnto"), ":/w/index.php?title=Runtime_login&action=info", "return address of the GitHub link");
+    await page.getByRole("link", { name: "Google로 로그인" }).click();
+    await page.waitForURL("**/auth/redirect/google**");
     expect(target?.startsWith("302 https://accounts.google.com/"), `the Google button leads to ${target}`);
-    await page.goto("/login");
-    await page.getByRole("textbox", { name: "username" }).fill(USERNAME);
-    await page.getByLabel("password").fill(PASSWORD);
-    await page.getByRole("button", { name: "로그인", exact: true }).click();
-    await page.waitForURL((url) => url.pathname !== "/login");
+    await page.goto("/login?returnto=Runtime_login&returntoquery=action%3Dinfo");
+    await submitLogin(page, PASSWORD);
+    await page.waitForURL(isInfo);
+    expect((await rememberCookie(page)) > 86400, "the login is not kept");
+    await page.goto("/login?returnto=%3A%2Fforum&returntoquery=page%3D2");
+    expectEqual(new URL(page.url()).pathname + new URL(page.url()).search, "/forum?page=2", "app page with a separate query");
     const me = await (await page.request.get("/api/me")).json();
     expectEqual(me.me?.name, USERNAME, "/api/me after the login form");
   }),
@@ -260,7 +286,7 @@ const tests = {
     const scripts = "**/_app/immutable/**/*.js";
     for (const width of [412, 1300]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const path of ["/", "/forum", "/tool/binder", "/login"]) {
+      for (const path of ["/", "/forum", "/tool/binder"]) {
         await page.route(scripts, (route) => route.abort());
         await page.goto(path);
         await page.locator("#app-shell").waitFor();
@@ -297,6 +323,72 @@ const tests = {
   },
 };
 
+// Failed logins count per client address and per account, so these run one by one, in this order, after the others.
+const lastTests = {
+  "captcha for an account attacked from another address": async () => {
+    await inApp(`
+      for i in $(seq 21); do
+        rm -f /tmp/jar
+        token=$(curl -s -c /tmp/jar -b /tmp/jar 'http://127.0.0.1/w/api.php?action=query&meta=tokens&type=login&format=json' | php -r 'echo json_decode(stream_get_contents(STDIN))->query->tokens->logintoken;')
+        curl -s -o /dev/null -c /tmp/jar -b /tmp/jar http://127.0.0.1/w/api.php --data-urlencode "logintoken=$token" \
+          -d 'action=clientlogin&format=json&loginreturnurl=http://127.0.0.1/&username=${USERNAME}&password=wrong'
+      done`);
+    await browse(async (page) => {
+      await page.goto("/login?returnto=Runtime_login&returntoquery=action%3Dinfo");
+      expectEqual(await page.locator("[name=captchaWord]").count(), 0, "captchas before the login");
+      await submitLogin(page, PASSWORD);
+      await page.locator("[name=captchaWord]").waitFor();
+      await submitLogin(page, PASSWORD, await solveCaptcha(page));
+      await page.waitForURL(isInfo);
+    });
+  },
+  "failed social login, then a password without keeping the login": () => browse(async (page) => {
+    // A login that solved a captcha does not reset the count of the account.
+    await docker("exec", REDIS, "sh", "-c", "redis-cli --scan --pattern '*:badlogin:*' | xargs redis-cli del");
+    await page.route("https://accounts.google.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "outside" }));
+    await page.goto(`/login?${new URLSearchParams({ returnto: "Runtime_login", returntoquery: "action=info&from=social" })}`);
+    await page.getByRole("link", { name: "Google로 로그인" }).click();
+    await page.waitForURL("https://accounts.google.com/**");
+    const state = new URL(page.url()).searchParams.get("state");
+    await page.goto(`/auth/callback/google?error=access_denied&state=${state}`);
+    await page.getByText("소셜 인증에 실패했습니다.").waitFor();
+    const remember = page.locator("#wpRemember");
+    expect(await remember.isChecked(), "the login is not kept by default");
+    await page.getByText("비밀번호 로그인에만 적용됩니다. Google·GitHub로 로그인하면 로그인 상태가 유지됩니다.").waitFor();
+    await remember.uncheck();
+    for (let i = 0; i < 3; i++) {
+      expectEqual(await page.locator("[name=captchaWord]").count(), 0, `captchas after ${i} failed logins`);
+      await Promise.all([page.waitForEvent("load"), submitLogin(page, "wrong")]);
+      expect(!(await remember.isChecked()), `checked again after ${i + 1} failed logins`);
+    }
+    const question = await solveCaptcha(page);
+    await Promise.all([page.waitForEvent("load"), submitLogin(page, PASSWORD, "wrong")]);
+    expect(!(await remember.isChecked()), `checked again after the captcha ${question}`);
+    await submitLogin(page, PASSWORD, await solveCaptcha(page));
+    await page.waitForURL((url) => isInfo(url) && url.searchParams.get("from") === "social");
+    expectEqual(await rememberCookie(page), 0, "lifetime of the login cookie");
+    const me = await (await page.request.get("/api/me")).json();
+    expectEqual(me.me?.name, USERNAME, "/api/me after the captcha");
+  }),
+  "social login is kept whatever the checkbox says": () => browse(async (page) => {
+    const user = `(SELECT user_id FROM zetawiki.user WHERE user_name='${USERNAME}')`;
+    await sql(`INSERT INTO zetawiki.user_social (provider, social_id, user_id) VALUES ('google', 12345, ${user});`);
+    const [userId, socialId] = (await sql(`SELECT user_id, id FROM zetawiki.user_social WHERE social_id=12345;`)).trim().split("\n").at(-1).split("\t").map(Number);
+    const bind = createHash("sha256").update("nonce").digest("hex");
+    const payload = { user_id: userId, user_social_id: socialId, returnto: ":/w/index.php?title=Runtime_login&action=info", bind };
+    await docker("exec", REDIS, "redis-cli", "set", "mwbridge:runtime", JSON.stringify(payload));
+    await page.goto("/login");
+    await page.locator("#wpRemember").uncheck();
+    await page.context().addCookies([{ name: "social_bind", value: "nonce", url: URL_BASE }]);
+    await page.goto("/w/rest.php/social/bridge?token=runtime");
+    expect(isInfo(new URL(page.url())), `returned to ${page.url()}`);
+    expect((await rememberCookie(page)) > 86400, "the social login is not kept");
+    await page.goto("/w/index.php?title=Special:UserLogin&force=ChangeEmail");
+    expectEqual(await page.locator(".zeta-reauth-social a").count(), 1, "reauthentication buttons");
+    expectEqual(await page.locator(".zeta-login-social").count(), 0, "login buttons on the reauthentication form");
+  }),
+};
+
 function report() {
   if (!process.env.GITHUB_STEP_SUMMARY) return;
   const rows = times.map(({ kind, name, seconds, ok }) => `| ${kind} | ${name} | ${seconds} | ${ok ? "✅" : "❌"} |`);
@@ -307,6 +399,7 @@ async function test(image) {
   try {
     await start(image);
     const results = await Promise.allSettled(Object.entries(tests).map(([name, action]) => timed("test", name, action)));
+    for (const [name, action] of Object.entries(lastTests)) results.push(...(await Promise.allSettled([timed("test", name, action)])));
     const failed = results.filter(({ status }) => status === "rejected");
     for (const { reason } of failed) console.error(`\n${reason.stack}`);
     if (failed.length) throw new Error(`${failed.length} of ${results.length} tests failed`);

@@ -21,6 +21,7 @@ import (
 	"github.com/zetaoss/zengine/goapp/app/config"
 	appredis "github.com/zetaoss/zengine/goapp/app/redis"
 	"github.com/zetaoss/zengine/goapp/server/auth"
+	"github.com/zetaoss/zengine/goapp/server/handlers/auth/login"
 	"github.com/zetaoss/zengine/goapp/server/handlers/auth/social/providers"
 	"github.com/zetaoss/zengine/goapp/server/serverctx"
 
@@ -35,10 +36,12 @@ const (
 	linkBindCookie = "social_link_bind"
 )
 
+const maxReturnto = 1024
+
 var (
 	returntoRE = regexp.MustCompile(`^[\pL\pN _:\-/().%]+$`)
 	// ":/path?query" is a route on this site, such as a page's history.
-	returntoRouteRE = regexp.MustCompile(`^:/[\pL\pN _:\-/().%?=&+,~!'*;@]*$`)
+	returntoRouteRE = regexp.MustCompile(`^:/[\pL\pN _:\-/().%?=&+,~!'*;@$]*$`)
 )
 
 type oauthCookie struct {
@@ -94,19 +97,19 @@ func Redirect(c *serverctx.Context) {
 	if q.Get("mode") == modeReauth {
 		level := q.Get("level")
 		if !reauthLevels[level] {
-			redirectLoginError(c, "social_auth_failed")
+			redirectLoginError(c, "social_auth_failed", st.Returnto)
 			return
 		}
 		user, ok := auth.FetchUser(c.R, c.Cfg)
 		if !ok || user.ID < 1 {
-			redirectLoginError(c, "social_auth_failed")
+			redirectLoginError(c, "social_auth_failed", st.Returnto)
 			return
 		}
 		st.Mode, st.UserID, st.Level = modeReauth, user.ID, level
 	} else if q.Get("mode") == modeLink {
 		user, ok := auth.FetchUserFresh(c.R, c.Cfg)
 		if !ok || user.ID < 1 {
-			redirectLoginError(c, "social_auth_failed")
+			redirectLoginError(c, "social_auth_failed", st.Returnto)
 			return
 		}
 		st.Mode, st.UserID = modeLink, user.ID
@@ -153,65 +156,67 @@ func Callback(c *serverctx.Context) {
 		return
 	}
 
+	returnto := ""
 	cookie, err := c.R.Cookie("social_oauth")
 	if err != nil || strings.TrimSpace(cookie.Value) == "" {
-		redirectLoginError(c, "social_auth_failed")
+		redirectLoginError(c, "social_auth_failed", returnto)
 		return
 	}
 	clearCookie(c.W)
 
 	raw, err := base64.RawURLEncoding.DecodeString(cookie.Value)
 	if err != nil {
-		redirectLoginError(c, "social_auth_failed")
+		redirectLoginError(c, "social_auth_failed", returnto)
 		return
 	}
 	var ck oauthCookie
 	if err := json.Unmarshal(raw, &ck); err != nil {
-		redirectLoginError(c, "social_auth_failed")
+		redirectLoginError(c, "social_auth_failed", returnto)
 		return
 	}
+	returnto = sanitizeReturnto(ck.Returnto)
 	if ck.Provider != provider || ck.State == "" || c.R.URL.Query().Get("state") != ck.State {
-		redirectLoginError(c, "social_auth_failed")
+		redirectLoginError(c, "social_auth_failed", returnto)
 		return
 	}
 	st, err := popState(c.Cfg, ck.State)
 	if err != nil || st.Provider != provider || (st.Mode != modeLogin && st.Mode != modeReauth && st.Mode != modeLink) {
-		redirectLoginError(c, "social_auth_failed")
+		redirectLoginError(c, "social_auth_failed", returnto)
 		return
 	}
 
 	code := strings.TrimSpace(c.R.URL.Query().Get("code"))
 	if code == "" {
-		redirectLoginError(c, "social_auth_failed")
+		redirectLoginError(c, "social_auth_failed", returnto)
 		return
 	}
 
 	accessToken, err := exchangeToken(c.R.Context(), p, cfg, code)
 	if err != nil || accessToken == "" {
-		redirectLoginError(c, "social_auth_failed")
+		redirectLoginError(c, "social_auth_failed", returnto)
 		return
 	}
 
 	socialID, err := fetchSocialID(c.R.Context(), p, accessToken)
 	if err != nil {
-		redirectLoginError(c, "social_auth_failed")
+		redirectLoginError(c, "social_auth_failed", returnto)
 		return
 	}
 	if socialID == "" {
-		redirectLoginError(c, "invalid_social_id")
+		redirectLoginError(c, "invalid_social_id", returnto)
 		return
 	}
 	if st.Mode == modeLink {
 		user, ok := auth.FetchUserFresh(c.R, c.Cfg)
 		if !ok || user.ID != st.UserID {
-			redirectLoginError(c, "social_auth_failed")
+			redirectLoginError(c, "social_auth_failed", returnto)
 			return
 		}
 	}
 
 	row, err := findUserSocial(c.DB, provider, socialID)
 	if err != nil {
-		redirectLoginError(c, "social_link_failed")
+		redirectLoginError(c, "social_link_failed", returnto)
 		return
 	}
 	cookieName := bindCookie
@@ -237,7 +242,7 @@ func Callback(c *serverctx.Context) {
 
 	if st.Mode == modeReauth {
 		if !row.UserID.Valid || row.UserID.Int64 != int64(st.UserID) {
-			redirectLoginError(c, "social_reauth_mismatch")
+			redirectLoginError(c, "social_reauth_mismatch", returnto)
 			return
 		}
 		token, err := putToken(c.Cfg, "mwbridge", app.H{
@@ -429,7 +434,7 @@ func findUserSocial(db *gorm.DB, provider, socialID string) (userSocialRow, erro
 
 func sanitizeReturnto(returnto string) string {
 	returnto = strings.TrimSpace(returnto)
-	if returnto == "" || len(returnto) > 200 {
+	if returnto == "" || len(returnto) > maxReturnto {
 		return ""
 	}
 	// Only the path decides where the browser goes; a query value may hold "..", as in a title, or a URL.
@@ -473,8 +478,16 @@ func putToken(cfg *config.Config, prefix string, payload app.H, ttlSeconds int) 
 	return token, nil
 }
 
-func redirectLoginError(c *serverctx.Context, code string) {
-	http.Redirect(c.W, c.R, "/login?error="+url.QueryEscape(code), http.StatusFound)
+func loginErrorURL(code, returnto string) string {
+	q := url.Values{"error": {"zeta-login-error-" + code}, "alwaysShowLogin": {"1"}}
+	if returnto != "" {
+		q.Set("returnto", returnto)
+	}
+	return login.URL(q)
+}
+
+func redirectLoginError(c *serverctx.Context, code, returnto string) {
+	http.Redirect(c.W, c.R, loginErrorURL(code, returnto), http.StatusFound)
 }
 
 // setBindCookie ties the tokens of this login to the browser that finished the OAuth flow:

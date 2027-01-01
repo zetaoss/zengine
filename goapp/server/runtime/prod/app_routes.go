@@ -14,7 +14,6 @@ var appRoutes = []string{
 	"/forum/[id]",
 	"/forum/[id]/edit",
 	"/forum/new",
-	"/login",
 	"/logout",
 	"/onelines",
 	"/social-join/[token]",

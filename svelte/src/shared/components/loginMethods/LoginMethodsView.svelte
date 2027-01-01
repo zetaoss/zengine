@@ -7,6 +7,7 @@
   import CButton from '#shared/ui/CButton.svelte'
   import { showConfirm } from '#shared/ui/confirm/confirm.ts'
   import ZSpinner from '#shared/ui/ZSpinner.svelte'
+  import { getLoginHref } from '#shared/utils/login.ts'
 
   import {
     errorMessage,
@@ -33,7 +34,7 @@
   async function load() {
     const res = await fetch('/w/rest.php/social/methods', { credentials: 'same-origin', cache: 'no-store' })
     if (res.status === 401) {
-      window.location.href = `/login?returnto=${encodeURIComponent(RETURNTO)}`
+      window.location.href = getLoginHref(RETURNTO)
       return
     }
     const data = (await res.json()) as Methods & { code?: string }
