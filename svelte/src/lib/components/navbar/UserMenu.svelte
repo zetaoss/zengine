@@ -10,6 +10,7 @@
   import { useDismissable } from '#shared/composables/useDismissable.ts'
   import type { Link } from '#shared/types/menu.ts'
   import ZIcon from '#shared/ui/ZIcon.svelte'
+  import { getLoginHref } from '#shared/utils/login.ts'
   import getShortcut from '#shared/utils/shortcut.ts'
 
   const auth = useAuthStore()
@@ -37,7 +38,7 @@
 
   const currentReturnto = $derived.by(() => {
     const path = `${page.url.pathname}${page.url.search}`
-    return encodeURIComponent(`:${path || '/'}`)
+    return `:${path || '/'}`
   })
 
   const links: Link[] = $derived(
@@ -51,10 +52,10 @@
           { text: '기여', href: '/wiki/특수:내기여', accesskey: 'y' },
           { text: '업로드', href: '/wiki/특수:올리기' },
           { text: '특수문서', href: '/wiki/특수:특수문서' },
-          { text: '로그아웃', href: `/logout?returnto=${currentReturnto}` },
+          { text: '로그아웃', href: `/logout?returnto=${encodeURIComponent(currentReturnto)}` },
         ]
       : [
-          { text: '로그인', href: `/login?returnto=${currentReturnto}`, accesskey: 'o' },
+          { text: '로그인', href: getLoginHref(currentReturnto), accesskey: 'o' },
           { text: '계정 만들기', href: '/wiki/특수:계정만들기' },
         ]
     ).map((link) => {

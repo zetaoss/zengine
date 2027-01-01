@@ -4,6 +4,7 @@
   import { page } from '$app/state'
   import CButton from '#shared/ui/CButton.svelte'
   import httpy, { type HttpyError } from '#shared/utils/httpy.ts'
+  import { getLoginHref } from '#shared/utils/login.ts'
 
   const Status = {
     Unknown: '',
@@ -20,7 +21,7 @@
   let username = $state('')
   let status = $state<Status>(Status.Unknown)
 
-  const loginHref = `/login?returnto=${encodeURIComponent(':/w/index.php?title=Special:Preferences&zeta-loginmethods=1')}`
+  const loginHref = getLoginHref(':/w/index.php?title=Special:Preferences&zeta-loginmethods=1')
 
   const token = $derived(String(page.params.token ?? ''))
 
@@ -50,7 +51,7 @@
 
   function handleInvalidToken() {
     alert('세션이 만료되었습니다. 다시 로그인해 주세요.')
-    window.location.href = '/login'
+    window.location.href = getLoginHref()
   }
 
   function getHttpStatus(err: HttpyError | null): number | undefined {
@@ -232,6 +233,6 @@
   <hr class="my-6" />
 
   <p class="text-sm">
-    이미 계정이 있다면, 그 계정으로 <a class="underline" href={loginHref}>로그인</a>한 후 환경 설정 → 로그인 방법에서 연결하세요.
+    이미 계정이 있다면, 그 계정으로 <a class="underline" href={loginHref} rel="external" data-sveltekit-reload>로그인</a>한 후 환경 설정 → 로그인 방법에서 연결하세요.
   </p>
 </div>

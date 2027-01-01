@@ -4,8 +4,6 @@
   import { onDestroy } from 'svelte'
   import { get } from 'svelte/store'
 
-  import { goto } from '$app/navigation'
-  import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import ThePagination from '#lib/components/pagination/ThePagination.svelte'
   import type { PaginateData } from '#lib/components/pagination/types.ts'
@@ -16,6 +14,7 @@
   import CButton from '#shared/ui/CButton.svelte'
   import ZSpinner from '#shared/ui/ZSpinner.svelte'
   import httpy from '#shared/utils/httpy.ts'
+  import { getLoginHref } from '#shared/utils/login.ts'
   import { getWikiHref } from '#shared/utils/wikiLink.ts'
 
   import CommonReportNew from './CommonReportNew.svelte'
@@ -99,10 +98,9 @@
     titleExists = await titlesExist(titles)
   }
 
-  async function openModal() {
+  function openModal() {
     if (!get(canWrite)) {
-      const searchParams = new URLSearchParams({ returnto: ':/tool/common-report' })
-      await goto(resolve(`/login?${searchParams}` as '/login'))
+      window.location.href = getLoginHref(':/tool/common-report')
       return
     }
     showModal = true

@@ -4,6 +4,7 @@
   import getRLCONF from '#lib/utils/rlconf.ts'
   import { showToast } from '#shared/ui/toast/toast.ts'
   import httpy from '#shared/utils/httpy.ts'
+  import { getLoginHref } from '#shared/utils/login.ts'
 
   interface Props {
     pageId?: number
@@ -17,7 +18,7 @@
   const conf = getRLCONF() ?? {}
   const pageId = $derived(propPageId ?? conf.wgArticleId ?? 0)
   const isLoggedIn = (conf.wgUserId ?? 0) > 0
-  const loginUrl = conf.menu?.usermenu?.login?.href ?? '/Special:UserLogin'
+  const loginUrl = conf.menu?.usermenu?.login?.href ?? getLoginHref()
 
   let emojiCounts = $state<Record<string, number>>({})
   let userEmojis = $state<string[]>([])

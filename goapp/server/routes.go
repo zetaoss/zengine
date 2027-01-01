@@ -20,6 +20,7 @@ import (
 	"github.com/zetaoss/zengine/goapp/server/handlers/api/stat"
 	"github.com/zetaoss/zengine/goapp/server/handlers/api/user"
 	"github.com/zetaoss/zengine/goapp/server/handlers/api/writerequest"
+	"github.com/zetaoss/zengine/goapp/server/handlers/auth/login"
 	"github.com/zetaoss/zengine/goapp/server/handlers/auth/social"
 	"github.com/zetaoss/zengine/goapp/server/router"
 	"github.com/zetaoss/zengine/goapp/server/runtime/common"
@@ -114,6 +115,8 @@ func RegisterRoutes(mux *http.ServeMux, serverCtx *serverctx.Context, components
 	r.POST("/api/write-request", writerequest.Store, r.Unblocked())
 	r.POST("/api/write-request/{id}/recommend", writerequest.Recommend, r.Unblocked())
 	r.DELETE("/api/write-request/{id}", writerequest.Destroy, r.User())
+
+	r.GET("/login", login.Redirect)
 
 	authThrottle := r.Throttle(30, time.Minute, "auth-social")
 	r.GET("/auth/redirect/{provider}", social.Redirect, authThrottle)

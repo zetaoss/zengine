@@ -7,7 +7,6 @@ use MediaWiki\Html\Html;
 use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Session\Session;
-use MediaWiki\Title\Title;
 
 final class SocialReauth
 {
@@ -119,16 +118,7 @@ final class SocialReauth
             return;
         }
 
-        $returnto = '';
-        $target = $req->getVal('returnto', '');
-        if (str_starts_with($target, ':/') && ! str_starts_with($target, '://')) {
-            $returnto = $target;
-        } elseif ($target !== '') {
-            $title = Title::newFromText($target);
-            if ($title) {
-                $returnto = ':'.$title->getLocalURL($req->getVal('returntoquery', ''));
-            }
-        }
+        $returnto = ReturnTo::socialRoute($req->getVal('returnto', ''), $req->getVal('returntoquery', ''));
         $links = [];
         foreach (array_keys($providers) as $provider) {
             $href = '/auth/redirect/'.$provider.'?'.http_build_query([

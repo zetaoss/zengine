@@ -20,6 +20,7 @@
   import ZSpinner from '#shared/ui/ZSpinner.svelte'
   import ZTabs from '#lib/ui/ZTabs.svelte'
   import httpy from '#shared/utils/httpy.ts'
+  import { getLoginHref } from '#shared/utils/login.ts'
 
   import WriteRequestNew from './WriteRequestNew.svelte'
 
@@ -137,7 +138,7 @@
         okText: '로그인',
       })
     ) {
-      await goto(resolve(loginPath() as '/login'))
+      window.location.href = getLoginHref(`:${page.url.pathname}${page.url.search}`)
     }
     return false
   }
@@ -146,14 +147,6 @@
     if (!(await requireAuthConfirm('작성요청을 등록'))) return
 
     showModal = true
-  }
-
-  function loginPath() {
-    const searchParams = new URLSearchParams({
-      returnto: `:${page.url.pathname}${page.url.search}`,
-    })
-
-    return `/login?${searchParams}`
   }
 
   function closeModal() {
