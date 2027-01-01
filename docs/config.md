@@ -50,6 +50,7 @@ Most variables are read by `BaseSettings.php`. Set all variables without default
 | `SHELLBOX_SCORE_URL`, `SHELLBOX_SECRET_KEY` | `$wgShellboxUrls['score']`, `$wgShellboxSecretKey` (the key is secret). |
 | `AVATAR_BASE_URL`, `GA_MEASUREMENT_ID`, `AD_CLIENT`, `AD_SLOTS` | Skin constants (see below). |
 | `YOUTUBE_API_KEY` | Optional YouTube Data API v3 key for interactive playlist panels (the key is secret). |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional Cloudflare Turnstile keys for the login captcha, read by `BaseExtensionSettings.php` (the second is secret). If either is empty, the login form uses the arithmetic captcha. |
 | `MW_INSTALL_PATH` | ZetaExtension maintenance scripts. The image sets this to the MediaWiki directory (`dev`: `/var/www/html`, `prod`: `/app/w`). |
 
 ## MediaWiki settings files
