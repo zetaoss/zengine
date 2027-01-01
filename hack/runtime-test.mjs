@@ -262,6 +262,8 @@ const tests = {
     await submitLogin(page, PASSWORD);
     await page.waitForURL(isInfo);
     expect((await rememberCookie(page)) > 86400, "the login is not kept");
+    await page.goto("/login?returnto=%3A%2Fforum&returntoquery=page%3D2");
+    expectEqual(new URL(page.url()).pathname + new URL(page.url()).search, "/forum?page=2", "app page with a separate query");
     const me = await (await page.request.get("/api/me")).json();
     expectEqual(me.me?.name, USERNAME, "/api/me after the login form");
   }),

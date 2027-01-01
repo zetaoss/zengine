@@ -60,7 +60,7 @@ class Hooks
     {
         $returnTo = (string) $returnTo;
         $direct = $type === 'successredirect';
-        $route = $direct && $returnTo === '' ? '/' : ReturnTo::route($returnTo);
+        $route = $direct && $returnTo === '' ? '/' : ReturnTo::route($returnTo, is_array($returnToQuery) ? wfArrayToCgi($returnToQuery) : (string) $returnToQuery);
         if ($route === null) {
             return;
         }
