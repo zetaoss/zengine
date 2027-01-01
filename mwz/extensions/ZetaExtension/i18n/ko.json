@@ -21,6 +21,7 @@
   "zeta-login-or": "또는",
   "zeta-login-remember-help": "비밀번호 로그인에만 적용됩니다. $1로 로그인하면 로그인 상태가 유지됩니다.",
   "zeta-login-social-button": "$1로 로그인",
+  "zeta-login-throttled": "로그인 시도가 너무 많아 잠시 막혔습니다. 지금은 비밀번호가 맞아도 로그인되지 않습니다. 길어도 $1 뒤에는 다시 시도할 수 있습니다. 비밀번호를 잊었고 계정에 등록한 이메일을 사용할 수 있다면 [[Special:PasswordReset|비밀번호를 재설정]]할 수 있습니다.",
   "zeta-loginmethods-mail-body-link": "$1 계정에 $2 계정이 연결되었습니다. 본인이 한 일이 아니라면 관리자에게 알려 주세요.",
   "prefs-loginmethods": "로그인 방법",
   "logentry-loginmethods-password-remove": "$1 님이 비밀번호를 제거했습니다",

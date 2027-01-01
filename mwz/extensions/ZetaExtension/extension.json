@@ -62,6 +62,7 @@
     "GetPreferences": "preferences",
     "InternalParseBeforeLinks": "ZetaExtension\\Toc\\Toc::onInternalParseBeforeLinks",
     "MakeGlobalVariablesScript": "ZetaExtension\\Disambig\\DisambigHooks::onMakeGlobalVariablesScript",
+    "MessageCacheFetchOverrides": "ZetaExtension\\Auth\\Hooks::onMessageCacheFetchOverrides",
     "PageSaveComplete": "ZetaExtension\\Collection\\CollectionHooks::onPageSaveComplete",
     "PageDeleteComplete": "ZetaExtension\\Collection\\CollectionHooks::onPageDeleteComplete",
     "PageUndeleteComplete": "ZetaExtension\\Collection\\CollectionHooks::onPageUndeleteComplete",

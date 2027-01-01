@@ -85,6 +85,11 @@ class Hooks
         }
     }
 
+    public static function onMessageCacheFetchOverrides(array &$keys): void
+    {
+        $keys['login-throttled'] = 'zeta-login-throttled';
+    }
+
     private static function expand(string $route): string
     {
         return (string) MediaWikiServices::getInstance()->getUrlUtils()->expand($route, PROTO_CURRENT);
