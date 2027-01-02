@@ -234,6 +234,8 @@ On SIGINT, SIGTERM or SIGQUIT (the stop signal the image inherits from php-fpm),
 | `stat-cf-crawler` | 5 min | 3 | `5 * * * *` | `default`, Cloudflare-verified search crawler responses of the last 48 hours (30 days when the table is empty) |
 | `stat-k8s-10m` | 5 min | 3 | `1-59/10 * * * *` | `default`, fills missing 10-minute slots of the last 48 hours |
 
+The `stat-cf-*`, `stat-ga-*` and `stat-gsc-*` tasks do nothing when bob does not serve their source (404), so an environment without those credentials runs them without errors. Other errors still fail and retry.
+
 The `daily` statistics tasks also run at 5 minutes past every hour; each task determines the collection time range internally.
 
 `/api/stat/money/monthly` estimates won amounts. Income is each month's USD payments, less a $5 wire fee per payment day, at 1% below the month's stored rate (the bank buys dollars below the market rate). Expense is the KRW cost plus 10% VAT. Other currencies are left out. Net is income less expense of the same calendar month, so AdSense earnings count in the month they are paid, not earned.

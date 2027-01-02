@@ -2,8 +2,6 @@ package adsense
 
 import (
 	"context"
-	"errors"
-	"net/http"
 
 	"github.com/zetaoss/zengine/goapp/app"
 	"github.com/zetaoss/zengine/goapp/app/taskctx"
@@ -51,8 +49,7 @@ func (j *PaymentsTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ a
 func fetchPayments(ctx context.Context, bobEndpoint string) ([]statmodels.AdSensePayment, bool, error) {
 	var got []payment
 	err := bobapi.Get(ctx, bobEndpoint, "/adsense/payments", nil, &got)
-	var status *bobapi.StatusError
-	if errors.As(err, &status) && status.Status == http.StatusNotFound {
+	if bobapi.NotServed(err) {
 		return nil, false, nil
 	}
 	if err != nil {

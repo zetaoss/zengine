@@ -4,6 +4,7 @@ package bobapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,6 +21,11 @@ type StatusError struct {
 
 func (e *StatusError) Error() string {
 	return fmt.Sprintf("bob %s: status %d: %s", e.Path, e.Status, e.Message)
+}
+
+func NotServed(err error) bool {
+	var status *StatusError
+	return errors.As(err, &status) && status.Status == http.StatusNotFound
 }
 
 var httpClient = &http.Client{Timeout: 60 * time.Second}

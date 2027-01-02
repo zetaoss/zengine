@@ -18,6 +18,7 @@ import (
 	"github.com/zetaoss/zengine/goapp/tasks/pingredis"
 	"github.com/zetaoss/zengine/goapp/tasks/runbox"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/adsense"
+	"github.com/zetaoss/zengine/goapp/tasks/stat/bobapi"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/cf"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/fx"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/ga"
@@ -40,6 +41,7 @@ type Spec struct {
 	Timeout           time.Duration
 	UniqueTTL         time.Duration
 	RevokeOnFinalFail bool
+	optionalSource    bool
 	Input             any
 	process           processor
 }
@@ -53,19 +55,19 @@ type Registry struct{ specs map[string]Spec }
 func New() *Registry {
 	r := &Registry{specs: make(map[string]Spec)}
 	register(r, "stat-adsense-payments", 2*time.Minute, adsense.NewPaymentsTask(), cron("25 */6 * * *"), unique(12*time.Hour), revokeOnFinalFail())
-	register(r, "stat-cf-daily", 5*time.Minute, cf.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-cf-hourly", 5*time.Minute, cf.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-cf-monthly", 5*time.Minute, cf.NewMonthlyTask(), cron("15 3,9,15,21 * * *"), unique(12*time.Hour), revokeOnFinalFail())
-	register(r, "stat-cf-crawler", 5*time.Minute, cf.NewCrawlerTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-ga-daily", 5*time.Minute, ga.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-ga-hourly", 5*time.Minute, ga.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-ga-monthly", 5*time.Minute, ga.NewMonthlyTask(), cron("15 */6 * * *"), unique(12*time.Hour), revokeOnFinalFail())
+	register(r, "stat-cf-daily", 5*time.Minute, cf.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail(), optionalSource())
+	register(r, "stat-cf-hourly", 5*time.Minute, cf.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail(), optionalSource())
+	register(r, "stat-cf-monthly", 5*time.Minute, cf.NewMonthlyTask(), cron("15 3,9,15,21 * * *"), unique(12*time.Hour), revokeOnFinalFail(), optionalSource())
+	register(r, "stat-cf-crawler", 5*time.Minute, cf.NewCrawlerTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail(), optionalSource())
+	register(r, "stat-ga-daily", 5*time.Minute, ga.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail(), optionalSource())
+	register(r, "stat-ga-hourly", 5*time.Minute, ga.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail(), optionalSource())
+	register(r, "stat-ga-monthly", 5*time.Minute, ga.NewMonthlyTask(), cron("15 */6 * * *"), unique(12*time.Hour), revokeOnFinalFail(), optionalSource())
 	register(r, "stat-exchange-rates", 2*time.Minute, fx.NewRatesTask(), cron("45 */6 * * *"), unique(12*time.Hour), revokeOnFinalFail())
 	register(r, "stat-gcp-costs", 2*time.Minute, gcp.NewCostsTask(), cron("35 */6 * * *"), unique(12*time.Hour), revokeOnFinalFail())
-	register(r, "stat-gsc-daily", 5*time.Minute, gsc.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-gsc-hourly", 5*time.Minute, gsc.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-gsc-inspect", 2*time.Minute, gsc.NewInspectTask(), cron("*/5 * * * *"), maxRetry(0), unique(15*time.Minute), revokeOnFinalFail())
-	register(r, "stat-gsc-sitemap", 2*time.Minute, gsc.NewSitemapTask(), cron("20 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
+	register(r, "stat-gsc-daily", 5*time.Minute, gsc.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail(), optionalSource())
+	register(r, "stat-gsc-hourly", 5*time.Minute, gsc.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail(), optionalSource())
+	register(r, "stat-gsc-inspect", 2*time.Minute, gsc.NewInspectTask(), cron("*/5 * * * *"), maxRetry(0), unique(15*time.Minute), revokeOnFinalFail(), optionalSource())
+	register(r, "stat-gsc-sitemap", 2*time.Minute, gsc.NewSitemapTask(), cron("20 * * * *"), unique(2*time.Hour), revokeOnFinalFail(), optionalSource())
 	register(r, "stat-k8s-daily", 5*time.Minute, k8s.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-k8s-hourly", 5*time.Minute, k8s.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-k8s-10m", 5*time.Minute, k8s.NewTenMinTask(), cron("1-59/10 * * * *"), unique(30*time.Minute), revokeOnFinalFail())
@@ -91,6 +93,10 @@ func maxRetry(value int) option     { return func(s *Spec) { s.MaxRetries = valu
 func unique(d time.Duration) option { return func(s *Spec) { s.UniqueTTL = d } }
 func revokeOnFinalFail() option     { return func(s *Spec) { s.RevokeOnFinalFail = true } }
 
+func optionalSource() option {
+	return func(s *Spec) { s.optionalSource = true }
+}
+
 func register[I any](r *Registry, taskType string, timeout time.Duration, task executor[I], opts ...option) {
 	spec := Spec{Type: taskType, Timeout: timeout, MaxRetries: 3}
 	for _, opt := range opts {
@@ -103,7 +109,11 @@ func register[I any](r *Registry, taskType string, timeout time.Duration, task e
 				return nil, fmt.Errorf("%w: decode %s: %v", errInvalidPayload, taskType, err)
 			}
 		}
-		return task.Execute(ctx, tc, payload)
+		out, err := task.Execute(ctx, tc, payload)
+		if spec.optionalSource && bobapi.NotServed(err) {
+			return app.H{"disabled": true}, nil
+		}
+		return out, err
 	}
 	r.specs[taskType] = spec
 }

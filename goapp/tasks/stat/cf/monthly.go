@@ -10,6 +10,7 @@ import (
 	"github.com/zetaoss/zengine/goapp/app"
 	"github.com/zetaoss/zengine/goapp/app/taskctx"
 	statmodels "github.com/zetaoss/zengine/goapp/models/stat"
+	"github.com/zetaoss/zengine/goapp/tasks/stat/bobapi"
 )
 
 const cfMonthlyBackfillMonths = 12
@@ -60,6 +61,9 @@ func (j *MonthlyTask) Execute(ctx context.Context, taskCtx taskctx.Context, inpu
 		}
 		started := time.Now().UTC()
 		groups, fetchErr := FetchAnalytics(ctx, bobEndpoint, "month", ym, ym)
+		if bobapi.NotServed(fetchErr) {
+			return nil, fetchErr
+		}
 		if fetchErr != nil {
 			errs = append(errs, fmt.Sprintf("%s: %v", ym, fetchErr))
 			continue

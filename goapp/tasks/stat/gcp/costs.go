@@ -2,8 +2,6 @@ package gcp
 
 import (
 	"context"
-	"errors"
-	"net/http"
 
 	"github.com/zetaoss/zengine/goapp/app"
 	"github.com/zetaoss/zengine/goapp/app/taskctx"
@@ -45,8 +43,7 @@ func (j *CostsTask) Execute(ctx context.Context, taskCtx taskctx.Context, _ any)
 func fetchCosts(ctx context.Context, bobEndpoint string) ([]statmodels.GCPCost, bool, error) {
 	var rows []statmodels.GCPCost
 	err := bobapi.Get(ctx, bobEndpoint, "/gcp/costs", nil, &rows)
-	var status *bobapi.StatusError
-	if errors.As(err, &status) && status.Status == http.StatusNotFound {
+	if bobapi.NotServed(err) {
 		return nil, false, nil
 	}
 	if err != nil {
