@@ -14,6 +14,14 @@ export function getAge(timestamp: string, now = Date.now()): string {
   const hour = Math.floor(min / 60)
   if (hour < 24) return `${hour}시간 전`
 
+  return formatDate(timestamp)
+}
+
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return ''
+  const d = new Date(value)
+  if (isNaN(d.getTime())) return ''
+
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')

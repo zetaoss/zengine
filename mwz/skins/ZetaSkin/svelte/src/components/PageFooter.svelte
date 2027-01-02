@@ -12,6 +12,7 @@
   import ZIcon from '#shared/ui/ZIcon.svelte'
   import httpy from '#shared/utils/httpy.ts'
   import linkifyText from '#shared/utils/linkifyText.ts'
+  import { formatDate } from '#shared/utils/time.ts'
   import PageReactions from './PageReactions.svelte'
 
   interface Row {
@@ -206,7 +207,7 @@
 
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
         <div class="message text-sm">{@html row.messageHtml || ''}</div>
-        <div class="text-sm text-muted-foreground">{row.created.substring(0, 10)}</div>
+        <div class="text-sm text-muted-foreground">{formatDate(row.created)}</div>
 
         {#if editingRow && row.id === editingRow.id}
           <div class="py-3">

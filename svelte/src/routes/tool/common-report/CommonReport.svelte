@@ -15,6 +15,7 @@
   import ZSpinner from '#shared/ui/ZSpinner.svelte'
   import httpy from '#shared/utils/httpy.ts'
   import { getLoginHref } from '#shared/utils/login.ts'
+  import { formatDate } from '#shared/utils/time.ts'
   import { getWikiHref } from '#shared/utils/wikiLink.ts'
 
   import CommonReportNew from './CommonReportNew.svelte'
@@ -163,7 +164,7 @@
                   <RouteLinkButton to={`/tool/common-report/${row.id}`} variant="outline">
                     <span>#{row.id} 상세보기</span>
                   </RouteLinkButton>
-                  <div>{row.created_at.substring(0, 10)}</div>
+                  <div>{formatDate(row.created_at)}</div>
                   <div>
                     <AvatarUser user={{ id: row.user_id, name: row.user_name }} />
                   </div>

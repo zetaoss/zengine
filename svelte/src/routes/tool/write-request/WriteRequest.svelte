@@ -21,6 +21,7 @@
   import ZTabs from '#lib/ui/ZTabs.svelte'
   import httpy from '#shared/utils/httpy.ts'
   import { getLoginHref } from '#shared/utils/login.ts'
+  import { formatDate } from '#shared/utils/time.ts'
 
   import WriteRequestNew from './WriteRequestNew.svelte'
 
@@ -194,13 +195,13 @@
   }
 
   function getDateText(row: Row) {
-    return row.updated_at.substring(0, 10)
+    return formatDate(row.updated_at)
   }
 
   function getWrittenDateText(row: Row) {
     const writedAt = (row.writed_at || '').trim()
     if (writedAt) return writedAt.substring(0, 10)
-    return row.updated_at.substring(0, 10)
+    return formatDate(row.updated_at)
   }
 
   function getRequestUser(row: Row) {
