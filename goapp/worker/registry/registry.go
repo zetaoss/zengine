@@ -23,7 +23,6 @@ import (
 	"github.com/zetaoss/zengine/goapp/tasks/stat/ga"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/gcp"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/gsc"
-	"github.com/zetaoss/zengine/goapp/tasks/stat/k8s"
 	"github.com/zetaoss/zengine/goapp/tasks/stat/mw"
 	"github.com/zetaoss/zengine/goapp/tasks/writerequest"
 )
@@ -66,9 +65,6 @@ func New() *Registry {
 	register(r, "stat-gsc-hourly", 5*time.Minute, gsc.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-gsc-inspect", 2*time.Minute, gsc.NewInspectTask(), cron("*/5 * * * *"), maxRetry(0), unique(15*time.Minute), revokeOnFinalFail())
 	register(r, "stat-gsc-sitemap", 2*time.Minute, gsc.NewSitemapTask(), cron("20 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-k8s-daily", 5*time.Minute, k8s.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-k8s-hourly", 5*time.Minute, k8s.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
-	register(r, "stat-k8s-10m", 5*time.Minute, k8s.NewTenMinTask(), cron("1-59/10 * * * *"), unique(30*time.Minute), revokeOnFinalFail())
 	register(r, "stat-mw-daily", 5*time.Minute, mw.NewDailyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "stat-mw-hourly", 5*time.Minute, mw.NewHourlyTask(), cron("5 * * * *"), unique(2*time.Hour), revokeOnFinalFail())
 	register(r, "common-report", 5*time.Minute, commonreport.NewCommonReportTask())
