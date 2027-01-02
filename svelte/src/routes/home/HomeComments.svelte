@@ -3,15 +3,18 @@
   import { onMount } from 'svelte'
 
   import AvatarUser from '#lib/components/avatar/AvatarUser.svelte'
+  import { formatShortDate } from '#lib/utils/shortDate.ts'
   import ZSkeleton from '#lib/ui/ZSkeleton.svelte'
   import httpy from '#shared/utils/httpy.ts'
   import linkifyText from '#shared/utils/linkifyText.ts'
+  import { formatDateTime } from '#shared/utils/time.ts'
 
   interface Row {
     id: number
     page_id: number
     page_title: string
     message: string
+    created: string
 
     user_id: number
     user_name: string
@@ -49,8 +52,11 @@
   {#each rows as r (r.id)}
     <div class="py-2">
       <a href={getWikiViewHref(r.page_title)} rel="external" data-sveltekit-reload>{r.page_title.replace(/_/g, ' ')}</a>
-      <span class="ml-3">
+      <span class="ml-3 inline-block">
         <AvatarUser user={{ id: r.user_id, name: r.user_name }} />
+        <time class="ml-1 text-xs text-muted-foreground" datetime={r.created} title={formatDateTime(r.created)}
+          >{formatShortDate(r.created)}</time
+        >
       </span>
       <div class="line-clamp-3 wrap-break-word text-ellipsis">
         {#if r.loading}
