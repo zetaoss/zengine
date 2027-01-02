@@ -234,6 +234,8 @@ On SIGINT, SIGTERM or SIGQUIT (the stop signal the image inherits from php-fpm),
 | `stat-cf-crawler` | 5 min | 3 | `5 * * * *` | `default`, Cloudflare-verified search crawler responses of the last 48 hours (30 days when the table is empty) |
 | `stat-k8s-10m` | 5 min | 3 | `1-59/10 * * * *` | `default`, fills missing 10-minute slots of the last 48 hours |
 
+`/api/stat/k8s/*` does not read what the `stat-k8s-*` tasks store. It reads the series that bob stores (`/stats/series`) and passes every one of them on, so a metric that bob starts to collect needs no change here until a chart uses it; a monthly chart also needs a rule in `k8sMonthRules`. A time without a measurement is `null`. When bob does not serve `/stats/` (404) the charts are empty, and when its database is down the API fails. The tasks still run for now, so that the previous release has its data.
+
 The `daily` statistics tasks also run at 5 minutes past every hour; each task determines the collection time range internally.
 
 `/api/stat/money/monthly` estimates won amounts. Income is each month's USD payments, less a $5 wire fee per payment day, at 1% below the month's stored rate (the bank buys dollars below the market rate). Expense is the KRW cost plus 10% VAT. Other currencies are left out. Net is income less expense of the same calendar month, so AdSense earnings count in the month they are paid, not earned.

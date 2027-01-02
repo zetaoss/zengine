@@ -311,13 +311,12 @@ func K8sMonthly(c *serverctx.Context) {
 	now := time.Now().UTC()
 	to := dailyEndUTC(now)
 	from := firstMonth(to)
-	rows, err := selectK8sDailyRows(c.DB, from, to)
+	daily, err := k8sPayload(c, "1d", dateSlots(from, to))
 	if err != nil {
-		statError(c.W)
+		k8sStatError(c, err)
 		return
 	}
 	partial := monthlyPartial(monthSlots(from, to), now, time.UTC)
-	daily := buildK8sDailyPayload(from, to, rows)
 	for _, pair := range k8sRatioPairs {
 		keepDaysWithBoth(daily, pair[0], pair[1])
 	}
