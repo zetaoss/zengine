@@ -6,12 +6,11 @@
   import useAuthStore from '#lib/stores/auth.ts'
   import AvatarUser from '#lib/components/avatar/AvatarUser.svelte'
   import CButton from '#shared/ui/CButton.svelte'
-  import { formatShortDate } from '#lib/utils/shortDate.ts'
+  import ShortDate from '#lib/components/ShortDate.svelte'
   import { showToast } from '#shared/ui/toast/toast.ts'
   import ZIcon from '#shared/ui/ZIcon.svelte'
   import httpy from '#shared/utils/httpy.ts'
   import linkifyText from '#shared/utils/linkifyText.ts'
-  import { formatDateTime } from '#shared/utils/time.ts'
 
   interface Row {
     id: number
@@ -113,9 +112,7 @@
       <AvatarUser user={{ id: r.user_id, name: r.user_name }} />
       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
       <span class="ml-1">{@html r.message}</span>
-      <time class="ml-1 text-xs text-muted-foreground" datetime={r.created} title={formatDateTime(r.created)}
-        >{formatShortDate(r.created)}</time
-      >
+      <ShortDate value={r.created} />
       {#if $canDelete(r.user_id)}
         <CButton variant="ghost" class="z-muted3 py-1 align-middle leading-none" onclick={() => del(r)}>
           <ZIcon path={mdiTrashCanOutline} />

@@ -13,11 +13,11 @@ import (
 )
 
 type row struct {
-	ID       int    `json:"id" gorm:"column:id"`
-	UserID   int    `json:"user_id" gorm:"column:user_id"`
-	UserName string `json:"user_name" gorm:"column:user_name"`
-	Created  string `json:"created" gorm:"column:created"`
-	Message  string `json:"message" gorm:"column:message"`
+	ID       int       `json:"id" gorm:"column:id"`
+	UserID   int       `json:"user_id" gorm:"column:user_id"`
+	UserName string    `json:"user_name" gorm:"column:user_name"`
+	Created  time.Time `json:"created" gorm:"column:created"`
+	Message  string    `json:"message" gorm:"column:message"`
 }
 
 func Recent(c *serverctx.Context) {
@@ -58,7 +58,7 @@ func Store(c *serverctx.Context) {
 		return
 	}
 
-	newRow := row{UserID: user.ID, UserName: user.Name, Created: time.Now().Format("2006-01-02 15:04:05"), Message: body.Message}
+	newRow := row{UserID: user.ID, UserName: user.Name, Created: time.Now().UTC().Truncate(time.Second), Message: body.Message}
 	if err := c.DB.Table("onelines").Create(&newRow).Error; err != nil {
 		http.Error(c.W, "internal server error", http.StatusInternalServerError)
 		return

@@ -3,11 +3,10 @@
   import { onMount } from 'svelte'
 
   import AvatarUser from '#lib/components/avatar/AvatarUser.svelte'
-  import { formatShortDate } from '#lib/utils/shortDate.ts'
+  import ShortDate from '#lib/components/ShortDate.svelte'
   import ZSkeleton from '#lib/ui/ZSkeleton.svelte'
   import httpy from '#shared/utils/httpy.ts'
   import linkifyText from '#shared/utils/linkifyText.ts'
-  import { formatDateTime } from '#shared/utils/time.ts'
 
   interface Row {
     id: number
@@ -51,12 +50,10 @@
 <div class="min-h-96">
   {#each rows as r (r.id)}
     <div class="py-2">
-      <a href={getWikiViewHref(r.page_title)} rel="external" data-sveltekit-reload>{r.page_title.replace(/_/g, ' ')}</a>
-      <span class="ml-3 inline-block">
+      <a class="mr-3" href={getWikiViewHref(r.page_title)} rel="external" data-sveltekit-reload>{r.page_title.replace(/_/g, ' ')}</a>
+      <span class="inline-flex max-w-full items-center align-middle wrap-anywhere">
         <AvatarUser user={{ id: r.user_id, name: r.user_name }} />
-        <time class="ml-1 text-xs text-muted-foreground" datetime={r.created} title={formatDateTime(r.created)}
-          >{formatShortDate(r.created)}</time
-        >
+        <ShortDate value={r.created} />
       </span>
       <div class="line-clamp-3 wrap-break-word text-ellipsis">
         {#if r.loading}
