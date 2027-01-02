@@ -63,20 +63,20 @@ func k8sStatError(c *serverctx.Context, err error) {
 }
 
 func k8sPayload(c *serverctx.Context, step string, slots []string) (app.H, error) {
-	stored, err := fetchStoredSeries(c.R.Context(), c.Config().API.BobEndpoint, step, slots)
+	stored, err := fetchStoredSeries(c.R.Context(), c.Config().API.BobEndpoint, step, slots, c.Config().App.DevMode)
 	if err != nil {
 		return nil, err
 	}
 	return buildStoredPayload(slots, stored), nil
 }
 
-func fetchStoredSeries(ctx context.Context, bobEndpoint, step string, slots []string) (storedSeries, error) {
+func fetchStoredSeries(ctx context.Context, bobEndpoint, step string, slots []string, devMode bool) (storedSeries, error) {
 	ctx, cancel := context.WithTimeout(ctx, k8sStatsTimeout)
 	defer cancel()
 	var stored storedSeries
 	err := bobapi.Get(ctx, bobEndpoint, "/stats/series", url.Values{"step": {step}, "since": {slots[0]}, "until": {slots[len(slots)-1]}}, &stored)
 	var status *bobapi.StatusError
-	if errors.As(err, &status) && status.Status == http.StatusNotFound {
+	if devMode && errors.As(err, &status) && status.Status == http.StatusNotFound {
 		return nil, nil
 	}
 	return stored, err

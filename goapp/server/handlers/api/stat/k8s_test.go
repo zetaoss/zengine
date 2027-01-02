@@ -24,7 +24,7 @@ func TestFetchStoredSeries(t *testing.T) {
 
 	from := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
 	slots := timeSlots(from, from.Add(2*time.Hour), time.Hour)
-	stored, err := fetchStoredSeries(context.Background(), srv.URL, "1h", slots)
+	stored, err := fetchStoredSeries(context.Background(), srv.URL, "1h", slots, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,12 +42,17 @@ func TestFetchStoredSeries(t *testing.T) {
 	}
 
 	status, body = http.StatusNotFound, `{"error":"unknown route"}`
-	if stored, err := fetchStoredSeries(context.Background(), srv.URL, "1h", slots); err != nil || len(stored) != 0 {
-		t.Errorf("without /stats: %v, %v", stored, err)
+	if _, err := fetchStoredSeries(context.Background(), srv.URL, "1h", slots, false); err == nil {
+		t.Error("a missing /stats must be an error outside development")
+	}
+	if stored, err := fetchStoredSeries(context.Background(), srv.URL, "1h", slots, true); err != nil || len(stored) != 0 {
+		t.Errorf("without /stats in development: %v, %v", stored, err)
 	}
 	status, body = http.StatusServiceUnavailable, `{"status":"error","error":"stats database unavailable"}`
-	if _, err := fetchStoredSeries(context.Background(), srv.URL, "1h", slots); err == nil {
-		t.Error("a database failure must be an error, not an empty chart")
+	for _, devMode := range []bool{false, true} {
+		if _, err := fetchStoredSeries(context.Background(), srv.URL, "1h", slots, devMode); err == nil {
+			t.Error("a database failure must be an error, not an empty chart")
+		}
 	}
 }
 
