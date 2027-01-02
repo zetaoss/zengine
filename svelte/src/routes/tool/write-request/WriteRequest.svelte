@@ -199,9 +199,7 @@
   }
 
   function getWrittenDateText(row: Row) {
-    const writedAt = (row.writed_at || '').trim()
-    if (writedAt) return writedAt.substring(0, 10)
-    return formatDate(row.updated_at)
+    return formatDate(row.writed_at || row.updated_at)
   }
 
   function getRequestUser(row: Row) {
