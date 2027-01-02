@@ -6,6 +6,7 @@
   import useAuthStore from '#lib/stores/auth.ts'
   import AvatarUser from '#lib/components/avatar/AvatarUser.svelte'
   import CButton from '#shared/ui/CButton.svelte'
+  import ShortDate from '#lib/components/ShortDate.svelte'
   import { showToast } from '#shared/ui/toast/toast.ts'
   import ZIcon from '#shared/ui/ZIcon.svelte'
   import httpy from '#shared/utils/httpy.ts'
@@ -111,7 +112,7 @@
       <AvatarUser user={{ id: r.user_id, name: r.user_name }} />
       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
       <span class="ml-1">{@html r.message}</span>
-      <span class="z-muted2 ml-1 text-xs">{r.created.substring(0, 10)}</span>
+      <ShortDate value={r.created} />
       {#if $canDelete(r.user_id)}
         <CButton variant="ghost" class="z-muted3 py-1 align-middle leading-none" onclick={() => del(r)}>
           <ZIcon path={mdiTrashCanOutline} />

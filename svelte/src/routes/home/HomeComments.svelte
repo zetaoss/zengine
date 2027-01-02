@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
 
   import AvatarUser from '#lib/components/avatar/AvatarUser.svelte'
+  import ShortDate from '#lib/components/ShortDate.svelte'
   import ZSkeleton from '#lib/ui/ZSkeleton.svelte'
   import httpy from '#shared/utils/httpy.ts'
   import linkifyText from '#shared/utils/linkifyText.ts'
@@ -12,6 +13,7 @@
     page_id: number
     page_title: string
     message: string
+    created: string
 
     user_id: number
     user_name: string
@@ -48,9 +50,10 @@
 <div class="min-h-96">
   {#each rows as r (r.id)}
     <div class="py-2">
-      <a href={getWikiViewHref(r.page_title)} rel="external" data-sveltekit-reload>{r.page_title.replace(/_/g, ' ')}</a>
-      <span class="ml-3">
+      <a class="mr-3" href={getWikiViewHref(r.page_title)} rel="external" data-sveltekit-reload>{r.page_title.replace(/_/g, ' ')}</a>
+      <span class="inline-flex max-w-full items-center align-middle wrap-anywhere">
         <AvatarUser user={{ id: r.user_id, name: r.user_name }} />
+        <ShortDate value={r.created} />
       </span>
       <div class="line-clamp-3 wrap-break-word text-ellipsis">
         {#if r.loading}

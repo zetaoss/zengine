@@ -26,7 +26,7 @@
 </script>
 
 <span
-  class={`inline-flex items-center justify-center overflow-hidden rounded-full box-border align-middle relative hover:z-40 ${
+  class={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full box-border align-middle relative hover:z-40 ${
     showBorder ? 'ring-2 ring-background outline -outline-offset-1 outline-foreground/5' : ''
   }`}
   style={`height: ${size}px; width: ${size}px; background: #f0f0f0;`}
