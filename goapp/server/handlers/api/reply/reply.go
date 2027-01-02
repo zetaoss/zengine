@@ -55,17 +55,19 @@ func Store(c *serverctx.Context) {
 		c.JSONError(http.StatusUnprocessableEntity, "Invalid payload")
 		return
 	}
+	now := time.Now().UTC()
 	row := models.ForumReply{
 		PostID:    postID,
 		UserID:    user.ID,
 		UserName:  user.Name,
 		Body:      body.Body,
-		CreatedAt: time.Now().Format("2006-01-02 15:04:05"),
+		CreatedAt: now.Format(time.DateTime),
 	}
 	if err := c.DB.Table("replies").Create(&row).Error; err != nil {
 		c.InternalError()
 		return
 	}
+	row.CreatedAt = now.Format(time.RFC3339)
 	c.JSON(row)
 }
 
