@@ -32,7 +32,7 @@ final class WriteRequestService
         ]));
 
         $writerId = (int) ($user?->getId() ?? 0);
-        $now = date('Y-m-d H:i:s');
+        $now = self::utcDateTime(time());
 
         self::dbw()->newUpdateQueryBuilder()
             ->update('ldb.write_requests')
@@ -56,7 +56,7 @@ final class WriteRequestService
         if ($titleText === '') {
             return;
         }
-        $now = date('Y-m-d H:i:s');
+        $now = self::utcDateTime(time());
 
         self::dbw()->upsert(
             'ldb.not_matches',
@@ -73,5 +73,10 @@ final class WriteRequestService
             ],
             __METHOD__
         );
+    }
+
+    public static function utcDateTime(int $time): string
+    {
+        return gmdate('Y-m-d H:i:s', $time);
     }
 }

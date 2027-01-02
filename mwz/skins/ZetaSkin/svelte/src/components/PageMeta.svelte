@@ -6,10 +6,11 @@
   import getRLCONF from '#lib/utils/rlconf.ts'
   import AvatarIcon from '#shared/components/avatar/AvatarIcon.svelte'
   import ZIcon from '#shared/ui/ZIcon.svelte'
+  import { formatDate, parseMwTimestamp } from '#shared/utils/time.ts'
 
   const { contributors, menu, lastModified } = getRLCONF()
   const historyHref = menu?.views?.history?.href ?? null
-  const lastMod = `${lastModified.substring(0, 4)}-${lastModified.substring(4, 6)}-${lastModified.substring(6, 8)}`
+  const lastMod = formatDate(parseMwTimestamp(lastModified)?.toISOString())
 </script>
 
 {#if contributors?.length}

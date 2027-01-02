@@ -1,3 +1,4 @@
+import { formatDate } from '#shared/utils/time.ts'
 import type { Row } from './types'
 
 export function getRatio(row: Row, idx: number) {
@@ -22,16 +23,6 @@ export function getScore(row: Row): number {
   return Math.floor(Math.max(0, Math.min(weightedDominance / maxWeight, 1)) * 4)
 }
 
-function formatDateYMD(dateInput: string): string {
-  const date = new Date(dateInput)
-  if (Number.isNaN(date.getTime())) return dateInput
-
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
 export function getWikitextTable(table: HTMLTableElement, id: number, url: string, createdAt: string) {
   let number = 0
   const rows: string[][] = []
@@ -50,7 +41,7 @@ export function getWikitextTable(table: HTMLTableElement, id: number, url: strin
     number = row.length
   }
 
-  const dt = formatDateYMD(createdAt)
+  const dt = formatDate(createdAt)
   let text = `{| class='wikitable'
 |+ [${url} 통용 보고서 #${id} ( ${dt} )]
 |-

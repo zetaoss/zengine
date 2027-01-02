@@ -13,7 +13,7 @@
   import ZIcon from '#shared/ui/ZIcon.svelte'
   import ZSpinner from '#shared/ui/ZSpinner.svelte'
   import httpy from '#shared/utils/httpy.ts'
-  import { getAge } from '#shared/utils/time.ts'
+  import { getAge, parseMwTimestamp } from '#shared/utils/time.ts'
   import { getWikiViewHref } from '#shared/utils/wikiLink.ts'
 
   import ContributionMap from './ContributionMap.svelte'
@@ -70,17 +70,8 @@
   }
 
   function parseRegistrationDate(reg: string): Date {
-    if (!reg || reg.length < 8) return new Date()
-
-    const y = Number(reg.slice(0, 4))
-    const m = Number(reg.slice(4, 6))
-    const d = Number(reg.slice(6, 8))
-
-    if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
-      return new Date()
-    }
-
-    return new Date(y, m - 1, d, 12)
+    const d = parseMwTimestamp(reg)
+    return d ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12) : new Date()
   }
 
   async function fetchOrSetError<T>(resource: string, promise: Promise<[T, null] | [null, unknown]>) {

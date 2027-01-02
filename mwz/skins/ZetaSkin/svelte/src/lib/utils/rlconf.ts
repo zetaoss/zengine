@@ -17,7 +17,7 @@ type RLConfig = {
   dataToc: DataToc
   disambig?: Disambig | null
   disambigRegistration?: DisambigRegistration | null
-  lastModified: string
+  lastModified: string | null
   menu: Menu
   wgAction: string
   wgArticleId: number
