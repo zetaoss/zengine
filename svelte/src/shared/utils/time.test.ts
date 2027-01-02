@@ -38,7 +38,7 @@ describe('parseMwTimestamp', () => {
     expect(parseMwTimestamp('20261215163931')?.toISOString()).toBe('2026-12-15T16:39:31.000Z')
   })
 
-  it.each([null, undefined, '', '20261215', '2026-12-15T16:39:31Z'])('returns null for %s', (value) => {
+  it.each([null, undefined, '', '20261215', '99999999999999', '2026-12-15T16:39:31Z'])('returns null for %s', (value) => {
     expect(parseMwTimestamp(value)).toBeNull()
   })
 })
