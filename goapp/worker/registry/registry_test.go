@@ -13,7 +13,6 @@ func TestCronSpecsHavePeriodBasedUniqueTTLAndRevokePolicy(t *testing.T) {
 	wantUnique := map[string]time.Duration{
 		"runbox-pruner":         3 * time.Minute,
 		"stat-gsc-inspect":      15 * time.Minute,
-		"stat-k8s-10m":          30 * time.Minute,
 		"request-pruner":        48 * time.Hour,
 		"common-report-nanny":   2 * time.Hour,
 		"request-matcher":       2 * time.Hour,
@@ -30,8 +29,6 @@ func TestCronSpecsHavePeriodBasedUniqueTTLAndRevokePolicy(t *testing.T) {
 		"stat-ga-monthly":       12 * time.Hour,
 		"stat-gsc-daily":        2 * time.Hour,
 		"stat-gsc-hourly":       2 * time.Hour,
-		"stat-k8s-daily":        2 * time.Hour,
-		"stat-k8s-hourly":       2 * time.Hour,
 		"stat-mw-daily":         2 * time.Hour,
 		"stat-mw-hourly":        2 * time.Hour,
 	}

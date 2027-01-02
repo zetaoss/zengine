@@ -228,13 +228,12 @@ On SIGINT, SIGTERM or SIGQUIT (the stop signal the image inherits from php-fpm),
 | `stat-adsense-payments` | 2 min | 3 | `25 */6 * * *` | `default`, amounts AdSense has paid; does nothing when bob has no AdSense credentials |
 | `stat-exchange-rates` | 2 min | 3 | `45 */6 * * *` | `default`, USD to KRW on the 23rd of each month (or the last rate before it) from [Frankfurter](https://frankfurter.dev), for `/api/stat/money/monthly`; does nothing without AdSense payments in USD |
 | `stat-gcp-costs` | 2 min | 3 | `35 */6 * * *` | `default`, Google Cloud cost per invoice month; does nothing when bob has no billing export |
-| `stat-{cf,ga,gsc,k8s,mw}-{daily,hourly}` | 5 min | 3 | `5 * * * *` | `default` |
+| `stat-{cf,ga,gsc,mw}-{daily,hourly}` | 5 min | 3 | `5 * * * *` | `default` |
 | `stat-cf-monthly` | 5 min | 3 | `15 3,9,15,21 * * *` | `default`, refreshes the current and previous UTC months and repairs gaps of the last 12 months |
 | `stat-ga-monthly` | 5 min | 3 | `15 */6 * * *` | `default`, refreshes the current and previous Seoul months and repairs gaps since January 2024 |
 | `stat-cf-crawler` | 5 min | 3 | `5 * * * *` | `default`, Cloudflare-verified search crawler responses of the last 48 hours (30 days when the table is empty) |
-| `stat-k8s-10m` | 5 min | 3 | `1-59/10 * * * *` | `default`, fills missing 10-minute slots of the last 48 hours |
 
-`/api/stat/k8s/*` does not read what the `stat-k8s-*` tasks store. It reads the series that bob stores (`/stats/series`) and passes every one of them on, so a metric that bob starts to collect needs no change here until a chart uses it; a monthly chart also needs a rule in `k8sMonthRules`. A time without a measurement is `null`. When bob does not serve `/stats/` or its database is down the API fails without being cached; only with `DEV_MODE` does a bob without `/stats/` (404) give empty charts. The tasks still run for now, so that the previous release has its data.
+goapp collects no k8s stats. `/api/stat/k8s/*` reads the series that bob collects and stores (`/stats/series`) and passes every one of them on, so a metric that bob starts to collect needs no change here until a chart uses it; a monthly chart also needs a rule in `k8sMonthRules`. A time without a measurement is `null`. When bob does not serve `/stats/` or its database is down the API fails without being cached; only with `DEV_MODE` does a bob without `/stats/` (404) give empty charts. The tables `stat_k8s_*` of the former `stat-k8s-*` tasks are no longer written or read.
 
 The `daily` statistics tasks also run at 5 minutes past every hour; each task determines the collection time range internally.
 
